@@ -313,7 +313,7 @@ object Tutorials {
         topic("colecciones-manuales", "Colecciones manuales", "Crear, añadir, quitar y ordenar") {
             steps(
                 "Biblioteca › «Colecciones» › «Nueva colección» › «Manual»: pon un nombre (y, si quieres, descripción, icono y color).",
-                "Para añadir obras: en la ficha, «Colecciones · Añadir a una colección»; o en la Biblioteca, mantén pulsada una obra, marca varias y elige «Añadir … a una colección». También puedes crear desde ahí una colección nueva con esas obras.",
+                "Para añadir obras: en la ficha, «Colecciones · Añadir a una colección»; o en la Biblioteca, mantén pulsada una obra, marca varias y pulsa «Añadir a colección» (el icono de lista con un +). También puedes crear desde ahí una colección nueva con esas obras.",
                 "Para quitar una obra: dentro de la colección, en sus opciones, «Quitar». Solo sale de esa colección; sigue en tu Biblioteca y en las demás.",
                 "Para cambiar el orden: «Orden personalizado» y «Cambiar el orden a mano», con las flechas «Subir» y «Bajar».",
             )

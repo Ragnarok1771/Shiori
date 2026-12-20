@@ -732,7 +732,7 @@ private fun CollectionDetail(
                         val all by model.library.collectAsStateWithLifecycle()
                         val text = when {
                             state.content.count > 0 -> "No hay obras con estos filtros."
-                            state.isManual -> "Esta colección está vacía. Para añadir obras: en la Biblioteca, mantén pulsada una obra, marca las que quieras y pulsa «Colección»; o desde la ficha de una obra, en «Colecciones»."
+                            state.isManual -> "Esta colección está vacía. Para añadir obras: en la Biblioteca, mantén pulsada una obra, marca las que quieras y pulsa «Añadir a colección» (el icono de lista con un +); o desde la ficha de una obra, en «Colecciones»."
                             else -> SmartPreview.of(c.smartRules, all, state.content.excluded.mapTo(HashSet()) { it.entry.mangaId }).emptyReason
                                 ?: "Ninguna obra cumple las condiciones."
                         }
