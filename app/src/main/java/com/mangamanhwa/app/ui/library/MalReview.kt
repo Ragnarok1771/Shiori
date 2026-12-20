@@ -66,6 +66,7 @@ const val MAL_REVIEW_CARD_TAG = "mal-review-card"
 const val MAL_REVIEW_BUTTON_TAG = "mal-review-button"
 const val MAL_REVIEW_PROGRESS_TAG = "mal-review-progress"
 const val MAL_REVIEW_SUMMARY_TAG = "mal-review-summary"
+const val MAL_REVIEW_LIST_TAG = "mal-revision-lista"
 
 /**
  * La tarjeta de la pestaña Biblioteca: totales de vinculación de TODA la Biblioteca (sin filtros) y el botón
@@ -131,6 +132,18 @@ internal fun MalReviewCard(source: MalReviewSource, onOpenManga: (String) -> Uni
     }
 }
 
+/** Resumen con cifras reales que cuadran: previas + revisadas + sin revisar = total de la Biblioteca. */
+internal fun reviewSummaryText(r: LinkReviewState): String = buildString {
+    appendLine("${r.libraryTotal} obras en la Biblioteca")
+    appendLine("${r.libraryTotal - r.total} ya estaban vinculadas")
+    appendLine("${r.done} revisadas:")
+    appendLine("  · ${r.linked.size} vinculadas automáticamente")
+    appendLine("  · ${r.toConfirm.size} pendientes de confirmación")
+    appendLine("  · ${r.notFound.size} sin coincidencias")
+    append("  · ${r.errors.size} con errores de consulta")
+    if (r.total > r.done) append("\n${r.total - r.done} sin revisar (revisión detenida)")
+}
+
 @Composable
 private fun MalReviewSummary(review: LinkReviewState, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
@@ -138,12 +151,9 @@ private fun MalReviewSummary(review: LinkReviewState, onOpen: (String) -> Unit, 
         modifier = Modifier.testTag(MAL_REVIEW_SUMMARY_TAG),
         title = { Text("Revisión de vinculaciones") },
         text = {
-            LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LazyColumn(Modifier.heightIn(max = 420.dp).testTag(MAL_REVIEW_LIST_TAG), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 item {
-                    Text(
-                        "Revisadas ${review.done} de ${review.total} obras sin vincular: ${review.linked.size} vinculadas, " +
-                            "${review.toConfirm.size} por confirmar, ${review.notFound.size} no encontradas, ${review.errors.size} con error.",
-                    )
+                    Text(reviewSummaryText(review))
                     review.stopped?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp)) }
                     Text(
                         "Solo se identificaron obras: no se cambió tu fuente, progreso, descargas, colecciones ni tu lista de MyAnimeList.",

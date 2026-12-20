@@ -6,7 +6,9 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import com.mangamanhwa.app.data.mal.LinkReviewState
 import com.mangamanhwa.app.data.mal.MalLinkCounts
 import com.mangamanhwa.app.data.mal.ReviewItem
@@ -71,7 +73,29 @@ class MalReviewCardM4Test {
         )
         compose.onNodeWithText("Ver resultado de la revisión").performClick()
         compose.onNodeWithTag(MAL_REVIEW_SUMMARY_TAG).assertExists()
+        // El resumen ocupa varias líneas: en la pantalla pequeña de la prueba hay que desplazarse hasta la lista.
+        compose.onNodeWithTag(MAL_REVIEW_LIST_TAG).performScrollToNode(hasText("Obra B"))
         compose.onNodeWithText("Obra B").performClick()
         assertEquals("w:2", opened)
+    }
+
+    /** Auditoría §6: el resumen da el total de la Biblioteca y cifras que cuadran (85 = 60 previas + 25 revisadas). */
+    @Test fun summaryNumbersAddUp() {
+        fun items(n: Int, p: String) = (1..n).map { ReviewItem("w:$p$it", "$p$it", "") }
+        val done = LinkReviewState(
+            total = 25, libraryTotal = 85, done = 25, finished = true,
+            linked = items(15, "l"), toConfirm = items(5, "c"), notFound = items(3, "n"), errors = items(2, "e"),
+        )
+        assertEquals(
+            listOf(
+                "85 obras en la Biblioteca", "60 ya estaban vinculadas", "25 revisadas:",
+                "  · 15 vinculadas automáticamente", "  · 5 pendientes de confirmación",
+                "  · 3 sin coincidencias", "  · 2 con errores de consulta",
+            ),
+            reviewSummaryText(done).lines(),
+        )
+        // Detenida a medias: lo que falta se cuenta aparte, nunca como «sin coincidencias».
+        val stopped = done.copy(done = 10, linked = items(6, "l"), toConfirm = items(2, "c"), notFound = items(1, "n"), errors = items(1, "e"))
+        assertEquals("15 sin revisar (revisión detenida)", reviewSummaryText(stopped).lines().last())
     }
 }
