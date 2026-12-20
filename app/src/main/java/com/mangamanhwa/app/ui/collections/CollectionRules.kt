@@ -57,11 +57,12 @@ object CollectionRules {
     fun personRaw(id: String, name: String): String = "$id|$name"
 
     /**
-     * La misma persona: mismo id o, si se eligió por nombre ("n:…"), mismo nombre escrito de otra forma (así sigue
-     * funcionando si más adelante se distinguen homónimos).
+     * La misma persona: mismo id o mismo nombre escrito de otra forma si uno de los dos va por nombre ("n:…"): así
+     * sigue funcionando si más adelante se distinguen homónimos o si deja de haberlos. Dos números distintos nunca.
      */
     private fun samePerson(c: com.mangamanhwa.app.data.people.WorkCredit, id: String, name: String): Boolean =
-        c.personId == id || (id.startsWith("n:") && name.isNotEmpty() && com.mangamanhwa.app.data.people.PersonNames.same(c.name, name))
+        c.personId == id || ((id.startsWith("n:") || c.personId.startsWith("n:")) && name.isNotEmpty() &&
+            com.mangamanhwa.app.data.people.PersonNames.same(c.name, name))
 
     /** Si [item] cumple [condition] (con «excluir» aplicado). Lo que no se sabe nunca cumple. */
     fun test(condition: RuleCondition, item: LibraryItem): Boolean {

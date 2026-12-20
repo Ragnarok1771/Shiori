@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
+import androidx.room.withTransaction
 import com.mangamanhwa.app.data.local.AppDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -327,8 +328,8 @@ class CoverResolver(
                         if (!CoverUrls.usable(c.url) || c.url in failed) continue
                         when (verify(c.url)) {
                             CoverCheck.VALID -> {
-                                apply(workId, c, manual = false)
-                                return CoverOutcome.CHANGED
+                                // Mientras se comprobaba, el usuario pudo elegir una a mano: esa no se toca.
+                                return if (apply(workId, c, manual = false)) CoverOutcome.CHANGED else CoverOutcome.KEPT_MANUAL
                             }
                             CoverCheck.INVALID -> markFailed(workId, c.url)
                             CoverCheck.UNREACHABLE -> if (!online()) return CoverOutcome.OFFLINE
@@ -385,8 +386,10 @@ class CoverResolver(
         dao.upsert(row.withFailed(url))
     }
 
-    private suspend fun apply(workId: String, c: CoverCandidate, manual: Boolean) {
+    /** Guarda [c] como portada de [workId]. Lo automático nunca sustituye a la elegida a mano (devuelve false). */
+    private suspend fun apply(workId: String, c: CoverCandidate, manual: Boolean): Boolean = db.withTransaction {
         val row = dao.get(workId)
+        if (!manual && row?.manual == true) return@withTransaction false
         dao.upsert(
             WorkCoverEntity(
                 workId = workId,
@@ -401,6 +404,7 @@ class CoverResolver(
         )
         dao.setLibraryCover(workId, c.url)
         dao.setWorkCover(workId, c.url)
+        true
     }
 
     /**

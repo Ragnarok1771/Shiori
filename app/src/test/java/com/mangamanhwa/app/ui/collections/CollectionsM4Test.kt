@@ -166,6 +166,16 @@ class CollectionsM4Test {
         assertEquals(listOf("w:2"), db.collectionDao().worksOf(id).map { it.workId })
     }
 
+    // ---- Revisión de código: mover una obra visible no manda al final las que el filtro oculta ----
+
+    @Test fun t19b_reorderingVisibleWorksKeepsHiddenOnesInPlace() = runBlocking {
+        val id = store.create("Orden", CollectionKind.MANUAL)
+        store.addWorks(id, listOf("w:1", "w:2", "w:3", "w:4", "w:5"))
+        // w:2 y w:4 están ocultas (p. ej. por un filtro): se sube w:5 un puesto entre las visibles (1, 3, 5).
+        store.reorderWorks(id, listOf("w:1", "w:5", "w:3"))
+        assertEquals(listOf("w:1", "w:2", "w:5", "w:4", "w:3"), db.collectionDao().worksOf(id).map { it.workId })
+    }
+
     // ---- 20: una obra en varias colecciones ----
 
     @Test fun t20_oneWorkInSeveralCollections() = runBlocking {

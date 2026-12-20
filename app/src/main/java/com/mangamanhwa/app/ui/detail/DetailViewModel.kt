@@ -484,7 +484,7 @@ class DetailViewModel(
     fun automaticCover() {
         remote.update { it.copy(coverSearching = true) }
         viewModelScope.launch {
-            val workId = coverWorkId() ?: return@launch
+            val workId = coverWorkId() ?: return@launch remote.update { it.copy(coverSearching = false) }
             val outcome = runCatching { repository.covers.clearManual(workId) }.getOrNull()
             remote.update {
                 it.copy(

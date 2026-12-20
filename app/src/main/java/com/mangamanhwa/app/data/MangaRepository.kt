@@ -529,7 +529,7 @@ class MangaRepository(
             var source: String? = if (names.isEmpty()) null else com.mangamanhwa.app.data.people.WorkPersonEntity.SOURCE_MU
             if (names.isEmpty()) {
                 val malId = works.malRef(workId)
-                malId?.let { runCatching { malMeta.get(it) }.getOrNull() }?.authorList?.filterTo(names) { it.isNotBlank() }
+                malId?.let { runCatching { malMeta.cached(it) }.getOrNull() }?.authorList?.filterTo(names) { it.isNotBlank() }
                 if (names.isNotEmpty()) source = com.mangamanhwa.app.data.people.WorkPersonEntity.SOURCE_MAL
             }
             if (names.isEmpty() || source == null) continue

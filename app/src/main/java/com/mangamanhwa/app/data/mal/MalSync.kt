@@ -1109,7 +1109,9 @@ class MalSync(
             soonJob = scope.launch {
                 delay(IDENTIFY_DELAY_MS)
                 while (true) {
-                    val next = synchronized(soon) { soon.firstOrNull()?.also { soon.remove(it) } } ?: break
+                    // Al vaciarse la cola se suelta el trabajo en el mismo bloqueo: una obra que llegue durante
+                    // refreshQueue() arranca otro y no se queda esperando para siempre.
+                    val next = synchronized(soon) { soon.firstOrNull()?.also { soon.remove(it) } ?: run { soonJob = null; null } } ?: break
                     runCatching {
                         val workId = works.workIdOf(next) ?: return@runCatching
                         identifier.identify(workId, force = false)

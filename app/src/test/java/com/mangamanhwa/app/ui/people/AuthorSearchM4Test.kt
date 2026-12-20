@@ -660,4 +660,18 @@ class AuthorSearchM4Test {
         compose.onNodeWithTag(com.mangamanhwa.app.ui.explore.EXPLORE_SEARCH_FIELD_TAG).performTextInput("Slam")
         assertEquals("Slam", vm.state.value.query)
     }
+
+    // ---- Revisión de código: una regla guardada con el número de la persona sigue valiendo si deja de haber homónimos ----
+
+    @Test fun a17_personRuleSavedWithANumberSurvivesWhenHomonymsDisappear() {
+        val item = shelf.items().first { it.entry.mangaId == "w:c" }
+        val kim = com.mangamanhwa.app.data.people.WorkCredit("n:kim haneul", "Kim Haneul", CreditRole.STORY)
+        val saved = RuleCondition(RuleField.PERSON.name, listOf(CollectionRules.personRaw("p:md:123", "Kim Haneul")))
+        // Hoy solo hay una Kim Haneul (agrupada por nombre): la regla guardada cuando había dos sigue encontrándola.
+        assertEquals(true, CollectionRules.raw(saved, item.copy(credits = listOf(kim))))
+        // Si vuelve a haber homónimos, solo cuenta la del número guardado.
+        val other = com.mangamanhwa.app.data.people.WorkCredit("p:md:999", "Kim Haneul", CreditRole.STORY)
+        assertEquals(false, CollectionRules.raw(saved, item.copy(credits = listOf(other))))
+        assertEquals(true, CollectionRules.raw(saved, item.copy(credits = listOf(other.copy(personId = "p:md:123")))))
+    }
 }

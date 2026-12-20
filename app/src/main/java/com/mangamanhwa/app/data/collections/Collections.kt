@@ -319,8 +319,8 @@ class CollectionStore(private val db: AppDatabase, private val now: () -> Long =
         clearIcon: Boolean = false,
         clearColor: Boolean = false,
         rules: SmartRules? = null,
-    ) {
-        val c = dao.get(id) ?: return
+    ): Unit = db.withTransaction {
+        val c = dao.get(id) ?: return@withTransaction
         val clean = name?.trim()
         require(clean == null || clean.isNotEmpty()) { "La colección necesita un nombre." }
         dao.upsert(
@@ -336,8 +336,8 @@ class CollectionStore(private val db: AppDatabase, private val now: () -> Long =
     }
 
     /** Cómo se ordenan las obras de la colección (se recuerda). */
-    suspend fun setSort(id: String, sort: String, ascending: Boolean) {
-        val c = dao.get(id) ?: return
+    suspend fun setSort(id: String, sort: String, ascending: Boolean): Unit = db.withTransaction {
+        val c = dao.get(id) ?: return@withTransaction
         dao.upsert(c.copy(sort = sort, ascending = ascending, updatedAt = now()))
     }
 
@@ -391,12 +391,15 @@ class CollectionStore(private val db: AppDatabase, private val now: () -> Long =
         (ids - current).forEach { addWorks(it, listOf(workId)) }
     }
 
-    /** Orden personalizado de las obras de una colección manual ([workIds] en ese orden; las demás, detrás). */
+    /** Orden personalizado de las obras de una colección manual ([workIds] en ese orden; las demás, en su sitio). */
     suspend fun reorderWorks(collectionId: String, workIds: List<String>) = db.withTransaction {
         val current = dao.worksOf(collectionId)
         val wanted = workIds.distinct().filter { id -> current.any { it.workId == id } }
-        val rest = current.map { it.workId }.filter { it !in wanted }
-        val order = (wanted + rest).withIndex().associate { (i, id) -> id to i }
+        // Las de [workIds] ocupan, en ese orden, los puestos que ya tenían entre ellas; las demás (p. ej. ocultas
+        // por un filtro) se quedan en su sitio.
+        val next = wanted.iterator()
+        val order = current.map { it.workId }.map { id -> if (id in wanted) next.next() else id }
+            .withIndex().associate { (i, id) -> id to i }
         dao.upsertWorks(current.map { it.copy(position = order.getValue(it.workId)) })
     }
 

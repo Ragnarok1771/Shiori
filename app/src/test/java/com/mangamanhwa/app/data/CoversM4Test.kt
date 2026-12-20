@@ -14,6 +14,7 @@ import com.mangamanhwa.app.data.local.AppDatabase
 import com.mangamanhwa.app.data.local.ChapterProgressEntity
 import com.mangamanhwa.app.data.local.LibraryEntity
 import com.mangamanhwa.app.data.works.WorkEntity
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -229,5 +230,24 @@ class CoversM4Test {
         val v = verifications
         repeat(5) { assertNull(resolver.reportBroken("w:x", "https://roto.example/x.jpg", null)) }
         assertEquals(v, verifications)
+    }
+
+    // ---- Revisión de código: elegir a mano mientras la búsqueda automática comprueba una imagen ----
+
+    @Test fun t08_manualChoiceDuringAutomaticCheckIsKept() = runBlocking {
+        work("w:m", null)
+        mal["w:m"] = "https://cdn.myanimelist.net/images/manga/9/9.jpg"
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val slow = CoverResolver(db, sources, verify = { started.complete(Unit); gate.await(); CoverCheck.VALID }, online = { true }, now = { now })
+        val auto = this.async(kotlinx.coroutines.Dispatchers.IO) { slow.resolve("w:m") }
+        started.await()
+        val mine = CoverCandidate("https://elegida.example/mia.jpg", CoverOrigin.USER)
+        slow.choose("w:m", mine)
+        gate.complete(Unit)
+        assertEquals(CoverOutcome.KEPT_MANUAL, auto.await())
+        assertEquals(mine.url, db.libraryDao().get("w:m")!!.coverUrl)
+        assertTrue(slow.get("w:m")!!.manual)
+        assertEquals(mine.url, slow.get("w:m")!!.url)
     }
 }
