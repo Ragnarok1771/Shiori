@@ -69,6 +69,8 @@ class MalIdentifyM4Test {
     private val searchByQuery = HashMap<String, String>()
     private val byId = HashMap<Int, String>()
     private var onSearch: (() -> Unit)? = null
+    /** Código con el que responde la búsqueda de MyAnimeList (503 = servicio caído). */
+    private var searchCode = 200
 
     private val http = OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
@@ -80,6 +82,8 @@ class MalIdentifyM4Test {
             }
             url.encodedPath.endsWith("/users/@me/mangalist") -> """{"data":[]}"""
             url.encodedPath.endsWith("/users/@me") -> """{"id":1,"name":"lector"}"""
+            url.encodedPath.endsWith("/v2/manga") && searchCode != 200 -> return@addInterceptor Response.Builder().request(request)
+                .protocol(Protocol.HTTP_1_1).code(searchCode).message("No").body("".toResponseBody()).build()
             url.encodedPath.endsWith("/v2/manga") -> {
                 val q = url.queryParameter("q").orEmpty()
                 searches += q
@@ -353,6 +357,7 @@ class MalIdentifyM4Test {
         val before = searches.size
         val out = sync.identifier.identify(w, force = true)
         assertEquals(IdStatus.ERROR, out.status)
+        assertTrue(out.message, out.message!!.startsWith("Error de conexión"))
         assertEquals(before, searches.size)
         // Sin conexión no se pierde la candidata por confirmar.
         assertEquals(IdStatus.TO_CONFIRM, db.malIdentifyDao().get(w)!!.statusOf)
@@ -504,5 +509,25 @@ class MalIdentifyM4Test {
         assertEquals(2, db.malLinkDao().all().size)
         assertEquals(1, db.workDao().refsOf(a).count { it.provider == "mal" })
         assertTrue(patches.isEmpty())
+    }
+
+    /** Auditoría de cierre §5: una consulta fallida no es «sin coincidencias» y el reintento manual pasa la caché. */
+    @Test fun c21_failedQueryIsNotNoMatchAndManualRetryBypassesCache() = runBlocking {
+        val w = add("m21", "Nada Aquí")
+        // Sin coincidencias: queda apuntado y no se repite solo durante días…
+        assertEquals(IdStatus.NOT_FOUND, sync.identifier.identify(w).status)
+        val before = searches.size
+        assertTrue(sync.identifier.identify(w).cached)
+        assertEquals(before, searches.size)
+        // …pero «Volver a buscar coincidencias» pregunta otra vez.
+        searchCode = 503
+        val out = sync.identifyNow("m21")
+        assertEquals(IdStatus.ERROR, out.status)
+        assertTrue(out.message, out.message.startsWith("Servicio temporalmente no disponible"))
+        // Queda como consulta fallida (se reintenta en una hora), no como «sin coincidencias» (una semana).
+        assertEquals(IdStatus.ERROR, db.malIdentifyDao().get(w)!!.statusOf)
+        searchCode = 200
+        assertEquals(IdStatus.NOT_FOUND, sync.identifyNow("m21").status)
+        searchCode = 200
     }
 }

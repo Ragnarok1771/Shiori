@@ -656,9 +656,9 @@ class DetailViewModel(
             runCatching { sync.identifyNow(mangaId) }
                 .onSuccess { r ->
                     val notice = when (r.status) {
-                        com.mangamanhwa.app.data.mal.IdStatus.LINKED -> if (r.alreadyLinked) "La obra ya estaba vinculada." else "Encontrada y vinculada: ${r.message}"
-                        com.mangamanhwa.app.data.mal.IdStatus.TO_CONFIRM -> "Hay dudas: elige la correcta de la lista (${r.message})"
-                        com.mangamanhwa.app.data.mal.IdStatus.NOT_FOUND -> "No se encontró con ningún título conocido. ${r.message} Puedes buscar a mano por título, número o enlace."
+                        com.mangamanhwa.app.data.mal.IdStatus.LINKED -> if (r.alreadyLinked) "La obra ya estaba vinculada." else "Coincidencia encontrada y vinculada: ${r.message}"
+                        com.mangamanhwa.app.data.mal.IdStatus.TO_CONFIRM -> "Varias coincidencias posibles: elige la correcta de la lista (${r.message})"
+                        com.mangamanhwa.app.data.mal.IdStatus.NOT_FOUND -> "Sin coincidencias con ningún título conocido. ${r.message} Puede que aún no esté en MyAnimeList: se volverá a mirar más adelante. También puedes buscar a mano por título, número o enlace."
                         com.mangamanhwa.app.data.mal.IdStatus.ERROR -> null
                     }
                     remote.update {

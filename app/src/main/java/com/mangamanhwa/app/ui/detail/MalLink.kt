@@ -232,8 +232,10 @@ internal fun MalLinkDialog(
                     Text(notice, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 6.dp).testTag(MAL_NOTICE_TAG))
                 }
                 when {
-                    searching -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                    searching -> Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(24.dp))
+                        Spacer(Modifier.size(12.dp))
+                        Text("Buscando coincidencias…", style = MaterialTheme.typography.bodyMedium)
                     }
                     error != null -> Text(error, color = MaterialTheme.colorScheme.error)
                     results != null && results.isEmpty() -> Text(

@@ -145,7 +145,7 @@ class MalIdentifier(
             if (fresh) return@withLock Outcome(previous.statusOf, cached = true, message = previous.reason)
         }
         if (!online()) {
-            return@withLock fail(workId, previous, key, "Sin conexión: se intentará más tarde.")
+            return@withLock fail(workId, previous, key, "Error de conexión: no hay internet. Se intentará más tarde.")
         }
         var requests = 0
         var titles = facts.titles
@@ -181,7 +181,8 @@ class MalIdentifier(
             if (verdict.confidence != IdConfidence.HIGH) {
                 val queries = TitleQueries.plan(ordered(titles), max = MAX_QUERIES, perTitle = 1).filter { it.trim().length >= 3 }
                 for (q in queries) {
-                    val found = cachedSearch(q) ?: try {
+                    // Un reintento pedido por el usuario ([force]) pregunta de verdad, aunque la consulta esté en caché.
+                    val found = (if (force) null else cachedSearch(q)) ?: try {
                         search(q).also {
                             searches++
                             requests++
@@ -191,7 +192,7 @@ class MalIdentifier(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        if (results.isEmpty()) error = e.message ?: "No se pudo consultar MyAnimeList."
+                        if (results.isEmpty()) error = failure(e)
                         break
                     }
                     found.forEach { results.putIfAbsent(it.id, it) }
@@ -202,7 +203,7 @@ class MalIdentifier(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (results.isEmpty()) error = e.message ?: "No se pudo consultar MyAnimeList."
+            if (results.isEmpty()) error = failure(e)
         }
         if (error != null && verdict.confidence == IdConfidence.NONE) {
             return@withLock fail(workId, previous, key, error!!).copy(requests = requests)
@@ -222,6 +223,13 @@ class MalIdentifier(
         }
         dao.upsert(record)
         Outcome(record.statusOf, verdict, message = verdict.reason, requests = requests)
+    }
+
+    /** Una consulta fallida (no es «sin coincidencias»): sin conexión o el servicio no responde ahora. */
+    private fun failure(e: Exception): String = when (e) {
+        is java.net.UnknownHostException, is java.net.ConnectException, is java.net.SocketTimeoutException ->
+            "Error de conexión: no se pudo llegar a MyAnimeList. Se intentará más tarde."
+        else -> "Servicio temporalmente no disponible: ${e.message ?: "MyAnimeList no respondió."}"
     }
 
     private suspend fun fail(workId: String, previous: MalIdentifyEntity?, key: String, message: String): Outcome {
