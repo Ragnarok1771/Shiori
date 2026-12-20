@@ -1902,7 +1902,8 @@ class MangaRepository(
     suspend fun notFollowedReason(workId: String): String? {
         val entry = db.libraryDao().get(workId) ?: return null
         val work = tracking.tracked(listOf(entry), java.time.LocalDate.now()).single()
-        return work.inclusion.reason.takeUnless { work.inclusion.included }
+        // M4: una obra terminada con traducción pendiente ya no sale en el Calendario, pero se avisa de sus capítulos traducidos.
+        return work.inclusion.reason.takeUnless { work.inclusion.included || work.inclusion.level == com.mangamanhwa.app.data.calendar.CheckLevel.TRANSLATION }
     }
 
     /**

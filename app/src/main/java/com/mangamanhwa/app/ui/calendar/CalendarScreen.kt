@@ -266,15 +266,19 @@ class CalendarViewModel(
                 compareByDescending<TrackedWork> { NewLabel.count(it.entry, today, zone) > 0 }.thenBy { it.entry.title },
             )
             val included = sorted.filter { it.inclusion.included }
+            // M4: a los días van las que siguen publicándose; las de estado sin confirmar van aparte («Estado por
+            // confirmar»), no mezcladas. Excepción: estado desconocido pero con un ritmo real de capítulos (el
+            // Calendario muestra cuándo llegan los capítulos a tu fuente): se queda en su día.
+            val active = included.filter { !it.inclusion.review || (it.pub == PubStatus.UNKNOWN && it.next != null) }
             // Lo estimado se puede ocultar (Ajustes): entonces va a «Sin día fijo» explicando por qué.
-            val dated = included.filter { it.next != null && (prefs.showEstimated || it.confirmed) }
+            val dated = active.filter { it.next != null && (prefs.showEstimated || it.confirmed) }
             fun publishedOn(w: TrackedWork, date: LocalDate): Boolean =
                 date in released[w.workId].orEmpty() || (date == today && NewLabel.count(w.entry, today, zone) > 0)
             fun day(date: LocalDate): CalendarDay {
                 val items = when {
-                    date.isBefore(today) -> included.filter { publishedOn(it, date) }.map { CalendarItem(it, DayBadge.PUBLISHED) }
+                    date.isBefore(today) -> active.filter { publishedOn(it, date) }.map { CalendarItem(it, DayBadge.PUBLISHED) }
                     date == today -> {
-                        val out = included.filter { publishedOn(it, date) }.map { CalendarItem(it, DayBadge.AVAILABLE) }
+                        val out = active.filter { publishedOn(it, date) }.map { CalendarItem(it, DayBadge.AVAILABLE) }
                         val ids = out.mapTo(HashSet()) { it.work.workId }
                         out + dated.filter { it.workId !in ids && occursOn(it, date, today) }.map { CalendarItem(it, DayBadge.PENDING) }
                     }
@@ -286,8 +290,9 @@ class CalendarViewModel(
             val datedIds = dated.mapTo(HashSet()) { it.workId }
             val undated = included.filter { it.workId !in datedIds }
             val unchecked = undated.filter { !it.checked }
-            val paused = undated.filter { it.pub.paused && it !in unchecked }
-            val noDay = undated.filter { it !in unchecked && it !in paused }
+            val toConfirm = undated.filter { it.checked && it.inclusion.review }
+            val paused = undated.filter { it.pub.paused && it.checked && !it.inclusion.review }
+            val noDay = undated.filter { it.checked && !it.inclusion.review && it !in paused }
             val others = listOf(
                 CalendarGroup(
                     "En pausa o entre temporadas",
@@ -305,6 +310,12 @@ class CalendarViewModel(
                             else -> w.scheduleReason
                         }
                     },
+                ),
+                CalendarGroup(
+                    "Estado por confirmar",
+                    "No se sabe con seguridad si siguen publicándose: no se mezclan con las que sí. Se siguen comprobando; " +
+                        "en la ficha › Publicación se ve qué dice cada catálogo y se puede corregir a mano.",
+                    toConfirm.map { w -> w to (w.pubNote ?: w.inclusion.reason) },
                 ),
                 CalendarGroup(
                     "Pendientes de revisar",
@@ -448,7 +459,8 @@ internal fun CalendarContent(
                         header(
                             "No sigues ninguna obra",
                             "El Calendario sigue las obras en Leyendo (y, si lo activas en Ajustes › Calendario y avisos, " +
-                                "las de En pausa o Plan para leer). Por qué no se sigue cada una está en su ficha › Publicación.",
+                                "las de En pausa o Plan para leer) que siguen publicándose; las terminadas o canceladas no salen. " +
+                                "Por qué no se sigue cada una está en su ficha › Publicación.",
                         )
                     } else if (current.others.isEmpty()) {
                         header("Todo tiene día", "Todas las obras que se siguen tienen una fecha prevista.")

@@ -79,7 +79,7 @@ data class TrackedWork(
                 else -> tracking?.sourceStatusAt
             }
             val translation = TranslationState.from(tracking?.translation).takeIf { pub.ended } ?: TranslationState.UNKNOWN
-            val inclusion = TrackingPolicy.decide(personal, prefs, pub, translation, autoDownload)
+            val inclusion = TrackingPolicy.decide(personal, prefs, pub, translation, autoDownload, origin)
             val manual = tracking?.scheduleManual == true
             val computed = Frequency.from(tracking?.frequency)
             // Sin datos nuevos suficientes, el día que calculó la versión anterior sirve de estimación provisional.
@@ -114,8 +114,8 @@ data class TrackedWork(
                 Frequency.MONTHLY -> if (manual) null else 30L
                 else -> null
             }
-            // En hiatus, sin seguir o terminada sin traducción pendiente: sin próxima fecha (no se inventa).
-            val next = if (pub.paused || !inclusion.included || (pub.ended && translation != TranslationState.PENDING)) {
+            // En hiatus, fuera del Calendario (p. ej. terminada) o terminada sin confirmar: sin próxima fecha (no se inventa).
+            val next = if (pub.paused || !inclusion.included || pub.ended) {
                 null
             } else {
                 PublicationPattern.nextDate(frequency, days, reference, gap, today)

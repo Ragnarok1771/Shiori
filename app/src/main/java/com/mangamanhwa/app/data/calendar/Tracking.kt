@@ -641,10 +641,17 @@ enum class CheckLevel(val label: String) {
     FULL("Habitual (y más a menudo el día previsto)"),
     REDUCED("Menos a menudo (una vez al día)"),
     MINIMAL("Solo lo mínimo para su descarga automática (una vez al día)"),
+    /** M4: el original terminó, pero la traducción puede seguir: solo se buscan capítulos traducidos nuevos. */
+    TRANSLATION("Solo capítulos traducidos nuevos (una vez al día); el original ya terminó"),
     NONE("Sin comprobaciones periódicas (solo al actualizar a mano o abrir la ficha)"),
 }
 
-data class Inclusion(val included: Boolean, val reason: String, val level: CheckLevel)
+/**
+ * [included]: sale en el Calendario (en sus días o en «Otros»). [review] (M4): se sigue, pero su estado de
+ * publicación no está confirmado (desconocido, catálogos en desacuerdo o «terminada» solo según la fuente de
+ * lectura): va aparte, en «Estado por confirmar», y no se mezcla con las que siguen publicándose.
+ */
+data class Inclusion(val included: Boolean, val reason: String, val level: CheckLevel, val review: Boolean = false)
 
 /**
  * Qué obras sigue el Calendario y cuánto se comprueban (Anexo II §14, §15, §21, §25). Nunca borra
@@ -660,6 +667,8 @@ object TrackingPolicy {
         pub: PubStatus,
         translation: TranslationState,
         autoDownload: Boolean,
+        /** De dónde sale [pub]: «terminada» solo según la fuente de lectura (una extensión) no está confirmada. */
+        pubOrigin: Origin = Origin.NONE,
     ): Inclusion {
         val keep = if (autoDownload) CheckLevel.MINIMAL else CheckLevel.NONE
         val autoNote = if (autoDownload) " Se sigue comprobando una vez al día por su descarga automática." else ""
@@ -672,12 +681,22 @@ object TrackingPolicy {
                 Inclusion(false, "Está en Plan para leer (se puede incluir en Ajustes › Calendario y avisos).$autoNote", keep)
             personal == ReadingStatus.PAUSED && !prefs.includePaused ->
                 Inclusion(false, "Está en pausa (se puede incluir en Ajustes › Calendario y avisos).$autoNote", keep)
-            pub.ended && translation == TranslationState.COMPLETE ->
-                Inclusion(false, "${pub.label} y con la traducción completa: no saldrá nada más.$autoNote", keep)
-            pub.ended && translation == TranslationState.PENDING ->
-                Inclusion(true, "${pub.label}, pero falta traducir capítulos.", CheckLevel.FULL)
+            // M4: terminada o cancelada de verdad: fuera del Calendario y de «Otros», sea cual sea tu estado. Ya no se
+            // pregunta a los catálogos por ella; si falta traducción, se siguen buscando capítulos traducidos.
+            pub.ended && endConfirmed(pubOrigin) -> when (translation) {
+                TranslationState.COMPLETE ->
+                    Inclusion(false, "${pub.label} y con la traducción completa: no saldrá nada más.$autoNote", keep)
+                TranslationState.PENDING ->
+                    Inclusion(false, "${pub.label}: no sale en el Calendario. Faltan capítulos por traducir: se siguen buscando una vez al día y se avisa de los nuevos.", CheckLevel.TRANSLATION)
+                else ->
+                    Inclusion(false, "${pub.label}: no sale en el Calendario. No se sabe si la traducción está completa: se siguen buscando capítulos traducidos una vez al día.", CheckLevel.TRANSLATION)
+            }
             pub.ended ->
-                Inclusion(true, "${pub.label}; no se sabe si la traducción está completa.", CheckLevel.REDUCED)
+                Inclusion(true, "${pub.label} solo según la fuente de lectura (sin confirmar en un catálogo): se comprueba menos.", CheckLevel.REDUCED, review = true)
+            pub == PubStatus.DISPUTED ->
+                Inclusion(true, "Los catálogos se contradicen sobre si sigue publicándose: se comprueba menos hasta confirmarlo.", CheckLevel.REDUCED, review = true)
+            pub == PubStatus.UNKNOWN ->
+                Inclusion(true, "No se sabe si sigue publicándose: se sigue comprobando hasta saberlo.", CheckLevel.FULL, review = true)
             pub.paused ->
                 Inclusion(true, "${pub.label}: se comprueba menos.", CheckLevel.REDUCED)
             else -> Inclusion(true, "Está en ${personal.label}.", CheckLevel.FULL)
@@ -685,12 +704,19 @@ object TrackingPolicy {
     }
 
     /**
+     * El fin de la publicación está confirmado si lo dice una corrección manual, un catálogo con la identidad
+     * confirmada (MyAnimeList, MangaUpdates…) o MangaDex (su estado es el de la obra original). Una extensión sola
+     * no basta: muchas marcan «terminada» cuando acaba su traducción.
+     */
+    fun endConfirmed(origin: Origin): Boolean = origin != Origin.SOURCE
+
+    /**
      * Cada cuánto se comprueba (en horas) según el nivel y si hoy es el día previsto; null = nunca
      * (solo a mano).
      */
     fun intervalHours(level: CheckLevel, expectedToday: Boolean, prefs: TrackingPrefs): Int? = when (level) {
         CheckLevel.FULL -> if (expectedToday) prefs.expectedDayHours else NORMAL_HOURS
-        CheckLevel.REDUCED, CheckLevel.MINIMAL -> REDUCED_HOURS
+        CheckLevel.REDUCED, CheckLevel.MINIMAL, CheckLevel.TRANSLATION -> REDUCED_HOURS
         CheckLevel.NONE -> null
     }
 

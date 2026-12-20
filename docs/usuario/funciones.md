@@ -100,5 +100,6 @@ Lista detallada de lo que hace Shiori (antes estaba en el README). Las guías de
 
 - Descargas automáticas por obra (M1): ver [m1-descargas-automaticas.md](../m1-descargas-automaticas.md).
 - Calendario, publicaciones y avisos (M1.1 y su cierre correctivo): ver [calendario-y-avisos.md](calendario-y-avisos.md).
+- **Calendario según el estado real de publicación** (M4): las obras terminadas o canceladas (confirmadas) salen del Calendario y de Otros sin tocar tu Biblioteca, progreso ni descargas automáticas; las de estado dudoso van a «Estado por confirmar».
 - Borrado de descargas, recuperación de lo borrado y apertura de fichas (cierre de M1.2): ver [m1-2-cierre.md](../m1-2-cierre.md).
 - **Fichas al momento:** al abrir una obra se ven enseguida los datos guardados en el móvil y la última lista de capítulos, marcada como «Lista guardada · comprobando novedades…», mientras llega la de la fuente; sin conexión se queda a la vista con el aviso de que no se pudo comprobar.

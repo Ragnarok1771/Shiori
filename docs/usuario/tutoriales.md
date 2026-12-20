@@ -1,6 +1,6 @@
 # Tutoriales de Shiori
 
-Shiori incluye un **centro de tutoriales** con 133 temas en 12 categorías. Está dentro de la app y funciona sin conexión:
+Shiori incluye un **centro de tutoriales** con 134 temas en 12 categorías. Está dentro de la app y funciona sin conexión:
 
 - En **Inicio**, el botón del birrete (🎓) de arriba.
 - En **Ajustes › Tutoriales y ayuda** (la primera opción).
@@ -201,12 +201,13 @@ de fuente sola para completar un capítulo.
 1. **Estado personal y de publicación** — Dos cosas distintas
 2. **Publicación original y traducción** — Qué fechas usa Shiori
 3. **Fechas confirmadas, habituales, estimadas y provisionales** — Qué significa cada marca
-4. **Obras sin día fijo** — Cuando no hay patrón
-5. **Programación manual** — Fijar tú el día
-6. **Frecuencias de revisión** — Cada cuánto se comprueba
-7. **Preferencias** — Qué se sigue y cómo
-8. **Etiqueta Nuevo** — Hasta la medianoche
-9. **Diagnóstico de publicaciones** — Por qué una obra sale (o no) en un día
+4. **Obras que salen del Calendario** — Terminadas, canceladas y estado por confirmar
+5. **Obras sin día fijo** — Cuando no hay patrón
+6. **Programación manual** — Fijar tú el día
+7. **Frecuencias de revisión** — Cada cuánto se comprueba
+8. **Preferencias** — Qué se sigue y cómo
+9. **Etiqueta Nuevo** — Hasta la medianoche
+10. **Diagnóstico de publicaciones** — Por qué una obra sale (o no) en un día
 
 ### Copias de seguridad
 

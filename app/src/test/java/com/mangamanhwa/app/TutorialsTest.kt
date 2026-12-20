@@ -113,8 +113,8 @@ class TutorialsTest {
             val text = t.blocks.joinToString(" ") { it.text }
             if ("AniList" in text) assertTrue(t.id, "no se consulta" in text && "pendiente" in text.lowercase())
             assertFalse(t.id, "Oficial" in text) // la marca «Oficial» aún no se usa
-            // Bloques futuros del documento maestro (M4 y M5), aún sin hacer.
-            listOf("Descubrir", "colecciones", "Colecciones").forEach { assertFalse("${t.id}: $it", it in text || it in t.title) }
+            // Bloques futuros del documento maestro (M5 en adelante), aún sin hacer. Las colecciones ya existen (M4).
+            listOf("Descubrir").forEach { assertFalse("${t.id}: $it", it in text || it in t.title) }
         }
     }
 

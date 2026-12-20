@@ -10,11 +10,34 @@ MangaDex o de una extensión.
 ## Qué obras salen
 
 El Calendario sigue las obras de tu biblioteca que estás **Leyendo** (y, si lo activas en Ajustes,
-las de **Plan para leer** y las pausadas) cuya obra sigue publicándose, o que ya terminó pero aún le
-falta traducción. En la pestaña **Otros** están las que se siguen pero no tienen día: «Hiatus o entre
-temporadas», «Sin día fijo» (no hay datos suficientes o publica de forma irregular) y «Pendientes de
-revisar». Las obras que no se siguen (Completado, Abandonado…) no aparecen en el Calendario; siguen
-en tu Biblioteca como siempre.
+las de **Plan para leer** y las pausadas) cuya obra **sigue publicándose, está en hiatus o entre
+temporadas**. En la pestaña **Otros** están las que se siguen pero no tienen día: «En pausa o entre
+temporadas», «Sin día fijo» (no hay datos suficientes o publica de forma irregular), «Estado por
+confirmar» y «Pendientes de revisar». Las obras que no se siguen (Completado, Abandonado…) no aparecen
+en el Calendario; siguen en tu Biblioteca como siempre.
+
+### Obras terminadas o canceladas (complemento C9 de M4)
+
+Cuando el fin de la obra original está **confirmado** (por una corrección tuya, MyAnimeList,
+MangaUpdates u otro catálogo con la identidad confirmada, o MangaDex), la obra sale del Calendario
+**y de Otros**, aunque la sigas leyendo. El estado es el mismo que el de las etiquetas de la
+Biblioteca y las colecciones inteligentes.
+
+- Ya no se consulta periódicamente el estado de la obra original (menos consultas a los catálogos).
+- Si falta traducción, o no se sabe, se siguen buscando capítulos traducidos una vez al día y se
+  avisa de los nuevos. La descarga automática sigue activa (una comprobación al día).
+- No cambia nada más: sigue en la Biblioteca con su estado personal, progreso, valoración, reseña,
+  marcadores, notas, colecciones, descargas y vínculo con MyAnimeList. El historial se conserva.
+- Si vuelve de un hiatus o un catálogo dice que sigue, vuelve a salir sola.
+- Un tiempo largo sin capítulos no la da por terminada. «Terminada» solo según la fuente de lectura
+  (muchas extensiones lo marcan al acabar su traducción) no está confirmado.
+
+**Estado por confirmar** reúne, aparte, las obras de las que no se sabe si siguen: sin estado
+conocido y sin ritmo de capítulos, catálogos que se contradicen, o «terminada» solo según la fuente.
+Se siguen comprobando y no se mezclan con las activas. Una obra sin estado conocido pero con un
+ritmo real de capítulos se queda en su día (el Calendario muestra cuándo llegan los capítulos).
+
+Mientras se revisa, el Calendario no se vacía: se mantiene lo último calculado.
 
 Al cambiar una obra de estado (por ejemplo, de Plan para leer a Leyendo) se revisa enseguida y aparece
 en su día, sin avisar de lo publicado mientras no la seguías.
@@ -48,7 +71,7 @@ Calendario y avisos → «Mostrar fechas estimadas».
 El estado (en publicación, terminada, hiatus…) sale de, por orden: lo que pongas a mano, MyAnimeList,
 MangaUpdates (si está activado en Ajustes → Calendario y avisos) y la propia fuente. Si los catálogos
 se contradicen (uno dice terminada y otro en publicación) y nada lo aclara, la obra queda «Pendiente
-de confirmar» y se sigue comprobando; lo puedes corregir a mano.
+de confirmar» (en Otros › «Estado por confirmar») y se sigue comprobando; lo puedes corregir a mano.
 
 ## Avisos
 

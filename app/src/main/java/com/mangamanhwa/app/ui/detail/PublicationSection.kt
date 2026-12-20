@@ -47,7 +47,12 @@ import java.time.LocalDate
 
 /** Resumen de una línea de la publicación de una obra (cabecera de la sección y la ficha). */
 fun publicationSummary(work: TrackedWork): String = when {
+    // M4: una obra terminada o cancelada sale del Calendario; se dice por qué, no «No se sigue».
+    !work.inclusion.included && work.inclusion.level == com.mangamanhwa.app.data.calendar.CheckLevel.TRANSLATION ->
+        "${work.pub.label} · se buscan capítulos traducidos"
+    !work.inclusion.included && work.pub.ended -> work.pub.label
     !work.inclusion.included -> "No se sigue"
+    work.inclusion.review -> "Estado por confirmar"
     work.pub.paused -> work.pub.label
     work.next != null && work.frequency.hasDays && work.days.isNotEmpty() ->
         work.frequency.label + " · " + work.days.sorted().joinToString(", ") { PublicationPattern.dayName(it) } + kindSuffix(work)

@@ -178,11 +178,13 @@ class CalendarAcceptanceTest {
         repository.checkUpdates(listOf(a), via = PublicationLog.VIA_MANUAL)
         val w = tracked(a)
         assertEquals(TranslationState.PENDING, w.translation)
-        assertTrue(w.inclusion.included)
-        assertEquals(CheckLevel.FULL, w.inclusion.level)
-        // Y la traducción sigue saliendo cada semana: tiene fecha prevista.
+        // Complemento C9 de M4: una obra terminada (confirmada) ya no sale en el Calendario, aunque falte traducción;
+        // se siguen buscando sus capítulos traducidos una vez al día y se avisa de los nuevos.
+        assertFalse(w.inclusion.included)
+        assertEquals(CheckLevel.TRANSLATION, w.inclusion.level)
         assertEquals(Frequency.WEEKLY, w.frequency)
-        assertNotNull(w.next)
+        assertNull(w.next)
+        assertNull(repository.notFollowedReason(a))
     }
 
     @Test fun t03_activeWorkIsFollowedWithItsDay() = runBlocking {
@@ -207,7 +209,7 @@ class CalendarAcceptanceTest {
         assertEquals(CheckLevel.REDUCED, w.inclusion.level)
         assertNull(w.next)
         assertEquals(24, TrackingPolicy.intervalHours(w.inclusion.level, false, prefs))
-        assertTrue(calendar().others.single { it.title == "Hiatus o entre temporadas" }.items.any { it.first.workId == a })
+        assertTrue(calendar().others.single { it.title == "En pausa o entre temporadas" }.items.any { it.first.workId == a })
     }
 
     @Test fun t05_seasonBreakIsNotTheEndOfTheWork() = runBlocking {
@@ -314,7 +316,8 @@ class CalendarAcceptanceTest {
         assertTrue(r.days.isEmpty())
         val a = work("md-a", "A", listOf(Triple("1", null, ago(2))))
         assertNull(tracked(a).next)
-        assertTrue(calendar().others.single { it.title == "Sin día fijo" }.items.any { it.first.workId == a })
+        // C9: sin estado de publicación conocido va a «Estado por confirmar» (sin día fijo y sin mezclarse con las activas).
+        assertTrue(calendar().others.single { it.title == "Estado por confirmar" }.items.any { it.first.workId == a })
     }
 
     @Test fun t15_noticesAndReviewsDoNotCountForThePattern() = runBlocking {

@@ -702,6 +702,7 @@ object Tutorials {
                 "Activada se ve rellena y en el color principal.",
                 "Desde entonces, lo publicado se pone en cola solo en cada revisión.",
             )
+            p("Si la obra termina y sale del Calendario, su descarga automática sigue: se comprueba una vez al día.")
             image("descargas", "Descargas con una obra automática.")
             go(SETTINGS_AUTO_DOWNLOADS)
         }
@@ -845,8 +846,12 @@ object Tutorials {
             p("Prioridad de los datos: lo que pongas a mano, MyAnimeList, MangaUpdates y la propia fuente. MangaDex y los proveedores añaden información.")
             go(SETTINGS_CALENDAR)
         }
-        topic("discrepancias", "Resolver discrepancias", "Cuando los catálogos no coinciden") {
-            p("Si un catálogo dice «terminada» y otro «en publicación» y nada lo aclara, la obra queda «Pendiente de confirmar» y se sigue comprobando. Puedes corregirlo a mano en la ficha › Publicación.")
+        topic(
+            "discrepancias", "Resolver discrepancias", "Cuando los catálogos no coinciden",
+            revision = 2,
+            changes = "Las obras en disputa van a «Estado por confirmar» en el Calendario.",
+        ) {
+            p("Si un catálogo dice «terminada» y otro «en publicación», gana el más fiable y reciente (con la identidad confirmada). Si nada lo aclara, la obra queda «Pendiente de confirmar»: en el Calendario va a Otros › «Estado por confirmar», se sigue comprobando y no se saca del Calendario. Puedes corregirlo a mano en la ficha › Publicación.")
         }
         topic("limitaciones", "Limitaciones conocidas", "Lo que aún no hace") {
             steps(
@@ -858,9 +863,14 @@ object Tutorials {
     }
 
     private fun calendar() = category("calendario", "Calendario y notificaciones", "Cuándo sale cada obra", TutorialIcon.CALENDAR) {
-        topic("estados", "Estado personal y de publicación", "Dos cosas distintas") {
+        topic(
+            "estados", "Estado personal y de publicación", "Dos cosas distintas",
+            revision = 2,
+            changes = "Las obras terminadas o canceladas ya no salen en el Calendario, aunque las sigas leyendo.",
+        ) {
             p("Tu estado personal (Leyendo, Pausado…) decide qué obras sigue el Calendario: las de Leyendo y, si lo activas, las pausadas y las de Plan para leer.")
-            p("El estado de publicación (en publicación, terminada, hiatus) dice si la obra sigue saliendo. Una obra terminada a la que aún le falta traducción también se sigue.")
+            p("El estado de publicación (en publicación, hiatus, entre temporadas, terminada, cancelada) dice si la obra sigue saliendo. Es el mismo que ves en las etiquetas de la Biblioteca y en las colecciones inteligentes.")
+            p("Solo salen en el Calendario las que siguen publicándose, están en hiatus o entre temporadas. Una obra terminada o cancelada no sale, aunque la estés leyendo: mira «Obras que salen del Calendario».")
             image("calendario", "Calendario con obras de ejemplo.")
             go(CALENDAR)
         }
@@ -880,8 +890,27 @@ object Tutorials {
             )
             p("Con las flechas cambias de semana; «Hoy» vuelve a la actual. Lo que ya salió se ve como publicado y lo que viene, como previsión.")
         }
-        topic("sin-dia", "Obras sin día fijo", "Cuando no hay patrón") {
-            p("Una sola publicación no es un patrón. Sin datos suficientes, la obra queda «Sin día fijo» en la pestaña Otros, con el motivo.")
+        topic(
+            "fuera", "Obras que salen del Calendario", "Terminadas, canceladas y estado por confirmar",
+        ) {
+            p("Cuando MyAnimeList, MangaUpdates, MangaDex o una corrección tuya confirman que la obra original terminó o se canceló, la obra sale del Calendario y de la pestaña Otros, sea cual sea tu estado personal.")
+            steps(
+                "Ya no se consulta periódicamente el estado de la obra original.",
+                "Si aún faltan capítulos por traducir (o no se sabe), se siguen buscando capítulos traducidos una vez al día y se avisa de los nuevos.",
+                "Su descarga automática sigue activa y se sigue comprobando una vez al día.",
+                "Sigue en tu Biblioteca con el mismo estado, progreso, valoración, reseña, marcadores, notas, colecciones, descargas y vínculo con MyAnimeList.",
+                "El historial de publicaciones se conserva. Si vuelve de un hiatus o se confirma que sigue, vuelve a salir sola.",
+            )
+            p("Un tiempo largo sin capítulos no da una obra por terminada. Y si solo lo dice la fuente de lectura (muchas extensiones marcan «terminada» cuando acaba su traducción), no se da por confirmado.")
+            p("«Estado por confirmar», en Otros, reúne las obras de las que no se sabe si siguen: sin estado conocido y sin un ritmo de capítulos, catálogos que se contradicen o «terminada» solo según la fuente. Se siguen comprobando y no se mezclan con las que siguen publicándose. En la ficha › Publicación ves qué dice cada catálogo y puedes corregirlo a mano.")
+            go(CALENDAR)
+        }
+        topic(
+            "sin-dia", "Obras sin día fijo", "Cuando no hay patrón",
+            revision = 2,
+            changes = "Las obras sin estado de publicación conocido van a «Estado por confirmar».",
+        ) {
+            p("Una sola publicación no es un patrón. Sin datos suficientes, la obra queda «Sin día fijo» en la pestaña Otros, con el motivo. Si además no se sabe si sigue publicándose, va a «Estado por confirmar».")
             p("En la ficha › Publicación, «Revisar programación» (o «Ampliar búsqueda de fechas») consulta otras fuentes vinculadas y muestra qué fuentes se revisaron, cuáles faltan y qué fechas se encontraron.")
             image("ficha-publicacion", "Ficha › Publicación.")
         }

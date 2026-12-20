@@ -357,7 +357,8 @@ class CierreM11Test {
         assertEquals(ScheduleKind.UNKNOWN, w.kind)
         assertTrue(db.trackingDao().get(a)!!.historyNote!!.startsWith("Ninguna fuente consultada da fechas"))
         assertTrue(db.trackingDao().releases(a).all { it.publishedAt == null && it.dateKind == null })
-        assertTrue(calendar().others.single { it.title == "Sin día fijo" }.items.any { it.first.workId == a })
+        // C9: sin estado de publicación conocido va a «Estado por confirmar», no se mezcla con las activas.
+        assertTrue(calendar().others.single { it.title == "Estado por confirmar" }.items.any { it.first.workId == a })
     }
 
     @Test fun r09_irregularWork() = runBlocking {
