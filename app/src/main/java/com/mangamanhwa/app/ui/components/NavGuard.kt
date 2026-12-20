@@ -35,6 +35,27 @@ object NavGuard {
     private const val ENTER_MS = 180
     private const val EXIT_MS = 90
 
+    /**
+     * Al cerrar una pantalla (la ficha, sobre todo) con «atrás», el botón o el gesto (M4, complemento
+     * «velocidad de cierre de las fichas»). La pantalla que se cierra se desvanece en [POP_EXIT_MS] y la
+     * anterior aparece en [POP_ENTER_MS]: el cierre entero dura unos 150 ms. La anterior responde desde
+     * el primer instante (ver [isActive]).
+     */
+    const val POP_ENTER_MS = 110
+    const val POP_EXIT_MS = 90
+
     val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = { fadeIn(tween(ENTER_MS)) }
     val exit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = { fadeOut(tween(EXIT_MS)) }
+    val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = { fadeIn(tween(POP_ENTER_MS)) }
+    val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = { fadeOut(tween(POP_EXIT_MS)) }
+
+    /**
+     * El gesto de «atrás» de Android 14+ (atrás predictivo, activo por defecto con Android 16 y la versión
+     * de SDK de Shiori). Sin indicarlo, la navegación usaba el suyo: la ficha se encogía hasta el 70 % con
+     * un muelle y la anterior aparecía con otro, unos 0,5 s (medido en `FichaCloseM4Test`). Ahora es el
+     * mismo fundido corto que con el botón, sin encoger, y mientras se arrastra el dedo sigue al gesto.
+     * [Int] es el borde desde el que empieza el gesto (no cambia nada).
+     */
+    val predictivePopEnter: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> EnterTransition = { popEnter() }
+    val predictivePopExit: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> ExitTransition = { popExit() }
 }

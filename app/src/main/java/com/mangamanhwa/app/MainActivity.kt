@@ -330,8 +330,10 @@ private fun App() {
             startDestination = HomeRoute,
             enterTransition = NavGuard.enter,
             exitTransition = NavGuard.exit,
-            popEnterTransition = NavGuard.enter,
-            popExitTransition = NavGuard.exit,
+            popEnterTransition = NavGuard.popEnter,
+            popExitTransition = NavGuard.popExit,
+            predictivePopEnterTransition = NavGuard.predictivePopEnter,
+            predictivePopExitTransition = NavGuard.predictivePopExit,
             // Las pantallas de detalle y lector gestionan su propio espacio (barras del sistema).
             modifier = when {
                 currentTop == null -> Modifier
