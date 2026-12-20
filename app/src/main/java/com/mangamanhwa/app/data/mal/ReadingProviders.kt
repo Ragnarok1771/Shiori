@@ -108,6 +108,17 @@ object WorkMatcher {
     }
 
     /**
+     * M4: true si las dos fichas dan autores y alguno coincide; false si los dan y ninguno coincide; null si
+     * alguna no los da (no se sabe).
+     */
+    fun authorsAgree(a: List<String>, b: List<String>): Boolean? {
+        val left = tokens(a)
+        val right = tokens(b)
+        if (left.isEmpty() || right.isEmpty()) return null
+        return left.any { it in right }
+    }
+
+    /**
      * Partes de los nombres en alfabeto latino (un nombre en coreano y su romanización no se pueden
      * comparar), sin palabras que no son nombres ("Studio", "Desconocido"…).
      */

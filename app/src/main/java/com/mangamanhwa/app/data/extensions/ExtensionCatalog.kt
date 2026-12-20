@@ -551,11 +551,17 @@ internal fun SManga.toManga(
         .map { it.trim() }
         .filter { it.isNotEmpty() }
         .distinct()
+    val title = safeTitle() ?: fallback?.title ?: error("Obra sin título")
+    val text = description?.trim().orEmpty().ifEmpty { fallback?.description.orEmpty() }
     return Manga(
         id = ExtIds.of(source.id, url),
-        title = safeTitle() ?: fallback?.title ?: error("Obra sin título"),
+        title = title,
         coverUrl = thumbnail_url?.takeIf { it.isNotBlank() }?.let { ExtImages.cover(source.id, it) } ?: fallback?.coverUrl,
-        description = description?.trim().orEmpty().ifEmpty { fallback?.description.orEmpty() },
+        description = text,
+        // M4: las webs ponen los nombres alternativos dentro de la descripción («Nombres alternativos: …»).
+        altTitles = com.mangamanhwa.app.data.mal.AltTitleParser.fromDescription(text)
+            .filter { com.mangamanhwa.app.ui.explore.normalizeTitle(it) != com.mangamanhwa.app.ui.explore.normalizeTitle(title) }
+            .ifEmpty { fallback?.altTitles.orEmpty() },
         status = statusName(status) ?: fallback?.status,
         year = null,
         originalLanguage = guessOrigin(genres) ?: fallback?.originalLanguage ?: originOfSource(source.name),

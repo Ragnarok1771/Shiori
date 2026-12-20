@@ -353,6 +353,7 @@ const val DATABASE_VERSION = 26
         com.mangamanhwa.app.data.collections.CollectionEntity::class,
         com.mangamanhwa.app.data.collections.CollectionWorkEntity::class,
         com.mangamanhwa.app.data.collections.CollectionExclusionEntity::class,
+        com.mangamanhwa.app.data.mal.MalIdentifyEntity::class,
     ],
     version = DATABASE_VERSION,
     exportSchema = false,
@@ -383,6 +384,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reviewDao(): com.mangamanhwa.app.data.reviews.ReviewDao
     abstract fun coverDao(): com.mangamanhwa.app.data.covers.CoverDao
     abstract fun collectionDao(): com.mangamanhwa.app.data.collections.CollectionDao
+    abstract fun malIdentifyDao(): com.mangamanhwa.app.data.mal.MalIdentifyDao
 
     companion object {
         /** Todas las migraciones, de la v1 a la actual (la app y la recuperación de copias protegidas). */
@@ -428,6 +430,11 @@ abstract class AppDatabase : RoomDatabase() {
                         "`excludedAt` INTEGER NOT NULL, PRIMARY KEY(`collectionId`, `workId`))",
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_collection_exclusions_workId` ON `collection_exclusions` (`workId`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `mal_identify` (`workId` TEXT NOT NULL, `status` TEXT NOT NULL, `malId` INTEGER NOT NULL, " +
+                        "`malTitle` TEXT NOT NULL, `candidates` TEXT NOT NULL, `reason` TEXT NOT NULL, `titlesKey` TEXT NOT NULL, " +
+                        "`checkedAt` INTEGER NOT NULL, `rejected` TEXT NOT NULL, PRIMARY KEY(`workId`))",
+                )
             }
         }
 
