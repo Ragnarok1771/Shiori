@@ -239,11 +239,13 @@ class LibraryViewModel(
         if (backgroundWork) startBackgroundWork()
     }
 
-    private fun startBackgroundWork() {
+    // Tras la primera lista calculada, para no competir con ella al abrir la Biblioteca.
+    private fun startBackgroundWork() = viewModelScope.launch {
+        runCatching { items.first() }
         // Las obras añadidas antes de esta versión no tenían géneros guardados (para el Resumen).
         viewModelScope.launch { runCatching { repository.backfillGenres() } }
         // M4: autores de las obras que ya estaban (con lo guardado de MangaUpdates y MyAnimeList; sin red).
-        viewModelScope.launch { runCatching { repository.backfillPeople() } }
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) { runCatching { repository.backfillPeople() } }
         // M4 §5: las portadas que faltan o no sirven se buscan en segundo plano, pocas a la vez y una vez por
         // sesión (sigue aunque se salga de la Biblioteca; nunca la bloquea).
         viewModelScope.launch {
