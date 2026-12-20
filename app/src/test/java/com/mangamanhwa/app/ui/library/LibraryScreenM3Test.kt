@@ -156,8 +156,10 @@ class LibraryScreenM3Test {
         show()
         // Por leer: Luna 20, Faro 18; Mar al día (nada) y Niebla sin fuente (no se sabe: nada, no "0").
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(CARD_PENDING_TAG, useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
-        rule.onNodeWithText("20 por leer", useUnmergedTree = true).assertExists()
-        rule.onNodeWithText("18 por leer", useUnmergedTree = true).assertExists()
+        // M4 §7 («diferenciar recuentos confirmados, estimados y desconocidos»): sin la lista de capítulos de la
+        // fuente guardada, la cuenta sale de la numeración y se marca como estimada.
+        rule.onNodeWithText("≈20 por leer", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("≈18 por leer", useUnmergedTree = true).assertExists()
         rule.onAllNodesWithTag(CARD_OFFLINE_TAG, useUnmergedTree = true).fetchSemanticsNodes().let { assertEquals(1, it.size) }
         shot("tarjetas-cuadricula")
         settings.setLibraryLayout(LibraryLayout.LIST)
