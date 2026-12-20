@@ -113,6 +113,8 @@ enum class RuleField(val label: String) {
     PROGRESS("Progreso de lectura"),
     STARTED("Empezada o sin empezar"),
     DOWNLOADS("Descargas"),
+    /** M4: obras de unas personas concretas (como autor, como artista o de cualquier forma). */
+    PERSON("Autor o artista"),
     ;
 
     companion object {
@@ -133,6 +135,8 @@ data class RuleCondition(
     val min: Double? = null,
     val max: Double? = null,
     val exclude: Boolean = false,
+    /** M4, solo de [RuleField.PERSON]: papel que debe tener la persona (RoleScope: ANY, STORY o ART). */
+    val scope: String? = null,
 ) {
     val fieldOf: RuleField? get() = RuleField.from(type)
 }
@@ -158,7 +162,8 @@ data class SmartRules(
 
 /** La condición tiene lo que necesita para evaluarse (p. ej. al menos un estado elegido, o un mínimo o máximo). */
 fun RuleCondition.isComplete(): Boolean = when (fieldOf) {
-    RuleField.STATUS, RuleField.FORMAT, RuleField.GENRE, RuleField.PUB, RuleField.RATED, RuleField.STARTED, RuleField.DOWNLOADS ->
+    RuleField.STATUS, RuleField.FORMAT, RuleField.GENRE, RuleField.PUB, RuleField.RATED, RuleField.STARTED, RuleField.DOWNLOADS,
+    RuleField.PERSON ->
         values.isNotEmpty()
     RuleField.RATING, RuleField.PENDING, RuleField.PROGRESS -> min != null || max != null
     RuleField.UP_TO_DATE, RuleField.NO_CHAPTER_DATA -> true

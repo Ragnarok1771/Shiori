@@ -454,6 +454,61 @@ class MangaRepository(
         people.save(workId, com.mangamanhwa.app.data.people.WorkPersonEntity.SOURCE_PROVIDER, credits)
     }
 
+    /** M4: resultados de buscar a una persona fuera de la Biblioteca en esta sesión (con tope). */
+    private val personResults = boundedCache<String, com.mangamanhwa.app.data.people.PersonSearch.Result>(30)
+
+    /**
+     * M4: obras de la persona [name] en MangaDex, MangaUpdates y las fuentes de la Biblioteca que buscan por autor.
+     * Se guarda el resultado de esta sesión: volver a la misma persona no repite las consultas.
+     */
+    suspend fun searchPerson(name: String, personId: String?, exclude: Set<String>, fresh: Boolean = false): com.mangamanhwa.app.data.people.PersonSearch.Result {
+        val key = "${com.mangamanhwa.app.data.people.PersonNames.key(name)}|${personId.orEmpty()}"
+        if (!fresh) personResults[key]?.let { cached ->
+            val skip = exclude.map(com.mangamanhwa.app.data.people.PersonSearch::norm).toSet()
+            return cached.copy(works = cached.works.filterNot { com.mangamanhwa.app.data.people.PersonSearch.norm(it.title) in skip })
+        }
+        val result = personSearch().search(name, personId, exclude)
+        personResults[key] = result
+        return result
+    }
+
+    internal fun personSearch(): com.mangamanhwa.app.data.people.PersonSearch {
+        val mu = mangaUpdates
+        return com.mangamanhwa.app.data.people.PersonSearch(
+            mangaDexPeople = { n -> api.searchPeople(n).map { com.mangamanhwa.app.data.people.PersonSearch.Found(it.id, it.name) } },
+            mangaDexWorks = { id -> api.mangaByPerson(id) },
+            muPeople = mu?.let { m -> { n: String -> m.searchAuthors(n).map { com.mangamanhwa.app.data.people.PersonSearch.Found(it.id.toString(), it.name) } } },
+            muWorks = mu?.let { m -> { id: String -> m.authorSeries(id.toLong()).map { com.mangamanhwa.app.data.people.PersonSearch.MuWork(it.title, it.year) } } },
+            sources = {
+                // Solo las fuentes que ya usa la Biblioteca y siguen activadas, las más usadas primero.
+                val enabled = extensions.sources.first().associateBy { it.id }
+                db.libraryDao().getAll().mapNotNull { e -> e.sourceId?.let { ExtIds.parse(it)?.first } }
+                    .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
+                    .mapNotNull { (id, _) -> enabled[id]?.let { com.mangamanhwa.app.data.people.PersonSearch.SourceRef(id, it.name) } }
+            },
+            authorFilter = { id -> authorTextFilter(extensions.filters(id))?.name },
+            searchByAuthor = { id, n ->
+                val filters = extensions.filters(id)
+                val text = authorTextFilter(filters) ?: return@PersonSearch emptyList()
+                text.state = n
+                extensions.search(id, "", 1, filters).items.onEach { extensions.remember(it) }
+            },
+        )
+    }
+
+    private fun authorTextFilter(list: List<eu.kanade.tachiyomi.source.model.Filter<*>>): eu.kanade.tachiyomi.source.model.Filter.Text? {
+        list.forEach { f ->
+            when (f) {
+                is eu.kanade.tachiyomi.source.model.Filter.Text ->
+                    if (com.mangamanhwa.app.data.people.PersonSearch.isAuthorFilterName(f.name)) return f
+                is eu.kanade.tachiyomi.source.model.Filter.Group<*> ->
+                    authorTextFilter(f.state.filterIsInstance<eu.kanade.tachiyomi.source.model.Filter<*>>())?.let { return it }
+                else -> Unit
+            }
+        }
+        return null
+    }
+
     /**
      * M4: las obras que ya estaban en la Biblioteca antes de guardar autores tienen sus nombres en lo que se
      * trajo de MangaUpdates y MyAnimeList: se copian (sin papel, que esos datos no lo guardaban) a las que aún no

@@ -42,8 +42,26 @@ object CollectionRules {
         RuleField.PROGRESS -> item.progressFraction?.let { inRange(it * 100.0, condition.min, condition.max) }
         RuleField.STARTED -> yesNo(condition) == started(item)
         RuleField.DOWNLOADS -> yesNo(condition) == (item.offlineChapters > 0)
+        // Alguna de las personas elegidas, con el papel pedido. Sin autores guardados: no se sabe.
+        RuleField.PERSON -> if (item.credits.isEmpty()) null else {
+            val scope = com.mangamanhwa.app.data.people.RoleScope.from(condition.scope)
+            val wanted = condition.values.map(::personValue)
+            item.credits.any { c -> scope.accepts(c.role) && wanted.any { (id, name) -> samePerson(c, id, name) } }
+        }
         null -> null
     }
+
+    /** Valor de una condición de persona: "id|nombre" (el nombre, para leerla y por si cambia el id). */
+    fun personValue(raw: String): Pair<String, String> = raw.substringBefore('|') to raw.substringAfter('|', "")
+
+    fun personRaw(id: String, name: String): String = "$id|$name"
+
+    /**
+     * La misma persona: mismo id o, si se eligió por nombre ("n:…"), mismo nombre escrito de otra forma (así sigue
+     * funcionando si más adelante se distinguen homónimos).
+     */
+    private fun samePerson(c: com.mangamanhwa.app.data.people.WorkCredit, id: String, name: String): Boolean =
+        c.personId == id || (id.startsWith("n:") && name.isNotEmpty() && com.mangamanhwa.app.data.people.PersonNames.same(c.name, name))
 
     /** Si [item] cumple [condition] (con «excluir» aplicado). Lo que no se sabe nunca cumple. */
     fun test(condition: RuleCondition, item: LibraryItem): Boolean {
@@ -85,6 +103,15 @@ object CollectionRules {
             RuleField.PROGRESS -> "Progreso " + range(c.min, c.max, " %")
             RuleField.STARTED -> if (yesNo(c)) "Empezada" else "Sin empezar"
             RuleField.DOWNLOADS -> if (yesNo(c)) "Con capítulos descargados" else "Sin capítulos descargados"
+            RuleField.PERSON -> {
+                val scope = com.mangamanhwa.app.data.people.RoleScope.from(c.scope)
+                val who = c.values.map { personValue(it).second.ifEmpty { "?" } }.joinOr()
+                when (scope) {
+                    com.mangamanhwa.app.data.people.RoleScope.ANY -> "Autor o artista: $who"
+                    com.mangamanhwa.app.data.people.RoleScope.STORY -> "Autor (historia): $who"
+                    com.mangamanhwa.app.data.people.RoleScope.ART -> "Artista (arte): $who"
+                }
+            }
         }
         return if (c.exclude) "No: $body" else body
     }
@@ -112,6 +139,7 @@ object CollectionRules {
         RuleField.RATING -> "sin valorar"
         RuleField.PENDING, RuleField.UP_TO_DATE -> "sin datos de capítulos"
         RuleField.PROGRESS -> "último capítulo desconocido"
+        RuleField.PERSON -> "sin autores guardados"
         else -> "dato desconocido"
     }
 }

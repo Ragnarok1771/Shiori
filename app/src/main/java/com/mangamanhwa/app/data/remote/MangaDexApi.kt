@@ -79,6 +79,44 @@ class MangaDexApi(
     }
 
     /**
+     * M4: personas (autores y artistas) de MangaDex cuyo nombre encaja con [name]. MangaDex no distingue
+     * autor de artista en la persona; el papel se ve en cada obra.
+     */
+    suspend fun searchPeople(name: String, limit: Int = 5): List<MdPerson> {
+        if (name.isBlank()) return emptyList()
+        val url = baseUrl.newBuilder()
+            .addPathSegment("author")
+            .addQueryParameter("name", name.trim())
+            .addQueryParameter("limit", "10")
+            .build()
+        val response: MdListResponse<MdRelationship> = get(url)
+        return response.data.mapNotNull { r ->
+            val full = r.attributes?.get("name")?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            MdPerson(r.id, full).takeIf { com.mangamanhwa.app.data.people.PersonNames.matches(name, full) }
+        }.take(limit)
+    }
+
+    /** M4: obras de la persona [personId] de MangaDex con capítulos en español (como el resto de MangaDex en Shiori). */
+    suspend fun mangaByPerson(personId: String, limit: Int = 40): List<Manga> {
+        val url = baseUrl.newBuilder()
+            .addPathSegment("manga")
+            .addQueryParameter("limit", limit.toString())
+            .addQueryParameter("authorOrArtist", personId)
+            .addQueryParameter("hasAvailableChapters", "true")
+            .addQueryParameter("includes[]", "cover_art")
+            .addQueryParameter("includes[]", "author")
+            .addQueryParameter("includes[]", "artist")
+            .addQueryParameter("order[followedCount]", "desc")
+            .apply {
+                SPANISH.forEach { addQueryParameter("availableTranslatedLanguage[]", it) }
+                ContentPrefs.ratings().forEach { addQueryParameter("contentRating[]", it) }
+            }
+            .build()
+        val response: MdListResponse<MdManga> = get(url)
+        return response.data.map { it.toManga() }
+    }
+
+    /**
      * Busca una obra por título en todo MangaDex (en cualquier idioma, aunque no tenga capítulos en
      * español): sirve para saber de qué país es, si es +18 y su número en MyAnimeList.
      */

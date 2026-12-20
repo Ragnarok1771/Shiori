@@ -103,6 +103,8 @@ import kotlinx.serialization.Serializable
 @Serializable object ExtensionsRoute
 @Serializable object DownloadsRoute
 /** [downloaded]: se abre desde Descargas (empieza mostrando solo los capítulos descargados). */
+/** M4: obras de un autor o artista ([personId]: su número en una fuente, si se conoce). */
+@Serializable data class PersonRoute(val name: String, val personId: String? = null)
 @Serializable data class DetailRoute(val mangaId: String, val downloaded: Boolean = false)
 /** Centro de tutoriales; [category]/[topic]: dónde empezar (null: la portada). */
 @Serializable data class TutorialsRoute(val category: String? = null, val topic: String? = null)
@@ -399,6 +401,7 @@ private fun App() {
                 ExploreScreen(
                     viewModel = viewModel { ExploreViewModel(container.repository, container.settings) },
                     onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
+                    onOpenPerson = { NavGuard.navigate(navController, entry, PersonRoute(it)) },
                 )
             }
             composable<CalendarRoute> { entry ->
@@ -427,6 +430,20 @@ private fun App() {
                     onOpenWork = { NavGuard.navigate(navController, entry, DetailRoute(it, downloaded = true)) },
                 )
             }
+            composable<PersonRoute> { entry ->
+                val route = entry.toRoute<PersonRoute>()
+                com.mangamanhwa.app.ui.people.PersonScreen(
+                    viewModel = viewModel { com.mangamanhwa.app.ui.people.PersonViewModel(container.repository, route.name, route.personId) },
+                    onBack = { NavGuard.back(navController, entry) },
+                    onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
+                    onSearchTitle = { title ->
+                        if (NavGuard.isActive(navController, entry)) {
+                            ExploreRequests.query.value = title
+                            navController.goToTab(ExploreRoute)
+                        }
+                    },
+                )
+            }
             composable<DetailRoute> { entry ->
                 val route = entry.toRoute<DetailRoute>()
                 DetailScreen(
@@ -434,6 +451,7 @@ private fun App() {
                         DetailViewModel(route.mangaId, container.repository, container.malSync, container.settings, route.downloaded)
                     },
                     onBack = { NavGuard.back(navController, entry) },
+                    onOpenPerson = { name, id -> NavGuard.navigate(navController, entry, PersonRoute(name, id)) },
                     onRead = { chapterId -> NavGuard.navigate(navController, entry, ReaderRoute(route.mangaId, chapterId)) },
                     onReadAt = { sourceId, chapterId, page, offset ->
                         NavGuard.navigate(navController, entry, ReaderRoute(sourceId, chapterId, page = page, offset = offset))

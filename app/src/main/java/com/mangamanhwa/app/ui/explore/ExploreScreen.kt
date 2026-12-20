@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -84,8 +85,14 @@ import com.mangamanhwa.app.ui.components.MessageBox
 fun ExploreScreen(
     viewModel: ExploreViewModel,
     onOpenManga: (String) -> Unit,
+    /** M4: abre las obras de un autor o artista. */
+    onOpenPerson: (String) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var personAsk by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    personAsk?.let { initial ->
+        PersonAskDialog(initial, onSearch = { personAsk = null; onOpenPerson(it) }, onDismiss = { personAsk = null })
+    }
     val metas by viewModel.extMeta.known.collectAsStateWithLifecycle()
     val chapterStatus by viewModel.extMeta.chapterStatus.collectAsStateWithLifecycle()
     val failedChecks by viewModel.extMeta.failed.collectAsStateWithLifecycle()
@@ -175,6 +182,10 @@ fun ExploreScreen(
                 shape = MaterialTheme.shapes.extraLarge,
                 modifier = Modifier.weight(1f),
             )
+            // M4: buscar por autor o artista (abre sus obras en la Biblioteca y en las fuentes que lo permiten).
+            IconButton(onClick = { personAsk = state.query.trim() }, modifier = Modifier.testTag(PERSON_SEARCH_TAG)) {
+                Icon(Icons.Default.Person, contentDescription = "Buscar por autor o artista")
+            }
         }
 
         // Filtros como desplegables: tipo, estado, géneros y orden.
@@ -643,3 +654,37 @@ internal fun AdultFilterSelector(current: com.mangamanhwa.app.data.AdultFilter, 
 }
 
 internal const val ADULT_SELECTOR_TAG = "adult-selector"
+
+
+internal const val PERSON_SEARCH_TAG = "buscar-por-autor"
+
+/** M4: el nombre del autor o artista que se quiere buscar. */
+@Composable
+private fun PersonAskDialog(initial: String, onSearch: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initial) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Buscar por autor o artista") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text("Nombre") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "Da igual el orden, las tildes o los guiones. Se busca en tu Biblioteca, en MangaDex, en MangaUpdates y en las fuentes de tu Biblioteca que buscan por autor.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { onSearch(name.trim()) }, enabled = name.trim().length >= 2) { Text("Buscar") }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}

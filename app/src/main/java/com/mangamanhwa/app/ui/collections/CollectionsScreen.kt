@@ -969,6 +969,7 @@ internal fun SmartRulesEditor(
     val rules = SmartRules(matchAll, conditions.toList())
     val preview = remember(rules, library, excludedIds) { SmartPreview.of(rules, library, excludedIds) }
     val genres = remember(library) { LibraryCounts.genreCounts(library).map { it.first } }
+    val people = remember(library) { peopleOf(library) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize().testTag(RULES_EDITOR_TAG)) {
@@ -1003,6 +1004,7 @@ internal fun SmartRulesEditor(
                         ConditionCard(
                             condition = c,
                             genres = genres,
+                            people = people,
                             stat = preview.stats.firstOrNull { it.condition == c },
                             onChange = { conditions[index] = it },
                             onRemove = { conditions.removeAt(index) },
@@ -1045,6 +1047,7 @@ internal fun defaultCondition(field: RuleField): RuleCondition = when (field) {
 private fun ConditionCard(
     condition: RuleCondition,
     genres: List<String>,
+    people: List<RulePerson> = emptyList(),
     stat: ConditionStat?,
     onChange: (RuleCondition) -> Unit,
     onRemove: () -> Unit,
@@ -1078,6 +1081,7 @@ private fun ConditionCard(
                 RuleField.DOWNLOADS -> YesNo(condition, "Con descargas", "Sin descargas", onChange)
                 RuleField.UP_TO_DATE -> Text("Obras sin capítulos por leer en su fuente.", style = MaterialTheme.typography.bodySmall)
                 RuleField.NO_CHAPTER_DATA -> Text("Obras de las que no se sabe cuántos capítulos tiene su fuente.", style = MaterialTheme.typography.bodySmall)
+                RuleField.PERSON -> PersonRule(condition, people, onChange)
             }
             hintFor(field)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1109,6 +1113,7 @@ private fun hintFor(field: RuleField): String? = when (field) {
     RuleField.PUB -> "Si no se sabe el estado de publicación, solo entra si eliges «Desconocido»."
     RuleField.FORMAT -> "Las obras de formato desconocido no cumplen esta condición ni su contraria."
     RuleField.PROGRESS -> "Porcentaje leído del último capítulo conocido."
+    RuleField.PERSON -> "Entra si es de cualquiera de las personas elegidas. Las obras sin autores guardados no cumplen esta condición ni su contraria."
     else -> null
 }
 
@@ -1379,6 +1384,79 @@ fun WorkCollectionsRow(manualCount: Int, onClick: () -> Unit) {
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+
+/** M4: una persona de la Biblioteca para las condiciones (sale de los autores guardados de las obras). */
+internal data class RulePerson(val id: String, val name: String, val works: Int, val writes: Boolean, val draws: Boolean)
+
+internal fun peopleOf(library: List<com.mangamanhwa.app.ui.library.LibraryItem>): List<RulePerson> =
+    library.flatMap { item -> item.credits.map { item.entry.mangaId to it } }
+        .groupBy { it.second.personId }
+        .map { (id, list) ->
+            RulePerson(
+                id = id,
+                name = list.first().second.name,
+                works = list.map { it.first }.distinct().size,
+                writes = list.any { it.second.role.writes },
+                draws = list.any { it.second.role.draws },
+            )
+        }
+        .sortedWith(compareByDescending<RulePerson> { it.works }.thenBy { it.name.lowercase() })
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PersonRule(condition: RuleCondition, people: List<RulePerson>, onChange: (RuleCondition) -> Unit) {
+    if (people.isEmpty() && condition.values.isEmpty()) {
+        Text(
+            "Tus obras aún no tienen autores guardados. Se guardan al abrir sus fichas y al vincularlas con MyAnimeList.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        return
+    }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    val chosen = condition.values.map(CollectionRules::personValue)
+    if (chosen.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            chosen.forEach { (id, name) ->
+                androidx.compose.material3.InputChip(
+                    selected = true,
+                    onClick = { onChange(condition.copy(values = condition.values.filterNot { CollectionRules.personValue(it).first == id })) },
+                    label = { Text(name) },
+                    trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Quitar $name", modifier = Modifier.size(18.dp)) },
+                )
+            }
+        }
+    }
+    androidx.compose.material3.OutlinedTextField(
+        value = query,
+        onValueChange = { query = it },
+        singleLine = true,
+        label = { Text("Buscar persona") },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    val shown = remember(people, query) {
+        (if (query.isBlank()) people else people.filter { com.mangamanhwa.app.data.people.PersonNames.matches(query, it.name) }).take(20)
+    }
+    Chips(
+        shown.map { CollectionRules.personRaw(it.id, it.name) to "${it.name} (${it.works})" },
+        condition.values,
+    ) { raw ->
+        val id = CollectionRules.personValue(raw).first
+        val values = if (chosen.any { it.first == id }) condition.values.filterNot { CollectionRules.personValue(it).first == id } else condition.values + raw
+        onChange(condition.copy(values = values))
+    }
+    Text("Papel", style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        val current = com.mangamanhwa.app.data.people.RoleScope.from(condition.scope)
+        com.mangamanhwa.app.data.people.RoleScope.entries.forEach { scope ->
+            FilterChip(
+                selected = scope == current,
+                onClick = { onChange(condition.copy(scope = scope.name.takeIf { scope != com.mangamanhwa.app.data.people.RoleScope.ANY })) },
+                label = { Text(scope.label) },
             )
         }
     }

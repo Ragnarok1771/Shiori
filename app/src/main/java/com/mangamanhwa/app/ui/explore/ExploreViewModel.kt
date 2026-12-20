@@ -146,6 +146,8 @@ data class ExploreState(
 object ExploreRequests {
     /** Id del género de MangaDex que hay que mostrar. */
     val genre = MutableStateFlow<String?>(null)
+    /** M4: título que hay que buscar (p. ej. una obra de un autor que solo conoce MangaUpdates). */
+    val query = MutableStateFlow<String?>(null)
 }
 
 /** Resultado de pedir obras hasta llenar la pantalla, ya sin las que no tienen capítulos. */
@@ -282,6 +284,9 @@ class ExploreViewModel(
             ExploreRequests.genre.collect { id -> if (id != null && started) takeGenreRequest() }
         }
         viewModelScope.launch {
+            ExploreRequests.query.collect { q -> if (q != null && started) takeQueryRequest() }
+        }
+        viewModelScope.launch {
             ContentPrefs.onlyAdult.collect { only ->
                 val previous = _state.value
                 if (previous.onlyAdult == only) return@collect
@@ -352,7 +357,7 @@ class ExploreViewModel(
                     .withAdult(it.adult, it.showAdult)
             }
             // Si se llega desde un género de Inicio, se muestra ese género (y solo se carga una vez).
-            if (!takeGenreRequest()) reload()
+            if (!takeGenreRequest() && !takeQueryRequest()) reload()
             return
         }
         val source = when {
@@ -399,6 +404,23 @@ class ExploreViewModel(
                 status = PublicationStatus.ANY,
                 order = SortOrder.POPULAR,
                 selectedGenres = setOf(id),
+                extFilters = null,
+                filtersApplied = false,
+            )
+        }
+        reload()
+        return true
+    }
+
+    /** M4: busca el título pedido desde otra pantalla, en todas las fuentes. Devuelve true si recargó. */
+    private fun takeQueryRequest(): Boolean {
+        val q = ExploreRequests.query.value ?: return false
+        ExploreRequests.query.value = null
+        _state.update {
+            it.copy(
+                source = if (it.sources.isNotEmpty()) SOURCE_ALL else SOURCE_MANGADEX,
+                query = q,
+                selectedGenres = emptySet(),
                 extFilters = null,
                 filtersApplied = false,
             )

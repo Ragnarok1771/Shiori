@@ -304,6 +304,17 @@ class DetailViewModel(
         .flatMapLatest { workId -> workId?.let { id -> repository.collections.observeCollectionsOf(id).map { it.size } } ?: flowOf(0) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
+    /**
+     * M4: autores y artistas de la obra para tocarlos en la ficha: los guardados de todas sus fuentes
+     * (proveedor, MyAnimeList, MangaUpdates) y, si no hay, los que trae la ficha que se está viendo.
+     */
+    // Perezoso: usa [state], que se declara más abajo.
+    val credits: StateFlow<List<com.mangamanhwa.app.data.people.Credit>> by lazy { combine(
+        repository.works.observeWorkId(mangaId).flatMapLatest { id -> id?.let { repository.people.observeWork(it) } ?: flowOf(emptyList()) },
+        state.map { it.manga?.people.orEmpty() }.distinctUntilChanged(),
+    ) { stored, shown -> mergeCredits(stored, shown) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList()) }
+
     /** Cambia el orden de la lista (se recuerda para esta obra). */
     fun toggleOrder() {
         val ascending = !state.value.ascending
@@ -1403,4 +1414,19 @@ fun DetailState.endedUnmarked(): List<Chapter> = chapters.filter { c ->
     val p = progress[c.id] ?: return@filter false
     !p.completed && p.totalPages > 0 && p.lastPage >= p.totalPages - 1 &&
         !com.mangamanhwa.app.data.works.ChapterClassifier.isExcluded(c)
+}
+
+
+/** M4: junta las personas guardadas con las de la ficha (mismo nombre: una sola, con los dos papeles). */
+internal fun mergeCredits(
+    stored: List<com.mangamanhwa.app.data.people.Credit>,
+    shown: List<com.mangamanhwa.app.data.people.Credit>,
+): List<com.mangamanhwa.app.data.people.Credit> {
+    val out = ArrayList(stored)
+    shown.forEach { c ->
+        val i = out.indexOfFirst { com.mangamanhwa.app.data.people.PersonNames.same(it.name, c.name) }
+        if (i < 0) out += c
+        else out[i] = out[i].copy(role = out[i].role.merge(c.role), personId = out[i].personId ?: c.personId)
+    }
+    return out
 }

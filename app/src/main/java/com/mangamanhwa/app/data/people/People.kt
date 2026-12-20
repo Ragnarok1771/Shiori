@@ -210,6 +210,9 @@ class PeopleStore(private val dao: WorkPeopleDao, private val now: () -> Long = 
 
     suspend fun of(workId: String): List<Credit> = group(dao.of(workId))[workId].orEmpty()
 
+    /** Las personas guardadas de una obra (de todas sus fuentes, juntas por nombre). */
+    fun observeWork(workId: String): Flow<List<Credit>> = dao.observe(workId).map { group(it)[workId].orEmpty() }
+
     companion object {
         /** Une lo de las distintas fuentes de cada obra (un mismo nombre, una vez, con todos sus papeles). */
         fun group(rows: List<WorkPersonEntity>): Map<String, List<Credit>> =
