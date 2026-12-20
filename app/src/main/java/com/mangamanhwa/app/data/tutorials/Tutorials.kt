@@ -531,21 +531,26 @@ object Tutorials {
             image("lector", "Lector vertical (páginas de ejemplo).")
             go(SETTINGS_READER)
         }
-        topic("gestos", "Gestos", "Tocar, deslizar y ampliar") {
+        topic(
+            "gestos", "Gestos", "Tocar, deslizar y ampliar",
+            revision = 2,
+            changes = "El doble toque ya no amplía: el zoom es solo con dos dedos, en todos los modos.",
+        ) {
             steps(
                 "Toca el centro para mostrar u ocultar los controles.",
                 "Por páginas: toca el lado hacia el que avanzas (izquierda en manga, derecha de izquierda a derecha) o desliza. El otro lado retrocede.",
-                "Por páginas: amplía con dos dedos o con doble toque. Con zoom, deslizar mueve la vista; para pasar de página, desliza desde el borde de la imagen.",
+                "Por páginas: amplía pellizcando con dos dedos. Con zoom, deslizar mueve la vista; para pasar de página, desliza desde el borde de la imagen.",
                 "Vertical: desliza para avanzar. Amplía con dos dedos (hasta 3 veces).",
             )
             p("Un toque o un deslizamiento en el borde nunca cambia de capítulo: al final llegas a la tarjeta de fin y desde ella eliges.")
+            p("Dos toques rápidos con un dedo no amplían la página en ningún modo: cuentan como dos toques normales.")
         }
         topic(
             "zoom", "Zoom", "Ampliar una página o una tira larga",
-            revision = 2,
-            changes = "«Quitar zoom» ya está también en los modos de páginas y en doble página, y con zoom solo se cambia de página con un deslizamiento largo desde el borde de la imagen.",
+            revision = 3,
+            changes = "El zoom es solo con dos dedos: el doble toque ya no amplía en ningún modo.",
         ) {
-            p("En todos los modos: pellizca con dos dedos sobre lo que quieras ver más grande. En los modos de páginas también vale el doble toque.")
+            p("En todos los modos (vertical, derecha a izquierda, izquierda a derecha y doble página): pellizca con dos dedos sobre lo que quieras ver más grande (en vertical, hasta 3 veces). El doble toque con un dedo no amplía.")
             steps(
                 "Ampliada, mueve la vista con un dedo.",
                 "Vertical: al llegar arriba o abajo de lo ampliado sigues avanzando por el capítulo.",

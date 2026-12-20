@@ -59,7 +59,7 @@ Compara cuántos capítulos tiene cada fuente, sus huecos y el último capítulo
 <td valign="top">
 
 **📖 Lector personalizable**<br>
-Páginas (manga) o scroll vertical continuo (manhwa y manhua), doble página, zoom también en vertical, orientación, brillo y pantalla completa, marcadores y notas, precarga y regreso exacto a donde lo dejaste.
+Páginas (manga) o scroll vertical continuo (manhwa y manhua), doble página, zoom con dos dedos en todos los modos (también en vertical; el doble toque no amplía), orientación, brillo y pantalla completa, marcadores y notas, precarga y regreso exacto a donde lo dejaste.
 
 </td>
 </tr>

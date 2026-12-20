@@ -50,3 +50,9 @@
 -keepclassmembers class rx.internal.util.unsafe.BaseLinkedQueueConsumerNodeRef {
     rx.internal.util.atomic.LinkedQueueNode consumerNode;
 }
+
+# M4 (zoom solo con pellizco): PinchOnlyZoom crea por reflexión el ajuste de gestos de telephoto sin el
+# «doble toque y arrastrar». Se conserva el método que lo construye con sus banderas.
+-keepclassmembers class me.saket.telephoto.zoomable.EnabledZoomGestures {
+    public static ** box-impl(int);
+}

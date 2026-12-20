@@ -736,9 +736,12 @@ private fun SinglePage(
             contentDescription = "Página ${page + 1}",
             contentScale = PageFits.scale(fit),
             alignment = PageFits.alignment(fit),
-            modifier = Modifier.fillMaxSize(),
+            // M4: solo se amplía pellizcando con dos dedos (ni doble toque ni «doble toque y arrastrar»);
+            // el toque simple, al instante, lo atiende pageTap.
+            modifier = Modifier.fillMaxSize().pageTap(onTap),
             state = me.saket.telephoto.zoomable.rememberZoomableImageState(zoomable),
-            onClick = onTap,
+            gestures = PinchOnlyZoom.gestures,
+            onDoubleClick = PinchOnlyZoom.noDoubleClick,
         )
         if (failed) PageFailedBox(page, retry, onRetry = { onRetryPage(page) })
     }
@@ -767,7 +770,13 @@ private fun DoubleSpread(
         zoom.register(index, zoomable)
         onDispose { zoom.unregister(index, zoomable) }
     }
-    Row(Modifier.fillMaxSize().zoomable(zoomable, onClick = onTap)) {
+    Row(
+        Modifier.fillMaxSize().pageTap(onTap).zoomable(
+            zoomable,
+            gestures = PinchOnlyZoom.gestures,
+            onDoubleClick = PinchOnlyZoom.noDoubleClick,
+        ),
+    ) {
         pages.forEachIndexed { i, page ->
             val retry = pageRetry[page]
             val (model, failedState) = rememberPageRequest(page, urls[page], retry?.token ?: 0, onPageFailed, onPageLoaded, onWide)
