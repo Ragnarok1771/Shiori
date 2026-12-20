@@ -16,17 +16,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
  * M4: obras de la persona [name]. [personId] es su número en una fuente ("md:…", "mu:…", "mal:…") si se conoce:
- * así no se confunde con otra persona que se llame igual.
+ * así no se confunde con otra persona que se llame igual. [artOnly]: solo donde dibuja (selector «Dibujante» de
+ * Explorar; las obras cuya fuente no dice el papel se muestran igual). [autoSearch]: busca fuera al abrir (al
+ * escribir el nombre en Explorar ya se pidió buscar).
  */
 class PersonViewModel(
     private val repository: MangaRepository,
     val name: String,
     private val personId: String? = null,
+    val artOnly: Boolean = false,
+    autoSearch: Boolean = false,
     library: Flow<List<LibraryEntity>> = repository.observeLibrary(),
     credits: Flow<Map<String, List<com.mangamanhwa.app.data.people.Credit>>> = repository.people.observeByWork(),
 ) : ViewModel() {
@@ -46,6 +51,8 @@ class PersonViewModel(
         val homonyms: List<Person> = emptyList(),
         val selectedId: String? = null,
         val remote: Remote = Remote.Idle,
+        /** Ya se leyó la Biblioteca (para no buscar fuera con la lista aún vacía). */
+        val loaded: Boolean = false,
     )
 
     private val selected = MutableStateFlow<String?>(null)
@@ -61,10 +68,18 @@ class PersonViewModel(
             ?: same.maxByOrNull { it.works }?.id
         val local = if (pick == null) emptyList() else lib.mapNotNull { e ->
             val c = index.byWork[e.mangaId]?.firstOrNull { it.personId == pick } ?: return@mapNotNull null
-            LocalWork(e.mangaId, e.title, e.coverUrl, c.role)
+            LocalWork(e.mangaId, e.title, e.coverUrl, c.role).takeIf { keep(it.role) }
         }.sortedBy { it.title.lowercase() }
-        State(PersonNames.clean(name), local, same, pick, rem)
+        val shown = if (rem is Remote.Done) Remote.Done(rem.result.copy(works = rem.result.works.filter { keep(it.role) })) else rem
+        State(PersonNames.clean(name), local, same, pick, shown, loaded = true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), State(PersonNames.clean(name)))
+
+    init {
+        if (autoSearch) searchElsewhere()
+    }
+
+    /** Con «Dibujante» se quitan las obras en las que solo escribe la historia. */
+    private fun keep(role: CreditRole) = !artOnly || role != CreditRole.STORY
 
     fun select(id: String) {
         selected.value = id
@@ -85,7 +100,7 @@ class PersonViewModel(
         job?.cancel()
         remote.value = Remote.Loading
         job = viewModelScope.launch {
-            val current = state.value
+            val current = state.first { it.loaded }
             // El número de la persona elegida en una fuente que sabe buscar por persona.
             val id = current.selectedId?.removePrefix("p:")?.takeIf { it.startsWith("md:") || it.startsWith("mu:") }
                 ?: personId?.takeIf { it.startsWith("md:") || it.startsWith("mu:") }

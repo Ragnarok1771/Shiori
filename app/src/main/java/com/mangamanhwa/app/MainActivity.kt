@@ -104,7 +104,8 @@ import kotlinx.serialization.Serializable
 @Serializable object DownloadsRoute
 /** [downloaded]: se abre desde Descargas (empieza mostrando solo los capítulos descargados). */
 /** M4: obras de un autor o artista ([personId]: su número en una fuente, si se conoce). */
-@Serializable data class PersonRoute(val name: String, val personId: String? = null)
+/** [artOnly]: solo donde dibuja; [auto]: buscar fuera al abrir (nombre escrito en Explorar). */
+@Serializable data class PersonRoute(val name: String, val personId: String? = null, val artOnly: Boolean = false, val auto: Boolean = false)
 @Serializable data class DetailRoute(val mangaId: String, val downloaded: Boolean = false)
 /** Centro de tutoriales; [category]/[topic]: dónde empezar (null: la portada). */
 @Serializable data class TutorialsRoute(val category: String? = null, val topic: String? = null)
@@ -401,7 +402,7 @@ private fun App() {
                 ExploreScreen(
                     viewModel = viewModel { ExploreViewModel(container.repository, container.settings) },
                     onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
-                    onOpenPerson = { NavGuard.navigate(navController, entry, PersonRoute(it)) },
+                    onOpenPerson = { name, art -> NavGuard.navigate(navController, entry, PersonRoute(name, artOnly = art, auto = true)) },
                 )
             }
             composable<CalendarRoute> { entry ->
@@ -433,7 +434,7 @@ private fun App() {
             composable<PersonRoute> { entry ->
                 val route = entry.toRoute<PersonRoute>()
                 com.mangamanhwa.app.ui.people.PersonScreen(
-                    viewModel = viewModel { com.mangamanhwa.app.ui.people.PersonViewModel(container.repository, route.name, route.personId) },
+                    viewModel = viewModel { com.mangamanhwa.app.ui.people.PersonViewModel(container.repository, route.name, route.personId, route.artOnly, route.auto) },
                     onBack = { NavGuard.back(navController, entry) },
                     onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
                     onSearchTitle = { title ->

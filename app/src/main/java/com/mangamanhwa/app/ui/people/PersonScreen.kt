@@ -67,7 +67,7 @@ fun PersonScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Obras de ${state.name}", maxLines = 1) },
+                title = { Text(if (viewModel.artOnly) "Dibujo de ${state.name}" else "Obras de ${state.name}", maxLines = 1) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás") }
                 },
@@ -79,6 +79,13 @@ fun PersonScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (viewModel.artOnly) item {
+                Text(
+                    "Solo obras en las que dibuja. Las de fuentes que no dicen quién dibuja y quién escribe también se muestran.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (state.homonyms.size > 1) item {
                 Column {
                     Text(

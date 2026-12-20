@@ -480,8 +480,10 @@ class MangaRepository(
             muPeople = mu?.let { m -> { n: String -> m.searchAuthors(n).map { com.mangamanhwa.app.data.people.PersonSearch.Found(it.id.toString(), it.name) } } },
             muWorks = mu?.let { m -> { id: String -> m.authorSeries(id.toLong()).map { com.mangamanhwa.app.data.people.PersonSearch.MuWork(it.title, it.year) } } },
             sources = {
-                // Solo las fuentes que ya usa la Biblioteca y siguen activadas, las más usadas primero.
-                val enabled = extensions.sources.first().associateBy { it.id }
+                // Solo las fuentes que ya usa la Biblioteca y siguen activadas, las más usadas primero. Las +18, solo si
+                // se muestran en Explorar (mismo criterio que su lista de fuentes).
+                val adultOk = ContentPrefs.adult.value && ContentPrefs.showAdult.value
+                val enabled = extensions.sources.first().filter { adultOk || !it.adult }.associateBy { it.id }
                 db.libraryDao().getAll().mapNotNull { e -> e.sourceId?.let { ExtIds.parse(it)?.first } }
                     .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
                     .mapNotNull { (id, _) -> enabled[id]?.let { com.mangamanhwa.app.data.people.PersonSearch.SourceRef(id, it.name) } }

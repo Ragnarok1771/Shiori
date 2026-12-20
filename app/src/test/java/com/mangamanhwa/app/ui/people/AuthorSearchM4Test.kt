@@ -56,6 +56,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performImeAction
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -613,4 +615,49 @@ class AuthorSearchM4Test {
             .body(body(req.url.toString(), req.method).toResponseBody("application/json".toMediaType()))
             .build()
     }.build()
+
+    // ---- Auditoría de cierre §11: selector Título / Autor / Dibujante en Explorar ----
+
+    @Test fun a15_artistOnlyAndDirectSearchFromExplore() = runBlocking {
+        db.libraryDao().upsert(entry("w:1", "Solo Guion"))
+        db.libraryDao().upsert(entry("w:2", "Solo Dibujo"))
+        db.libraryDao().upsert(entry("w:3", "Guion y Dibujo"))
+        db.libraryDao().upsert(entry("w:4", "Papel Desconocido"))
+        repository.people.save("w:1", WorkPersonEntity.SOURCE_PROVIDER, listOf(Credit("Kim Haneul", CreditRole.STORY)))
+        repository.people.save("w:2", WorkPersonEntity.SOURCE_PROVIDER, listOf(Credit("Kim Haneul", CreditRole.ART)))
+        repository.people.save("w:3", WorkPersonEntity.SOURCE_PROVIDER, listOf(Credit("Kim Haneul", CreditRole.STORY_ART)))
+        repository.people.save("w:4", WorkPersonEntity.SOURCE_PROVIDER, listOf(Credit("Kim Haneul")))
+        // «Dibujante»: fuera las obras en las que solo escribe; las de papel desconocido se quedan.
+        val art = PersonViewModel(repository, "Kim Haneul", null, artOnly = true, autoSearch = true)
+        collectors += CoroutineScope(Dispatchers.Main).launch { art.state.collect {} }
+        await("obras locales") { art.state.value.loaded }
+        assertEquals(setOf("w:2", "w:3", "w:4"), art.state.value.local.map { it.workId }.toSet())
+        // Escrito en Explorar: ya se buscó fuera, sin pulsar «Buscar en otros sitios».
+        await("búsqueda fuera lanzada") { art.state.value.remote !is PersonViewModel.Remote.Idle }
+        // «Autor»: todas.
+        val author = PersonViewModel(repository, "Kim Haneul", null)
+        collectors += CoroutineScope(Dispatchers.Main).launch { author.state.collect {} }
+        await("obras locales (autor)") { author.state.value.local.size == 4 }
+        assertEquals(PersonViewModel.Remote.Idle, author.state.value.remote)
+        Unit
+    }
+
+    @Test fun a16_exploreSelectorSendsTheNameAndRole() {
+        val vm = com.mangamanhwa.app.ui.explore.ExploreViewModel(repository, settings)
+        val opened = mutableListOf<Pair<String, Boolean>>()
+        compose.setContent { com.mangamanhwa.app.ui.explore.ExploreScreen(vm, onOpenManga = {}, onOpenPerson = { n, a -> opened += n to a }) }
+        compose.onNodeWithText("Título").assertIsDisplayed()
+        compose.onNodeWithText("Dibujante").performClick()
+        compose.onNodeWithTag(com.mangamanhwa.app.ui.explore.EXPLORE_SEARCH_FIELD_TAG).performTextInput("Takehiko Inoue")
+        // Lo escrito para una persona no lanza la búsqueda por título.
+        assertEquals("", vm.state.value.query)
+        compose.onNodeWithText("Buscar obras de «Takehiko Inoue»").performClick()
+        compose.onNodeWithText("Autor").performClick()
+        compose.onNodeWithTag(com.mangamanhwa.app.ui.explore.EXPLORE_SEARCH_FIELD_TAG).performImeAction()
+        assertEquals(listOf("Takehiko Inoue" to true, "Takehiko Inoue" to false), opened)
+        // Volver a «Título» busca por título como siempre.
+        compose.onNodeWithText("Título").performClick()
+        compose.onNodeWithTag(com.mangamanhwa.app.ui.explore.EXPLORE_SEARCH_FIELD_TAG).performTextInput("Slam")
+        assertEquals("Slam", vm.state.value.query)
+    }
 }
