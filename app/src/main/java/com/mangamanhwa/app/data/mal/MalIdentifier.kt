@@ -173,7 +173,14 @@ class MalIdentifier(
         try {
             for (id in external.take(2)) {
                 if (id in current.rejected) continue
-                byId(id)?.let { results[it.id] = it }
+                // Revisión de código (auditoría M4): un número que MyAnimeList ya no tiene (borrado o fusionado: 404)
+                // no debe impedir la búsqueda por títulos; antes la cortaba y la obra quedaba «con error» para siempre.
+                try {
+                    byId(id)?.let { results[it.id] = it }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
                 requests++
                 delay(spacingMs)
             }
@@ -209,17 +216,20 @@ class MalIdentifier(
             return@withLock fail(workId, previous, key, error!!).copy(requests = requests)
         }
         val at = now()
+        // La clave con los títulos ya guardados (también los que se acaban de aprender de MangaDex): así la próxima
+        // vez coincide y se respeta la espera de 7 días (antes se calculaba con los de antes y nunca coincidía).
+        val finalKey = facts(workId, fetchDetails = false)?.titles?.let(::titlesKey) ?: key
         val record = when (verdict.confidence) {
             IdConfidence.HIGH -> {
                 val entry = verdict.best!!.entry
                 link(workId, entry, prefer = false)
-                MalIdentifyEntity(workId, IdStatus.LINKED.name, entry.id, entry.title, entry.id.toString(), verdict.reason, key, at, previous?.rejected.orEmpty())
+                MalIdentifyEntity(workId, IdStatus.LINKED.name, entry.id, entry.title, entry.id.toString(), verdict.reason, finalKey, at, previous?.rejected.orEmpty())
             }
             IdConfidence.MEDIUM -> MalIdentifyEntity(
                 workId, IdStatus.TO_CONFIRM.name, verdict.best!!.entry.id, verdict.best.entry.title,
-                verdict.candidates.take(MAX_CANDIDATES).joinToString("|") { it.entry.id.toString() }, verdict.reason, key, at, previous?.rejected.orEmpty(),
+                verdict.candidates.take(MAX_CANDIDATES).joinToString("|") { it.entry.id.toString() }, verdict.reason, finalKey, at, previous?.rejected.orEmpty(),
             )
-            IdConfidence.NONE -> MalIdentifyEntity(workId, IdStatus.NOT_FOUND.name, 0, "", "", verdict.reason, key, at, previous?.rejected.orEmpty())
+            IdConfidence.NONE -> MalIdentifyEntity(workId, IdStatus.NOT_FOUND.name, 0, "", "", verdict.reason, finalKey, at, previous?.rejected.orEmpty())
         }
         dao.upsert(record)
         Outcome(record.statusOf, verdict, message = verdict.reason, requests = requests)
@@ -301,11 +311,21 @@ class MalIdentifier(
         val previous = dao.get(workId)
         val rejected = (previous?.rejectedIds.orEmpty() + malId)
         val left = previous?.candidateIds.orEmpty().filter { it !in rejected }
+        // El título de la siguiente candidata, para preguntar «¿Es «…»?» (antes quedaba vacío: «¿Es «»?»).
+        val nextTitle = left.firstOrNull()?.let { id ->
+            try {
+                byId(id)?.title
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }.orEmpty()
         dao.upsert(
             MalIdentifyEntity(
                 workId,
                 if (left.isEmpty()) IdStatus.NOT_FOUND.name else IdStatus.TO_CONFIRM.name,
-                left.firstOrNull() ?: 0, "", left.joinToString("|"),
+                left.firstOrNull() ?: 0, nextTitle, left.joinToString("|"),
                 if (left.isEmpty()) "Rechazaste la candidata; no hay otras." else "Rechazaste una candidata; quedan otras por revisar.",
                 previous?.titlesKey.orEmpty(), now(), rejected.joinToString("|"),
             ),

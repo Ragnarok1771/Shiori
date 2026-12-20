@@ -69,6 +69,9 @@ class MalIdentifyM4Test {
     private val searchByQuery = HashMap<String, String>()
     private val byId = HashMap<Int, String>()
     private var onSearch: (() -> Unit)? = null
+    /** Búsquedas de MangaDex por título → respuesta JSON (lo que no esté, 503). */
+    private val mdByTitle = HashMap<String, String>()
+    private val mdQueries = Collections.synchronizedList(mutableListOf<String>())
     /** Código con el que responde la búsqueda de MyAnimeList (503 = servicio caído). */
     private var searchCode = 200
 
@@ -82,6 +85,12 @@ class MalIdentifyM4Test {
             }
             url.encodedPath.endsWith("/users/@me/mangalist") -> """{"data":[]}"""
             url.encodedPath.endsWith("/users/@me") -> """{"id":1,"name":"lector"}"""
+            url.encodedPath == "/manga" && url.queryParameter("title") != null -> {
+                val t = url.queryParameter("title")!!
+                mdQueries += t
+                mdByTitle[t] ?: return@addInterceptor Response.Builder().request(request)
+                    .protocol(Protocol.HTTP_1_1).code(503).message("No").body("".toResponseBody()).build()
+            }
             url.encodedPath.endsWith("/v2/manga") && searchCode != 200 -> return@addInterceptor Response.Builder().request(request)
                 .protocol(Protocol.HTTP_1_1).code(searchCode).message("No").body("".toResponseBody()).build()
             url.encodedPath.endsWith("/v2/manga") -> {
@@ -529,5 +538,74 @@ class MalIdentifyM4Test {
         searchCode = 200
         assertEquals(IdStatus.NOT_FOUND, sync.identifyNow("m21").status)
         searchCode = 200
+    }
+
+    // ---- Revisión de código (auditoría M4, Agent Skills): defectos reproducidos ----
+
+    /** Pone en la caché del repositorio la ficha de la fuente activa (como si ya se hubiera abierto). */
+    private fun cache(manga: com.mangamanhwa.app.data.Manga) {
+        val field = MangaRepository::class.java.getDeclaredField("mangaCache").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (field.get(repository) as MutableMap<String, com.mangamanhwa.app.data.Manga>)[manga.id] = manga
+    }
+
+    @Test fun k01_identifyingNeverWipesAWorkingLink() = runBlocking {
+        val w = add("k1", "Obra Ya Vinculada")
+        db.malLinkDao().upsert(
+            MalLinkEntity(w, 42, "Obra Ya Vinculada", malChaptersRead = 10, checkedAt = 1, dirty = true, syncedStatus = "READING", account = 1, offList = true),
+        )
+        // Sin número en la identidad de la obra (vínculos de antes de M4): buscar no encuentra nada…
+        assertEquals(IdStatus.NOT_FOUND, sync.identifyNow("k1").status)
+        // …y el vínculo, con lo pendiente de enviar y «quitada de tu lista», sigue igual.
+        val link = db.malLinkDao().get(w)!!
+        assertEquals(42, link.malId)
+        assertEquals(10, link.malChaptersRead)
+        assertTrue(link.dirty && link.offList)
+        assertEquals("READING", link.syncedStatus)
+        // El de otra cuenta tampoco se toca.
+        val other = add("k1b", "Obra De Otra Cuenta")
+        db.malLinkDao().upsert(MalLinkEntity(other, 77, "Obra De Otra Cuenta", malChaptersRead = 5, checkedAt = 1, account = 5))
+        sync.identifyNow("k1b")
+        assertEquals(MalLinkEntity(other, 77, "Obra De Otra Cuenta", malChaptersRead = 5, checkedAt = 1, account = 5), db.malLinkDao().get(other))
+    }
+
+    @Test fun k02_aDeletedMalNumberDoesNotBlockTheTitleSearch() = runBlocking {
+        val w = add("k2", "Estrella Caída")
+        // La fuente apunta a un número que MyAnimeList ya no tiene (404).
+        cache(com.mangamanhwa.app.data.Manga("k2", "Estrella Caída", null, "", null, null, "ko", emptyList(), emptyList(), malId = 99))
+        searchByQuery["Estrella Caída"] = page(node(100, "Estrella Caída"))
+        val out = sync.identifier.identify(w)
+        assertTrue(out.message, out.status != IdStatus.ERROR)
+        assertTrue(searches.contains("Estrella Caída"))
+        assertEquals(100, malOf(w) ?: db.malIdentifyDao().get(w)!!.malId)
+    }
+
+    @Test fun k03_titlesLearnedFromMangaDexKeepTheSevenDayWait() = runBlocking {
+        val w = add("k3", "Luz Lejana")
+        mdByTitle["Luz Lejana"] = """{"data":[{"id":"md-k3","attributes":{"title":{"en":"Luz Lejana"},"altTitles":[{"ko":"먼 빛"},{"en":"Distant Light"}],"originalLanguage":"ko"}}]}"""
+        assertEquals(IdStatus.NOT_FOUND, sync.identifier.identify(w).status)
+        val mal = searches.size
+        val md = mdQueries.size
+        // Segunda vez (p. ej. al abrir la ficha): ya se buscó con esos títulos, no se repite nada.
+        val again = sync.identifier.identify(w)
+        assertTrue(again.cached)
+        assertEquals(mal, searches.size)
+        assertEquals(md, mdQueries.size)
+    }
+
+    @Test fun k04_afterRejectingTheNextCandidateHasItsTitle() = runBlocking {
+        val w = add("k4", "Horizonte")
+        searchByQuery["Horizonte"] = page(node(201, "Horizonte"), node(202, "Horizonte"))
+        byId[202] = node(202, "Horizonte (2020)")
+        sync.identifyNow("k4")
+        val first = db.malLinkDao().get(w)!!.proposedMalId
+        assertTrue(first == 201 || first == 202)
+        byId[201] = node(201, "Horizonte (2015)")
+        sync.rejectProposal("k4")
+        // Lo que se propondrá después (al abrir la ficha o en la revisión, sin volver a buscar) lleva su título:
+        // antes quedaba vacío y la ficha preguntaba «¿Es «» en MyAnimeList?».
+        val next = db.malIdentifyDao().get(w)!!
+        assertTrue("propuesta ${next.malId}", next.malId > 0 && next.malId != first)
+        assertTrue("título «${next.malTitle}»", next.malTitle.isNotBlank())
     }
 }

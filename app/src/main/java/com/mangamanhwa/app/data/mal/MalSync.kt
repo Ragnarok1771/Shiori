@@ -1402,6 +1402,12 @@ class MalSync(
      */
     private suspend fun linkFromIdentity(workId: String, title: String, account: Int): MalLinkEntity {
         val now = System.currentTimeMillis()
+        // Revisión de código (auditoría M4): un vínculo que ya funciona (con su número, de esta cuenta o de otra) no se
+        // toca nunca; tampoco se cambia nada si la identificación falló (sin conexión…). Antes se reescribía con
+        // malId = 0 y se perdían los capítulos sin enviar, el estado sincronizado y «quitada de tu lista».
+        val existing = dao.get(workId)
+        if (existing != null && existing.malId > 0) return existing
+        if (existing != null && db.malIdentifyDao().get(workId)?.statusOf == IdStatus.ERROR) return existing
         works.malRef(workId)?.let { id ->
             val known = dao.get(workId)?.takeIf { it.malId == id && it.account == account }
             return known ?: MalLinkEntity(workId, id, db.malIdentifyDao().get(workId)?.malTitle?.ifBlank { null } ?: title, 0, now, account = account)
