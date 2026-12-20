@@ -1,6 +1,6 @@
 # Tutoriales de Shiori
 
-Shiori incluye un **centro de tutoriales** con 131 temas en 12 categorías. Está dentro de la app y funciona sin conexión:
+Shiori incluye un **centro de tutoriales** con 133 temas en 12 categorías. Está dentro de la app y funciona sin conexión:
 
 - En **Inicio**, el botón del birrete (🎓) de arriba.
 - En **Ajustes › Tutoriales y ayuda** (la primera opción).
@@ -51,10 +51,11 @@ Cada tema explica, con los nombres que se ven en pantalla, cómo hacer algo que 
 3. **Búsqueda exhaustiva** — Todas las fuentes activadas
 4. **Diferencias entre modalidades** — Límites y cómo leer los resultados
 5. **Géneros y formatos** — Filtrar por tipo, género y estado
-6. **Filtro +18** — Excluir, Todos o Solo +18
-7. **Modos Equilibrado y Estricto** — Qué pasa con las obras sin clasificar
-8. **Resultados desconocidos** — «Sin comprobar», «Sin clasificar» y errores
-9. **Agrupación de obras** — La misma obra en varias fuentes
+6. **Obras de un autor o artista** — Desde Explorar o tocando su nombre en la ficha
+7. **Filtro +18** — Excluir, Todos o Solo +18
+8. **Modos Equilibrado y Estricto** — Qué pasa con las obras sin clasificar
+9. **Resultados desconocidos** — «Sin comprobar», «Sin clasificar» y errores
+10. **Agrupación de obras** — La misma obra en varias fuentes
 
 ### Biblioteca
 
@@ -63,20 +64,21 @@ Cada tema explica, con los nombres que se ven en pantalla, cómo hacer algo que 
 1. **Añadir y quitar obras** — Guardar una obra con su estado
 2. **Estados de lectura** — Leyendo, Pausado, Plan para leer, Completado y Abandonado
 3. **Cuadrículas, listas y tarjetas** — 2, 3 o 4 columnas, o lista, y qué dice cada tarjeta
-4. **Búsqueda y filtros** — Por título o alias, estado, formato, género, publicación, pendientes, descargas y valoración
-5. **Ordenamiento** — Cómo ordenar tus obras
-6. **Historial** — Lo que has leído, por días
-7. **Resumen** — Tu biblioteca en números y accesos a cada grupo
-8. **Valoración rápida** — Una nota de 1 a 10 desde la ficha
-9. **Valoración avanzada** — Siete criterios con su peso y el desglose
-10. **Pesos de la valoración avanzada** — Cambiarlos, restablecerlos y recalcular
-11. **Shiori y MyAnimeList: diferencias** — Tu nota en Shiori no es la de MyAnimeList
-12. **Reseñas** — Escribir, cambiar y borrar tu reseña
-13. **Spoilers en reseñas** — Ocultar lo que cuenta la trama
-14. **Quitar de Shiori, de MyAnimeList o de los dos** — Qué se quita y qué se conserva
-15. **Borrar todos tus datos de una obra** — Solo si lo pides, con doble confirmación
-16. **Progreso** — Capítulos leídos y por dónde vas
-17. **Actualización de capítulos** — Buscar capítulos nuevos
+4. **Búsqueda y filtros** — Por título o alias, autor, estado, formato, género, publicación, pendientes, descargas y valoración
+5. **Buscar y filtrar por autor o artista** — Encontrar tus obras de una persona
+6. **Ordenamiento** — Cómo ordenar tus obras
+7. **Historial** — Lo que has leído, por días
+8. **Resumen** — Tu biblioteca en números y accesos a cada grupo
+9. **Valoración rápida** — Una nota de 1 a 10 desde la ficha
+10. **Valoración avanzada** — Siete criterios con su peso y el desglose
+11. **Pesos de la valoración avanzada** — Cambiarlos, restablecerlos y recalcular
+12. **Shiori y MyAnimeList: diferencias** — Tu nota en Shiori no es la de MyAnimeList
+13. **Reseñas** — Escribir, cambiar y borrar tu reseña
+14. **Spoilers en reseñas** — Ocultar lo que cuenta la trama
+15. **Quitar de Shiori, de MyAnimeList o de los dos** — Qué se quita y qué se conserva
+16. **Borrar todos tus datos de una obra** — Solo si lo pides, con doble confirmación
+17. **Progreso** — Capítulos leídos y por dónde vas
+18. **Actualización de capítulos** — Buscar capítulos nuevos
 
 ### Fuentes y comparaciones
 

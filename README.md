@@ -123,7 +123,7 @@ Quita una obra de Shiori, de tu lista de MyAnimeList o de las dos, viendo antes 
 <td valign="top">
 
 **🎓 Tutoriales completos**<br>
-131 temas en 12 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
+133 temas en 12 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
 
 </td>
 <td valign="top">

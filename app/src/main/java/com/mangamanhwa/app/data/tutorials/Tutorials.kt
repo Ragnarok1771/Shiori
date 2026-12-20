@@ -242,6 +242,17 @@ object Tutorials {
             )
             p("En «Todas las fuentes», MangaDex filtra en su servidor y las obras de las extensiones se filtran en el móvil con lo que dice cada fuente; un aviso explica lo que no se puede filtrar.")
         }
+        topic("autor", "Obras de un autor o artista", "Desde Explorar o tocando su nombre en la ficha") {
+            steps(
+                "En la ficha de una obra, toca el nombre de un autor o artista (lleva su papel al lado si se sabe: «Historia», «Arte»). O en Explorar, pulsa el icono de persona junto a la búsqueda y escribe su nombre.",
+                "Se abre «Obras de …»: primero las de tu Biblioteca (al momento, sin internet).",
+                "«Buscar en otros sitios» busca en MangaDex, en MangaUpdates y en las fuentes de tu Biblioteca que permiten buscar por autor. Se puede cancelar.",
+                "Toca una obra para abrir su ficha. Las que solo conoce MangaUpdates (es información, no un sitio donde leer) se buscan por su título en Explorar.",
+            )
+            p("Debajo se dice dónde se buscó, qué sitios no respondieron, qué fuentes no permiten buscar por autor y cuántas fuentes no se consultaron: se consulta como mucho a 6 fuentes de tu Biblioteca, de 2 en 2, para no cargar el teléfono. Por eso nunca es una lista completa de sus obras.")
+            p("Si en un sitio hay varias personas con ese nombre, cada obra dice de cuál es. Al entrar desde la ficha se usa el número de esa persona en su fuente cuando se conoce, para no confundirla con otra.")
+            go(EXPLORE)
+        }
         topic("adultos", "Filtro +18", "Excluir, Todos o Solo +18") {
             p("El contenido +18 está desactivado de serie. Para permitirlo, actívalo en Ajustes › Explorar y fuentes (o «Mostrar +18» en Extensiones) y confirma tu edad.")
             p("Después, el selector +18 de Explorar tiene tres modos: Excluir +18 (rojo), Todos (verde) y Solo +18 (amarillo; solo obras clasificadas como adultas con seguridad). Se recuerda.")
@@ -312,20 +323,32 @@ object Tutorials {
             image("biblioteca", "Biblioteca en cuadrícula (obras de ejemplo).")
         }
         topic(
-            "filtros", "Búsqueda y filtros", "Por título o alias, estado, formato, género, publicación, pendientes, descargas y valoración",
-            revision = 3,
-            changes = "Nuevo filtro «Tu valoración»: valoradas, sin valorar o por nota.",
+            "filtros", "Búsqueda y filtros", "Por título o alias, autor, estado, formato, género, publicación, pendientes, descargas y valoración",
+            revision = 4,
+            changes = "La búsqueda encuentra también por autor o artista, y hay un filtro «Autor o artista» en «Más filtros».",
         ) {
-            p("La búsqueda encuentra la obra por su título, por sus títulos alternativos (los de MyAnimeList y los de sus fuentes) y por los alias que le hayas puesto. Da igual las tildes y las mayúsculas.")
+            p("La búsqueda encuentra la obra por su título, por sus títulos alternativos (los de MyAnimeList y los de sus fuentes), por los alias que le hayas puesto y por sus autores y artistas. Da igual las tildes y las mayúsculas. Si una obra sale por su autor y no por su título, su tarjeta lo dice (por ejemplo, «Artista: …»).")
             steps(
                 "Arriba: estado (con cuántas obras hay en cada uno) y formato (Manga, Manhwa, Manhua u Otros, el mismo que se ve en la tarjeta).",
-                "«Más filtros»: géneros (las que tienen todos los elegidos), estado de publicación, capítulos pendientes (con pendientes, al día o sin datos), descargas (con o sin capítulos descargados) y tu valoración (valoradas, sin valorar, 9 o más, 8 o más, 7 o más, 5 o más o menos de 5).",
+                "«Más filtros»: autor o artista (ver «Buscar y filtrar por autor o artista»), géneros (las que tienen todos los elegidos), estado de publicación, capítulos pendientes (con pendientes, al día o sin datos), descargas (con o sin capítulos descargados) y tu valoración (valoradas, sin valorar, 9 o más, 8 o más, 7 o más, 5 o más o menos de 5).",
                 "Los filtros puestos se ven debajo de «Más filtros», cada uno con su X para quitarlo.",
                 "«Quitar filtros» los quita todos; la búsqueda y el orden se quedan como estaban.",
             )
             p("El filtro de valoración usa tu valoración en Shiori, no la de MyAnimeList. Una obra sin valorar no entra en «menos de 5»: sin valorar no es una nota baja.")
             tip("Filtrar no busca nada en internet: usa lo guardado en el teléfono. Y los filtros +18 y de calidad de Explorar nunca esconden obras de tu Biblioteca.")
             image("biblioteca-filtros", "«Más filtros» con un filtro elegido (obras de ejemplo).")
+            go(LIBRARY)
+        }
+        topic("autores", "Buscar y filtrar por autor o artista", "Encontrar tus obras de una persona") {
+            p("Escribe el nombre de un autor o artista en la búsqueda de la Biblioteca: salen sus obras, y cada tarjeta dice si coincide como autor (historia), como artista (arte) o, si la fuente no lo dice, «Autor o artista».")
+            steps(
+                "Para filtrar: «Más filtros» › «Autor o artista» › «Elegir autor o artista».",
+                "Escribe parte del nombre y elige a la persona. Si su fuente distingue el papel, puedes pedir solo sus obras como autor (historia) o como artista (arte).",
+                "Puedes elegir varias personas: salen las obras de cualquiera de ellas. Se combina con los demás filtros (estado, formato, géneros…).",
+                "Cada persona elegida se ve debajo de «Más filtros» con su X para quitarla sola.",
+            )
+            p("Da igual el orden del nombre, las tildes, los guiones o la romanización (por ejemplo, «Jang Sung-rak», «Sung-Rak Jang» y «Jang Sungrak» son la misma persona). Si dos personas distintas se llaman igual y alguna fuente lo sabe, aparecen por separado con el título de una de sus obras al lado.")
+            tip("Los autores salen de lo guardado en el teléfono (la ficha de la fuente, MyAnimeList y MangaUpdates): filtrar no busca nada en internet. Las obras sin datos de autor no salen al filtrar, porque no se sabe de quién son; «Más filtros» dice cuántas hay. Se completan al abrir su ficha.")
             go(LIBRARY)
         }
         topic(
