@@ -102,13 +102,23 @@ class LibraryViewModel(
         repository.ratings.observeAll(),
     ) { (read, chapters), offline, titles, pub, ratings -> Facts(read, offline, titles, pub, ratings, chapters) }
 
+    /** M4: los autores y artistas de las obras de la Biblioteca (se calcula una vez cuando cambian los datos). */
+    private val _people = MutableStateFlow(com.mangamanhwa.app.data.people.PeopleIndex.EMPTY)
+    val people: StateFlow<com.mangamanhwa.app.data.people.PeopleIndex> = _people.asStateFlow()
+
     private val items = combine(
-        repository.observeLibrary(),
+        combine(repository.observeLibrary(), repository.people.observeByWork()) { library, credits -> library to credits },
         repository.observeLatestProgress(),
         repository.observeMalRead(),
         facts,
         combine(repository.formats.manual, repository.formats.saved) { manual, saved -> manual to saved },
-    ) { library, progress, malRead, f, (manual, saved) ->
+    ) { (library, credits), progress, malRead, f, (manual, saved) ->
+        val ids = library.mapTo(HashSet()) { it.mangaId }
+        val index = com.mangamanhwa.app.data.people.PeopleIndex.build(
+            credits.filterKeys { it in ids },
+            library.associate { it.mangaId to it.title },
+        )
+        _people.value = index
         library.map { entry ->
             val id = entry.mangaId
             LibraryItem(
@@ -122,6 +132,7 @@ class LibraryViewModel(
                 pub = f.pub[id] ?: com.mangamanhwa.app.data.calendar.PubStatus.UNKNOWN,
                 rating = f.ratings[id],
                 sourceChapters = f.chapters[id]?.takeIf { it.ref == entry.sourceId },
+                credits = index.byWork[id].orEmpty(),
             )
         }
     }.map { it to LibraryCounts.of(it) }
@@ -229,6 +240,8 @@ class LibraryViewModel(
     private fun startBackgroundWork() {
         // Las obras añadidas antes de esta versión no tenían géneros guardados (para el Resumen).
         viewModelScope.launch { runCatching { repository.backfillGenres() } }
+        // M4: autores de las obras que ya estaban (con lo guardado de MangaUpdates y MyAnimeList; sin red).
+        viewModelScope.launch { runCatching { repository.backfillPeople() } }
         // M4 §5: las portadas que faltan o no sirven se buscan en segundo plano, pocas a la vez y una vez por
         // sesión (sigue aunque se salga de la Biblioteca; nunca la bloquea).
         viewModelScope.launch {
@@ -251,6 +264,12 @@ class LibraryViewModel(
     fun setPending(pending: PendingFilter) = filters.update { it.copy(pending = pending) }
     fun setDownloads(downloads: DownloadFilter) = filters.update { it.copy(downloads = downloads) }
     fun setRating(rating: RatingFilter) = filters.update { it.copy(rating = rating) }
+
+    /** M4: añade (o cambia el papel de) una persona al filtro. */
+    fun addPerson(filter: PersonFilter) = filters.update { f -> f.copy(people = f.people.filterNot { it.id == filter.id } + filter) }
+
+    /** M4: quita una persona del filtro (las demás se quedan). */
+    fun removePerson(id: String) = filters.update { f -> f.copy(people = f.people.filterNot { it.id == id }) }
 
     /** Quita todos los filtros (la búsqueda y el orden se quedan como están). */
     fun clearFilters() = filters.update { it.cleared() }

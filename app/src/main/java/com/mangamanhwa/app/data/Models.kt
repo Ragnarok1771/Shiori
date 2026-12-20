@@ -20,7 +20,13 @@ data class Manga(
     val malId: Int? = null,
     /** Clasificación de edad de MangaDex (safe, suggestive, erotica, pornographic); null si no se sabe. */
     val contentRating: String? = null,
+    /** M4: autores y artistas con su papel, si la fuente lo distingue (vacío = solo se saben los nombres de [authors]). */
+    val credits: List<com.mangamanhwa.app.data.people.Credit> = emptyList(),
 ) {
+    /** Quién hizo la obra: con papel si la fuente lo dice; si no, los nombres de [authors] sin papel. */
+    val people: List<com.mangamanhwa.app.data.people.Credit>
+        get() = credits.ifEmpty { com.mangamanhwa.app.data.people.Credit.merged(authors.map { com.mangamanhwa.app.data.people.Credit(it) }) }
+
     /** Obra para adultos según MangaDex (erótica o pornográfica). Las de extensiones se miran en ExtMeta. */
     val adult: Boolean get() = contentRating == "erotica" || contentRating == "pornographic"
 

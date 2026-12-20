@@ -69,10 +69,11 @@ private data class MalMangaNode(
 private data class MalGenre(val name: String = "")
 
 @Serializable
-private data class MalAuthorRef(val node: MalPerson? = null)
+private data class MalAuthorRef(val node: MalPerson? = null, val role: String? = null)
 
 @Serializable
 private data class MalPerson(
+    val id: Int = 0,
     @SerialName("first_name") val firstName: String = "",
     @SerialName("last_name") val lastName: String = "",
 )
@@ -111,6 +112,8 @@ data class MalEntry(
     val score: Int = 0,
     /** Autores ("Nombre Apellido"), para no confundir obras con el mismo título. */
     val authors: List<String> = emptyList(),
+    /** M4: los mismos autores con su papel («Story», «Art», «Story & Art») y su número de MyAnimeList. */
+    val credits: List<com.mangamanhwa.app.data.people.Credit> = emptyList(),
     /** Géneros en inglés ("Action", "Romance"…). */
     val genres: List<String> = emptyList(),
     /** white, gray o black (si se pidió). */
@@ -502,6 +505,13 @@ class MalClient(
         authors = node.authors.mapNotNull { a ->
             a.node?.let { "${it.firstName} ${it.lastName}".trim() }?.takeIf { it.isNotEmpty() }
         },
+        credits = com.mangamanhwa.app.data.people.Credit.merged(
+            node.authors.mapNotNull { a ->
+                val p = a.node ?: return@mapNotNull null
+                val name = "${p.firstName} ${p.lastName}".trim().takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                com.mangamanhwa.app.data.people.Credit(name, com.mangamanhwa.app.data.people.CreditRole.parse(a.role), p.id.takeIf { it > 0 }?.let { "mal:$it" })
+            },
+        ),
         genres = node.genres.map { it.name }.filter { it.isNotBlank() },
         nsfw = node.nsfw,
         startYear = node.startDate?.take(4)?.toIntOrNull(),

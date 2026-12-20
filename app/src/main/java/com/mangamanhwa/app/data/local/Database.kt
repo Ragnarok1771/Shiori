@@ -354,6 +354,7 @@ const val DATABASE_VERSION = 26
         com.mangamanhwa.app.data.collections.CollectionWorkEntity::class,
         com.mangamanhwa.app.data.collections.CollectionExclusionEntity::class,
         com.mangamanhwa.app.data.mal.MalIdentifyEntity::class,
+        com.mangamanhwa.app.data.people.WorkPersonEntity::class,
     ],
     version = DATABASE_VERSION,
     exportSchema = false,
@@ -369,6 +370,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun extMetaDao(): com.mangamanhwa.app.data.extensions.ExtMetaDao
     abstract fun workDao(): com.mangamanhwa.app.data.works.WorkDao
     abstract fun workTitleDao(): com.mangamanhwa.app.data.works.WorkTitleDao
+    abstract fun workPeopleDao(): com.mangamanhwa.app.data.people.WorkPeopleDao
     abstract fun sourceCheckDao(): com.mangamanhwa.app.data.works.SourceCheckDao
     abstract fun formatDao(): com.mangamanhwa.app.data.FormatDao
     abstract fun providerCoverageDao(): com.mangamanhwa.app.data.works.ProviderCoverageDao
@@ -405,6 +407,9 @@ abstract class AppDatabase : RoomDatabase() {
          * - `mal_meta.picture` / `pictureChecked`: la portada pública de MyAnimeList (vacías hasta que se pidan).
          * - `collections`, `collection_works`, `collection_exclusions`: las colecciones manuales e inteligentes, sus
          *   obras (por la identidad permanente) y las obras excluidas de las inteligentes (M4 §12–28). Vacías.
+         * - `mal_identify`: lo que encontró la identificación automática en MyAnimeList (complemento de M4).
+         * - `work_people`: autores y artistas de cada obra con su papel y la fuente que lo dice (complemento de
+         *   M4, búsqueda por autor). Vacía: se llena al abrir las fichas, al vincular y al revisar los catálogos.
          */
         val MIGRATION_25_26 = object : Migration(25, 26) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -435,6 +440,12 @@ abstract class AppDatabase : RoomDatabase() {
                         "`malTitle` TEXT NOT NULL, `candidates` TEXT NOT NULL, `reason` TEXT NOT NULL, `titlesKey` TEXT NOT NULL, " +
                         "`checkedAt` INTEGER NOT NULL, `rejected` TEXT NOT NULL, PRIMARY KEY(`workId`))",
                 )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `work_people` (`workId` TEXT NOT NULL, `source` TEXT NOT NULL, `nameKey` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, `role` TEXT NOT NULL, `personId` TEXT, `updatedAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`workId`, `source`, `nameKey`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_people_nameKey` ON `work_people` (`nameKey`)")
             }
         }
 

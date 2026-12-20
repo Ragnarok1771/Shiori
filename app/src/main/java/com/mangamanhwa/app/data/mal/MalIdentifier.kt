@@ -258,6 +258,7 @@ class MalIdentifier(
     private suspend fun link(workId: String, entry: MalEntry, prefer: Boolean) {
         works.attach(workId, MalIds.of(entry.id), prefer = prefer)
         rememberTitles(workId, listOf(entry.title) + entry.altTitles, WorkTitleEntity.MAL)
+        rememberPeople(workId, entry)
         runCatching { repository.malMeta.get(entry.id) }.onFailure { if (it is CancellationException) throw it }
         runCatching { repository.covers.resolve(workId) }.onFailure { if (it is CancellationException) throw it }
     }
@@ -271,8 +272,16 @@ class MalIdentifier(
         )
     }
 
+    /** M4: los autores de MyAnimeList (con su papel) para buscar y filtrar por autor. */
+    private suspend fun rememberPeople(workId: String, entry: MalEntry) {
+        val credits = entry.credits.ifEmpty { entry.authors.map { com.mangamanhwa.app.data.people.Credit(it) } }
+        runCatching { repository.people.save(workId, com.mangamanhwa.app.data.people.WorkPersonEntity.SOURCE_MAL, credits) }
+            .onFailure { if (it is CancellationException) throw it }
+    }
+
     /** Vinculada a mano (búsqueda por título, número o enlace): se registra como confirmada, sin consultar nada. */
     suspend fun markLinked(workId: String, entry: MalEntry) = gate.withLock {
+        rememberPeople(workId, entry)
         val previous = dao.get(workId)
         dao.upsert(
             MalIdentifyEntity(workId, IdStatus.LINKED.name, entry.id, entry.title, entry.id.toString(), "Vinculada por ti.", previous?.titlesKey.orEmpty(), now(), previous?.rejected.orEmpty()),

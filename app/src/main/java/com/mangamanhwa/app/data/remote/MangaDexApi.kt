@@ -290,10 +290,19 @@ class MangaDexApi(
     private fun MdManga.toManga(): Manga {
         val cover = relationships.firstOrNull { it.type == "cover_art" }
             ?.attributes?.get("fileName")?.jsonPrimitive?.contentOrNull
-        val people = relationships
-            .filter { it.type == "author" || it.type == "artist" }
-            .mapNotNull { it.attributes?.get("name")?.jsonPrimitive?.contentOrNull }
-            .distinct()
+        val credited = relationships.filter { it.type == "author" || it.type == "artist" }
+        val people = credited.mapNotNull { it.attributes?.get("name")?.jsonPrimitive?.contentOrNull }.distinct()
+        // M4: con su papel (en MangaDex, «author» es la historia y «artist» el dibujo) y su número.
+        val credits = com.mangamanhwa.app.data.people.Credit.merged(
+            credited.mapNotNull { r ->
+                val name = r.attributes?.get("name")?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                com.mangamanhwa.app.data.people.Credit(
+                    name,
+                    if (r.type == "author") com.mangamanhwa.app.data.people.CreditRole.STORY else com.mangamanhwa.app.data.people.CreditRole.ART,
+                    "md:${r.id}",
+                )
+            },
+        )
         return Manga(
             id = id,
             title = pickTitle(attributes),
@@ -311,6 +320,7 @@ class MangaDexApi(
                 tag.attributes.name.localized("en")?.let(GenreNames::spanishOrNull)
             },
             authors = people,
+            credits = credits,
             altTitles = searchTitles(attributes),
             contentRating = attributes.contentRating,
             malId = (attributes.links as? kotlinx.serialization.json.JsonObject)

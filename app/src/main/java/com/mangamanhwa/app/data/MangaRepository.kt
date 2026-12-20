@@ -443,6 +443,45 @@ class MangaRepository(
     /** Colecciones manuales e inteligentes (M4). */
     val collections by lazy { com.mangamanhwa.app.data.collections.CollectionStore(db) }
 
+    /** M4: autores y artistas de cada obra, con su papel y la fuente que lo dice (para buscar y filtrar sin red). */
+    val people = com.mangamanhwa.app.data.people.PeopleStore(db.workPeopleDao())
+
+    /** Guarda quién hizo la obra de [ref] según su fuente (solo si la obra ya tiene identidad). */
+    private suspend fun rememberProviderPeople(ref: String, manga: Manga) {
+        val credits = manga.people
+        if (credits.isEmpty()) return
+        val workId = works.workIdOf(ref) ?: return
+        people.save(workId, com.mangamanhwa.app.data.people.WorkPersonEntity.SOURCE_PROVIDER, credits)
+    }
+
+    /**
+     * M4: las obras que ya estaban en la Biblioteca antes de guardar autores tienen sus nombres en lo que se
+     * trajo de MangaUpdates y MyAnimeList: se copian (sin papel, que esos datos no lo guardaban) a las que aún no
+     * tienen ninguno. Solo lee lo guardado en el teléfono; nunca pregunta a internet. Devuelve cuántas completó.
+     */
+    suspend fun backfillPeople(): Int {
+        val library = db.libraryDao().getAll().map { it.mangaId }
+        if (library.isEmpty()) return 0
+        val known = db.workPeopleDao().workIds().toHashSet()
+        var filled = 0
+        for (workId in library) {
+            if (workId in known) continue
+            val names = LinkedHashSet<String>()
+            runCatching { db.externalMetaDao().get(workId, com.mangamanhwa.app.data.calendar.Origin.MANGAUPDATES.name) }.getOrNull()
+                ?.takeIf { it.externalId != null }?.authors?.split('|')?.filterTo(names) { it.isNotBlank() }
+            var source: String? = if (names.isEmpty()) null else com.mangamanhwa.app.data.people.WorkPersonEntity.SOURCE_MU
+            if (names.isEmpty()) {
+                val malId = works.malRef(workId)
+                malId?.let { runCatching { malMeta.get(it) }.getOrNull() }?.authorList?.filterTo(names) { it.isNotBlank() }
+                if (names.isNotEmpty()) source = com.mangamanhwa.app.data.people.WorkPersonEntity.SOURCE_MAL
+            }
+            if (names.isEmpty() || source == null) continue
+            people.save(workId, source, names.map { com.mangamanhwa.app.data.people.Credit(it) })
+            filled++
+        }
+        return filled
+    }
+
     /** Comprueba de verdad una imagen (la app pone el cargador de imágenes; sin él, no se puede saber). */
     @Volatile var coverVerifier: (suspend (String) -> com.mangamanhwa.app.data.covers.CoverCheck)? = null
 
@@ -635,6 +674,7 @@ class MangaRepository(
         if (ExtIds.isExt(id)) {
             val details = extensions.details(id, hint = libraryHint(id), refresh = refresh)
             runCatching { extMeta.record(details) }
+            runCatching { rememberProviderPeople(id, details) }
             runCatching { refMeta.recordDetails(id, details.title, details.genres, null, mangaDex = false) }
             // Si la fuente no dice el país, vale lo que se comprobó (para la etiqueta Manga/Manhwa/Manhua).
             if (details.originalLanguage != null) details
@@ -647,6 +687,7 @@ class MangaRepository(
             api.getManga(id).also { m ->
                 mangaCache[id] = m
                 runCatching { refMeta.recordDetails(id, m.title, m.genres, m.malId, mangaDex = true, origin = m.originalLanguage) }
+                runCatching { rememberProviderPeople(id, m) }
             }
         }
     } catch (e: java.io.IOException) {
@@ -1049,6 +1090,10 @@ class MangaRepository(
         // Vuelve a la Biblioteca porque tú la añades: «Importar mi lista» ya no tiene por qué dejarla fuera.
         if (existing == null) runCatching { db.malLinkDao().setKeptOut(workId, false) }
         if (existing == null) onIdentityHint?.invoke(workId)
+        // M4: quién la hizo, para buscarla y filtrarla por autor sin conexión.
+        if (fromActive && manga.people.isNotEmpty()) {
+            runCatching { people.save(workId, com.mangamanhwa.app.data.people.WorkPersonEntity.SOURCE_PROVIDER, manga.people) }
+        }
         if (notify) onLibraryChanged?.invoke(listOf(workId))
         // Recién añadida: se calcula su calendario sin marcar nada como "nuevo".
         if (existing == null) runCatching { checkUpdates(listOf(workId), via = null) }
@@ -1917,6 +1962,7 @@ class MangaRepository(
         fun miss(note: String) = com.mangamanhwa.app.data.meta.ExternalMetaEntity(
             workId, service, null, null, null, null, null, null, null, null, "", "", com.mangamanhwa.app.data.calendar.Confidence.NONE.name, note, null, now, note,
         )
+        var muCredits: List<com.mangamanhwa.app.data.people.Credit>? = null
         val fresh = try {
             var pick: com.mangamanhwa.app.data.meta.CatalogMatcher.Pick? = null
             for (title in query.titles.take(3)) {
@@ -1932,6 +1978,10 @@ class MangaRepository(
                     miss("La ficha de MangaUpdates no se encontró.")
                 } else {
                     val verdict = com.mangamanhwa.app.data.meta.CatalogMatcher.verify(query, series)
+                    // M4: sus autores con papel, si es la misma obra (no los de otra con el mismo título).
+                    if (verdict.identity == com.mangamanhwa.app.data.calendar.Confidence.HIGH || verdict.identity == com.mangamanhwa.app.data.calendar.Confidence.MEDIUM) {
+                        muCredits = series.credits
+                    }
                     val status = com.mangamanhwa.app.data.calendar.PubStatus.fromMangaUpdates(series.statusText)
                     com.mangamanhwa.app.data.meta.ExternalMetaEntity(
                         workId = workId,
@@ -1962,6 +2012,7 @@ class MangaRepository(
             if (row?.externalId != null) row.copy(fetchedAt = now - (com.mangamanhwa.app.data.meta.CatalogPolicy.TTL_DAYS * 86_400_000L) + 6 * 3_600_000L) else miss(note)
         }
         dao.upsert(fresh)
+        muCredits?.let { c -> runCatching { people.save(workId, com.mangamanhwa.app.data.people.WorkPersonEntity.SOURCE_MU, c) } }
         return fresh
     }
 

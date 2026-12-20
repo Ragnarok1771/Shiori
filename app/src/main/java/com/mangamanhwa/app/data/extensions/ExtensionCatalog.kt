@@ -582,11 +582,15 @@ internal fun SManga.toManga(
 ): Manga {
     val url = safeUrl() ?: fallbackUrl ?: error("Obra sin dirección")
     val genres = getGenres().orEmpty()
-    val people = listOfNotNull(author, artist)
-        .flatMap { it.split(",") }
-        .map { it.trim() }
-        .filter { it.isNotEmpty() }
-        .distinct()
+    fun names(raw: String?): List<String> = raw.orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    val writers = names(attempt { author })
+    val artists = names(attempt { artist })
+    val people = (writers + artists).distinct()
+    // M4: la extensión separa autor (historia) y artista (dibujo); quien está en los dos hace las dos cosas.
+    val credits = com.mangamanhwa.app.data.people.Credit.merged(
+        writers.map { com.mangamanhwa.app.data.people.Credit(it, com.mangamanhwa.app.data.people.CreditRole.STORY) } +
+            artists.map { com.mangamanhwa.app.data.people.Credit(it, com.mangamanhwa.app.data.people.CreditRole.ART) },
+    )
     val title = safeTitle() ?: fallback?.title ?: error("Obra sin título")
     val text = description?.trim().orEmpty().ifEmpty { fallback?.description.orEmpty() }
     return Manga(
@@ -605,6 +609,7 @@ internal fun SManga.toManga(
         originalLanguage = guessOrigin(genres) ?: fallback?.originalLanguage ?: originOfSource(source.name),
         genres = genres.ifEmpty { fallback?.genres.orEmpty() },
         authors = people.ifEmpty { fallback?.authors.orEmpty() },
+        credits = credits.ifEmpty { fallback?.credits.orEmpty() },
         sourceName = source.name,
     )
 }

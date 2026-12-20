@@ -155,7 +155,49 @@ class MangaUpdatesApi(
         val lastUpdated: Long?,
         /** Relaciones con otras entradas: (tipo, nombre), p. ej. («Adapted From», «... (Novel)»). */
         val related: List<Pair<String, String>>,
+        /** M4: los autores con su papel («Author» = historia, «Artist» = dibujo) y su número en MangaUpdates. */
+        val credits: List<com.mangamanhwa.app.data.people.Credit> = emptyList(),
     )
+
+    /** M4: una persona de MangaUpdates ([hitName]: el nombre o alias con el que encajó la búsqueda). */
+    data class Author(val id: Long, val name: String, val hitName: String)
+
+    /** M4: una obra de una persona, tal como la da MangaUpdates (es información, no un sitio donde leer). */
+    data class AuthorSeries(val id: Long, val title: String, val year: Int?, val genres: List<String>)
+
+    /** Personas cuyo nombre (o un alias) encaja con [name]; solo las que de verdad encajan, como mucho [limit]. */
+    suspend fun searchAuthors(name: String, limit: Int = 5): List<Author> {
+        val body = buildJsonObject {
+            put("search", name)
+            put("perpage", 25)
+        }.toString()
+        val root = call(Request.Builder().url("$baseUrl/authors/search").post(body.toRequestBody(JSON))) ?: return emptyList()
+        return (root["results"] as? JsonArray).orEmpty().mapNotNull { item ->
+            val obj = item as? JsonObject ?: return@mapNotNull null
+            val record = obj["record"] as? JsonObject ?: return@mapNotNull null
+            val id = record.long("id") ?: return@mapNotNull null
+            val main = record.string("name") ?: return@mapNotNull null
+            val hit = obj.string("hit_name") ?: main
+            Author(id, main, hit).takeIf {
+                com.mangamanhwa.app.data.people.PersonNames.matches(name, hit) || com.mangamanhwa.app.data.people.PersonNames.matches(name, main)
+            }
+        }.distinctBy { it.id }.take(limit)
+    }
+
+    /** Las obras de la persona [id] en MangaUpdates. */
+    suspend fun authorSeries(id: Long): List<AuthorSeries> {
+        val body = buildJsonObject { put("orderby", "year") }.toString()
+        val root = call(Request.Builder().url("$baseUrl/authors/$id/series").post(body.toRequestBody(JSON))) ?: return emptyList()
+        return (root["series_list"] as? JsonArray).orEmpty().mapNotNull { item ->
+            val obj = item as? JsonObject ?: return@mapNotNull null
+            AuthorSeries(
+                id = obj.long("series_id") ?: return@mapNotNull null,
+                title = obj.string("title") ?: return@mapNotNull null,
+                year = obj.string("year")?.take(4)?.toIntOrNull(),
+                genres = (obj["genres"] as? JsonArray).orEmpty().mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content },
+            )
+        }
+    }
 
     suspend fun search(title: String): List<Hit> {
         val body = buildJsonObject {
@@ -186,7 +228,17 @@ class MangaUpdatesApi(
             year = root.string("year")?.take(4)?.toIntOrNull(),
             statusText = root.string("status"),
             associated = (root["associated"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.string("title") },
-            authors = (root["authors"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.string("name") },
+            authors = (root["authors"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.string("name") }.distinct(),
+            credits = com.mangamanhwa.app.data.people.Credit.merged(
+                (root["authors"] as? JsonArray).orEmpty().mapNotNull { a ->
+                    val o = a as? JsonObject ?: return@mapNotNull null
+                    com.mangamanhwa.app.data.people.Credit(
+                        o.string("name") ?: return@mapNotNull null,
+                        com.mangamanhwa.app.data.people.CreditRole.parse(o.string("type")),
+                        o.long("author_id")?.let { "mu:$it" },
+                    )
+                },
+            ),
             lastUpdated = (root["last_updated"] as? JsonObject)?.long("timestamp")?.times(1000),
             related = (root["related_series"] as? JsonArray).orEmpty().mapNotNull { r ->
                 val o = r as? JsonObject ?: return@mapNotNull null
