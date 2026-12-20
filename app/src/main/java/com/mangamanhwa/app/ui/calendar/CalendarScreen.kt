@@ -166,7 +166,11 @@ class CalendarViewModel(
             val released = repository.tracking.releasedDays(day.date.minusDays(7), day.zone)
             build(works, prefs, day.date, day.zone, released).also { lastGood = it }
         } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
+            // Auditoría M4 §12: solo se propaga si de verdad se cancela el Calendario. Un tiempo agotado dentro del
+            // cálculo (withTimeout lanza también una cancelación) es un fallo más: si se dejaba pasar, el flujo
+            // terminaba y el Calendario se quedaba congelado hasta reabrir la pantalla.
+            kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.let { if (!it.isActive) throw e }
+            lastGood?.copy(stale = true)
         } catch (_: Exception) {
             lastGood?.copy(stale = true)
         }
@@ -398,6 +402,7 @@ fun CalendarScreen(
 internal const val CALENDAR_LOADING_TAG = "calendar-loading"
 internal const val CALENDAR_MESSAGE_TAG = "calendar-message"
 internal const val CALENDAR_STALE_TAG = "calendar-stale"
+internal const val CALENDAR_GRID_TAG = "calendar-grid"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -441,7 +446,7 @@ internal fun CalendarContent(
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().testTag(CALENDAR_GRID_TAG),
             ) {
                 if (selected < OTHERS_TAB) {
                     val day = days[selected]

@@ -242,15 +242,20 @@ object Tutorials {
             )
             p("En «Todas las fuentes», MangaDex filtra en su servidor y las obras de las extensiones se filtran en el móvil con lo que dice cada fuente; un aviso explica lo que no se puede filtrar.")
         }
-        topic("autor", "Obras de un autor o artista", "Desde Explorar o tocando su nombre en la ficha") {
+        topic(
+            "autor", "Obras de un autor o artista", "Desde Explorar o tocando su nombre en la ficha",
+            revision = 2,
+            changes = "En Explorar, debajo de la búsqueda eliges «Título», «Autor» o «Dibujante» y escribes el nombre directamente.",
+        ) {
             steps(
-                "En la ficha de una obra, toca el nombre de un autor o artista (lleva su papel al lado si se sabe: «Historia», «Arte»). O en Explorar, pulsa el icono de persona junto a la búsqueda y escribe su nombre.",
+                "En Explorar, debajo de la búsqueda, elige «Autor» (o «Dibujante» para quien hace el dibujo), escribe el nombre y pulsa «Buscar obras de «…»» o la tecla de buscar. O, en la ficha de una obra, toca el nombre de un autor o artista (lleva su papel al lado si se sabe: «Historia», «Arte»).",
                 "Se abre «Obras de …»: primero las de tu Biblioteca (al momento, sin internet).",
                 "«Buscar en otros sitios» busca en MangaDex, en MangaUpdates y en las fuentes de tu Biblioteca que permiten buscar por autor. Se puede cancelar.",
                 "Toca una obra para abrir su ficha. Las que solo conoce MangaUpdates (es información, no un sitio donde leer) se buscan por su título en Explorar.",
             )
             p("Debajo se dice dónde se buscó, qué sitios no respondieron, qué fuentes no permiten buscar por autor y cuántas fuentes no se consultaron: se consulta como mucho a 6 fuentes de tu Biblioteca, de 2 en 2, para no cargar el teléfono. Por eso nunca es una lista completa de sus obras.")
             p("Si en un sitio hay varias personas con ese nombre, cada obra dice de cuál es. Al entrar desde la ficha se usa el número de esa persona en su fuente cuando se conoce, para no confundirla con otra.")
+            p("Si una fuente no permite buscar por autor, se dice así: no es lo mismo que «no tiene obras de esa persona». Se respetan tus fuentes activas y el filtro +18.")
             go(EXPLORE)
         }
         topic("adultos", "Filtro +18", "Excluir, Todos o Solo +18") {
@@ -295,6 +300,55 @@ object Tutorials {
             p("Quitar una obra de la Biblioteca no borra nada tuyo: progreso, historial, valoración, reseña, marcadores, notas y descargas se quedan, y vuelven si la añades otra vez.")
             p("Al leer un capítulo, la obra entra sola en «Leyendo» (si estaba en Plan para leer, Pausado o Abandonado, se mueve; Completado se respeta).")
             image("biblioteca", "Biblioteca en cuadrícula (obras de ejemplo).")
+        }
+        topic("colecciones", "Colecciones", "Agrupar tus obras: manuales e inteligentes") {
+            p("En Biblioteca › «Colecciones» agrupas tus obras como quieras. Una obra puede estar en varias colecciones a la vez y nunca se duplica en la Biblioteca.")
+            steps(
+                "«Manual»: tú eliges qué obras están y en qué orden.",
+                "«Inteligente»: pones condiciones (estado de lectura, formato, géneros, estado de publicación, tu valoración, capítulos pendientes, progreso, descargas, autor o artista…) y entran solas las obras que las cumplen; salen cuando dejan de cumplirlas.",
+            )
+            p("Las colecciones usan solo lo guardado en el teléfono: no buscan nada en internet ni cambian tus obras. Entran en las copias de seguridad.")
+            go(LIBRARY)
+        }
+        topic("colecciones-manuales", "Colecciones manuales", "Crear, añadir, quitar y ordenar") {
+            steps(
+                "Biblioteca › «Colecciones» › «Nueva colección» › «Manual»: pon un nombre (y, si quieres, descripción, icono y color).",
+                "Para añadir obras: en la ficha, «Colecciones · Añadir a una colección»; o en la Biblioteca, mantén pulsada una obra, marca varias y elige «Añadir … a una colección». También puedes crear desde ahí una colección nueva con esas obras.",
+                "Para quitar una obra: dentro de la colección, en sus opciones, «Quitar». Solo sale de esa colección; sigue en tu Biblioteca y en las demás.",
+                "Para cambiar el orden: «Orden personalizado» y «Cambiar el orden a mano», con las flechas «Subir» y «Bajar».",
+            )
+        }
+        topic("colecciones-inteligentes", "Colecciones inteligentes", "Reglas, combinaciones y exclusiones") {
+            steps(
+                "«Nueva colección» › «Inteligente» › «Siguiente: condiciones».",
+                "«Añadir condición» y elige qué mirar. Con «Cumplir todas» entran las obras que cumplen cada condición; con «Cumplir cualquiera», las que cumplen al menos una.",
+                "Marca «Las obras NO deben cumplirla» para excluir lo que la cumpla (por ejemplo, «no Completado»).",
+                "«Vista previa» enseña qué obras entrarían antes de guardar. Puedes guardarla aunque ahora no entre ninguna: se llenará sola.",
+            )
+            p("Las obras sin un dato no cumplen esa condición ni su contraria: sin nota no es un 0, sin datos de capítulos no es «al día», y si no se sabe el estado de publicación solo entra si eliges «Estado por confirmar». Los capítulos pendientes cuentan solo capítulos de la historia.")
+            p("Si sacas a mano una obra que cumple las condiciones («Excluir»), queda en «Obras excluidas» de esa colección y no vuelve sola. «Recuperar» la devuelve.")
+        }
+        topic("colecciones-gestion", "Gestionar colecciones", "Editar, buscar, filtrar y eliminar") {
+            steps(
+                "En las opciones de una colección: «Editar nombre, icono y color», «Editar condiciones» (inteligentes) o «Eliminar colección».",
+                "Eliminar una colección borra solo la colección: las obras, su progreso y las demás colecciones no cambian.",
+                "Arriba puedes «Buscar colecciones» y elegir «Todas», «Manuales» o «Inteligentes». Dentro de una colección, «Buscar en esta colección» y los filtros son temporales: no cambian la colección.",
+            )
+            p("Si una obra cambia de fuente de lectura o se restaura una copia, sigue en sus colecciones.")
+        }
+        topic("estado-editorial", "Estado de publicación en las tarjetas", "Si la obra sigue saliendo, separado de tu estado de lectura") {
+            p("Cada tarjeta de la Biblioteca lleva abajo una etiqueta con el estado de la publicación original: En publicación, Finalizada, Cancelada, En hiatus, En pausa indefinida, Entre temporadas, Pendiente de publicación o Estado por confirmar. Es el mismo dato que el filtro «Estado de publicación», las colecciones inteligentes, el Calendario y la ficha.")
+            p("Con poco sitio (4 columnas, pantalla estrecha o letra grande) se abrevia: «En curso», «Acabada», «Parada» (pausa indefinida), «Descanso» (entre temporadas), «Próxima», «¿Estado?». TalkBack lee siempre el nombre entero.")
+            p("Sale de MyAnimeList (con la obra vinculada y confirmada), MangaUpdates, MangaDex o la fuente, por ese orden de fiabilidad. Que una fuente dé la obra por terminada puede significar solo que terminó su traducción. Si los catálogos no coinciden, queda «Por confirmar: catálogos en desacuerdo». En la ficha › Publicación ves de dónde sale y puedes corregirlo a mano.")
+            tip("No tiene nada que ver con tu estado de lectura: una obra puede estar «Pausada» por ti y «En publicación».")
+        }
+        topic("portadas", "Portadas", "Recuperar o cambiar la portada sin cambiar de fuente") {
+            p("La portada no depende de la fuente en la que lees. Si tu fuente no da portada, Shiori busca una en este orden: la que elegiste tú, la última buena guardada, la de la fuente activa, la de MyAnimeList (si la obra está vinculada y confirmada), la de otras fuentes vinculadas a la obra y la de otros catálogos. Nunca se usa la de otra obra parecida, una novela o un spin-off.")
+            steps(
+                "Para elegir otra: en la ficha, toca la portada › elige una de las portadas compatibles › «Usar esta portada». Solo cambia la imagen: la fuente de lectura, los capítulos y tu progreso no cambian.",
+                "«Volver a la portada automática» deshace tu elección.",
+            )
+            p("Una portada buena no se pierde si una actualización llega vacía o sin conexión, y se guarda para verla sin internet. Las obras que ya tenías sin portada se completan poco a poco, sin consultas masivas.")
         }
         topic("estados", "Estados de lectura", "Leyendo, Pausado, Plan para leer, Completado y Abandonado") {
             steps(
@@ -826,8 +880,27 @@ object Tutorials {
             p("«Importar mi lista» trae toda tu lista (estado, nota de MyAnimeList y capítulos leídos) y busca dónde leer cada obra en MangaDex y tus extensiones, comprobando que sea la misma obra. Las que no se encuentran quedan como «Sin fuente», sin perder nada.")
             p("Las obras que quitaste de Shiori a propósito no se vuelven a traer aunque sigan en tu lista de MyAnimeList; el resultado dice cuántas. Si quieres recuperar una, añádela tú desde su ficha.")
         }
-        topic("vincular", "Vincular obras", "Unir una obra con su ficha de MyAnimeList") {
-            p("Las obras se vinculan solas cuando hay pruebas (MangaDex o título exacto). Si no, en la ficha puedes vincular a mano por Título, por Número o por Enlace. Nada se vincula por parecido; una coincidencia dudosa se propone y no se envía nada hasta confirmarla.")
+        topic(
+            "vincular", "Vincular obras", "Unir una obra con su ficha de MyAnimeList",
+            revision = 2,
+            changes = "Se buscan todos los títulos de la obra (también en coreano, japonés o chino) y hay «Volver a buscar coincidencias» en la ficha.",
+        ) {
+            p("Shiori busca la obra en MyAnimeList con todos sus títulos conocidos: el de la tarjeta, el original, los de español, inglés, japonés, coreano y chino, los romanizados y los alternativos de las fuentes confirmadas. Por ejemplo, una obra guardada como «El Nigromante Inigualable» se encuentra también por «All Master Necromancer».")
+            p("Para dar una coincidencia por buena mira además números de otros catálogos, autores, formato, año y país. Nada se vincula por parecido: no se confunde con la novela, una secuela, un spin-off u otra obra del mismo nombre. Si hay dudas, queda «por confirmar» para que elijas tú. Un vínculo que hiciste a mano nunca se cambia solo.")
+            p("Si no se encuentra, en la ficha puedes vincular a mano por Título, por Número o por Enlace.")
+        }
+        topic("volver-a-buscar", "Volver a buscar coincidencias", "Repetir la búsqueda de una obra") {
+            steps(
+                "En la ficha de la obra, en la sección MyAnimeList, pulsa «Volver a buscar coincidencias».",
+                "Mientras busca dice «Buscando coincidencias…». Al terminar: «Coincidencia encontrada y vinculada», «Varias coincidencias posibles» (elige la correcta de la lista), «Sin coincidencias», «Error de conexión» o «Servicio temporalmente no disponible».",
+            )
+            p("Pedirlo tú pregunta de verdad a MyAnimeList, aunque hace poco no se encontrara. Un error de conexión no es «sin coincidencias». Sin pedirlo, Shiori vuelve a mirar una obra al añadirla, al abrir su ficha, al vincular otra fuente o al sincronizar con tu cuenta: tras un error, pasada una hora; sin coincidencias, pasados 7 días (antes si la obra tiene títulos nuevos), por si aparece más adelante en MyAnimeList. Nunca se descarta para siempre.")
+        }
+        topic("revisar-vinculaciones", "Revisar vinculaciones con MyAnimeList", "Buscar a la vez todas las obras sin vincular") {
+            p("Con tu cuenta de MyAnimeList conectada, en la pestaña Biblioteca aparece «Revisar vinculaciones con MyAnimeList». Revisa todas tus obras sin vínculo, sin mirar los filtros, de una en una para no saturar MyAnimeList, con su progreso y «Cancelar».")
+            p("Vincula solas las coincidencias seguras; las dudosas quedan por confirmar (toca la obra en el resultado para elegir). No toca los vínculos hechos a mano ni las coincidencias que rechazaste, y no cambia tu lista de MyAnimeList, tu fuente, tu progreso ni tus colecciones.")
+            p("El resumen da cifras que cuadran: obras en la Biblioteca, las que ya estaban vinculadas y, de las revisadas, cuántas se vincularon, cuántas quedan por confirmar, cuántas no tienen coincidencias y cuántas fallaron por la conexión. Si cambias de cuenta, te desconectas o se va internet, se detiene y conserva lo hecho.")
+            go(LIBRARY)
         }
         topic(
             "sincronizar", "Sincronización", "Qué se envía y cuándo",

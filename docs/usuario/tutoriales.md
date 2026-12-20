@@ -1,6 +1,6 @@
 # Tutoriales de Shiori
 
-Shiori incluye un **centro de tutoriales** con 134 temas en 12 categorías. Está dentro de la app y funciona sin conexión:
+Shiori incluye un **centro de tutoriales** con 142 temas en 12 categorías. Está dentro de la app y funciona sin conexión:
 
 - En **Inicio**, el botón del birrete (🎓) de arriba.
 - En **Ajustes › Tutoriales y ayuda** (la primera opción).
@@ -62,23 +62,29 @@ Cada tema explica, con los nombres que se ven en pantalla, cómo hacer algo que 
 *Tus obras, estados, historial, valoraciones y reseñas*
 
 1. **Añadir y quitar obras** — Guardar una obra con su estado
-2. **Estados de lectura** — Leyendo, Pausado, Plan para leer, Completado y Abandonado
-3. **Cuadrículas, listas y tarjetas** — 2, 3 o 4 columnas, o lista, y qué dice cada tarjeta
-4. **Búsqueda y filtros** — Por título o alias, autor, estado, formato, género, publicación, pendientes, descargas y valoración
-5. **Buscar y filtrar por autor o artista** — Encontrar tus obras de una persona
-6. **Ordenamiento** — Cómo ordenar tus obras
-7. **Historial** — Lo que has leído, por días
-8. **Resumen** — Tu biblioteca en números y accesos a cada grupo
-9. **Valoración rápida** — Una nota de 1 a 10 desde la ficha
-10. **Valoración avanzada** — Siete criterios con su peso y el desglose
-11. **Pesos de la valoración avanzada** — Cambiarlos, restablecerlos y recalcular
-12. **Shiori y MyAnimeList: diferencias** — Tu nota en Shiori no es la de MyAnimeList
-13. **Reseñas** — Escribir, cambiar y borrar tu reseña
-14. **Spoilers en reseñas** — Ocultar lo que cuenta la trama
-15. **Quitar de Shiori, de MyAnimeList o de los dos** — Qué se quita y qué se conserva
-16. **Borrar todos tus datos de una obra** — Solo si lo pides, con doble confirmación
-17. **Progreso** — Capítulos leídos y por dónde vas
-18. **Actualización de capítulos** — Buscar capítulos nuevos
+2. **Colecciones** — Agrupar tus obras: manuales e inteligentes
+3. **Colecciones manuales** — Crear, añadir, quitar y ordenar
+4. **Colecciones inteligentes** — Reglas, combinaciones y exclusiones
+5. **Gestionar colecciones** — Editar, buscar, filtrar y eliminar
+6. **Estado de publicación en las tarjetas** — Si la obra sigue saliendo, separado de tu estado de lectura
+7. **Portadas** — Recuperar o cambiar la portada sin cambiar de fuente
+8. **Estados de lectura** — Leyendo, Pausado, Plan para leer, Completado y Abandonado
+9. **Cuadrículas, listas y tarjetas** — 2, 3 o 4 columnas, o lista, y qué dice cada tarjeta
+10. **Búsqueda y filtros** — Por título o alias, autor, estado, formato, género, publicación, pendientes, descargas y valoración
+11. **Buscar y filtrar por autor o artista** — Encontrar tus obras de una persona
+12. **Ordenamiento** — Cómo ordenar tus obras
+13. **Historial** — Lo que has leído, por días
+14. **Resumen** — Tu biblioteca en números y accesos a cada grupo
+15. **Valoración rápida** — Una nota de 1 a 10 desde la ficha
+16. **Valoración avanzada** — Siete criterios con su peso y el desglose
+17. **Pesos de la valoración avanzada** — Cambiarlos, restablecerlos y recalcular
+18. **Shiori y MyAnimeList: diferencias** — Tu nota en Shiori no es la de MyAnimeList
+19. **Reseñas** — Escribir, cambiar y borrar tu reseña
+20. **Spoilers en reseñas** — Ocultar lo que cuenta la trama
+21. **Quitar de Shiori, de MyAnimeList o de los dos** — Qué se quita y qué se conserva
+22. **Borrar todos tus datos de una obra** — Solo si lo pides, con doble confirmación
+23. **Progreso** — Capítulos leídos y por dónde vas
+24. **Actualización de capítulos** — Buscar capítulos nuevos
 
 ### Fuentes y comparaciones
 
@@ -188,11 +194,13 @@ de fuente sola para completar un capítulo.
 2. **Conectar y desconectar la cuenta** — Opcional
 3. **Importar la Biblioteca** — Traer tu lista entera
 4. **Vincular obras** — Unir una obra con su ficha de MyAnimeList
-5. **Sincronización** — Qué se envía y cuándo
-6. **Lectura sin conexión** — Lo pendiente se envía después
-7. **MangaUpdates y procedencia de los datos** — Datos complementarios
-8. **Resolver discrepancias** — Cuando los catálogos no coinciden
-9. **Limitaciones conocidas** — Lo que aún no hace
+5. **Volver a buscar coincidencias** — Repetir la búsqueda de una obra
+6. **Revisar vinculaciones con MyAnimeList** — Buscar a la vez todas las obras sin vincular
+7. **Sincronización** — Qué se envía y cuándo
+8. **Lectura sin conexión** — Lo pendiente se envía después
+9. **MangaUpdates y procedencia de los datos** — Datos complementarios
+10. **Resolver discrepancias** — Cuando los catálogos no coinciden
+11. **Limitaciones conocidas** — Lo que aún no hace
 
 ### Calendario y notificaciones
 

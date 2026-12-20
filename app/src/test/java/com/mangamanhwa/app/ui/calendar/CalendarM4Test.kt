@@ -1,5 +1,7 @@
 package com.mangamanhwa.app.ui.calendar
 
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -7,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.room.Room
 import com.mangamanhwa.app.data.MangaRepository
 import com.mangamanhwa.app.data.ReadingStatus
@@ -192,6 +195,77 @@ class CalendarM4Test {
         }
         rule.onNodeWithText("Semana siguiente").assertExists()
         rule.onNodeWithTag("week_today").assertExists()
+        noEmptyNorLoading()
+    }
+
+    // ---- Auditoría M4 §12: respuestas lentas, canceladas y posición en la lista ----
+
+    @Test fun t13_slowUpdateKeepsTheCalendarOnScreen() = runBlocking {
+        seed()
+        var gate: CompletableDeferred<Unit>? = null
+        val vm = CalendarViewModel(repository) { lib, day -> gate?.await(); repository.tracking.tracked(lib, day) }
+        show(vm)
+        until { vm.state.value != null }
+        val before = vm.state.value!!
+        // Un recálculo que tarda (red lenta): mientras tanto se sigue viendo el último Calendario, sin «cargando».
+        gate = CompletableDeferred()
+        db.libraryDao().upsert(LibraryEntity("w:cal9", "Obra nueva", null, "ko", ReadingStatus.READING.name, now, now, latestChapter = 3.0, updateDay = 3, updatePattern = "WEEKLY", sourceId = "md-9"))
+        repeat(5) { rule.mainClock.advanceTimeBy(500); rule.waitForIdle(); noEmptyNorLoading(); assertEquals(before, vm.state.value) }
+        rule.onNodeWithText("Esta semana").assertExists()
+        gate!!.complete(Unit)
+        until { vm.state.value != before }
+        noEmptyNorLoading()
+    }
+
+    @Test fun t14_cancelledOrTimedOutUpdateKeepsTheCalendarAndRecovers() = runBlocking {
+        seed()
+        var mode = 0
+        val vm = CalendarViewModel(repository) { lib, day ->
+            // 1: una consulta interna que se agota (withTimeout lanza una cancelación, no un error corriente).
+            if (mode == 1) withTimeout(1) { kotlinx.coroutines.delay(1_000) }
+            repository.tracking.tracked(lib, day)
+        }
+        show(vm)
+        until { vm.state.value != null }
+        val before = vm.state.value!!
+        mode = 1
+        db.libraryDao().upsert(LibraryEntity("w:cal0", "Obra de calendario 0", null, "ko", ReadingStatus.READING.name, now, now + 5, latestChapter = 12.0, updateDay = 1, updatePattern = "WEEKLY", sourceId = "md-0"))
+        until { vm.state.value?.stale == true }
+        assertEquals(before.days.map { d -> d.items.map { it.work.workId } }, vm.state.value!!.days.map { d -> d.items.map { it.work.workId } })
+        noEmptyNorLoading()
+        // Y el Calendario sigue vivo: el siguiente cambio se calcula bien.
+        mode = 0
+        db.libraryDao().upsert(LibraryEntity("w:cal9", "Obra nueva", null, "ko", ReadingStatus.READING.name, now, now + 6, latestChapter = 3.0, updateDay = 3, updatePattern = "WEEKLY", sourceId = "md-9"))
+        until { vm.state.value?.stale == false && vm.state.value != before }
+        Unit
+    }
+
+    @Test fun t15_scrollPositionIsKeptDuringUpdates() = runBlocking {
+        // 40 obras: la lista hay que desplazarla.
+        val day = java.time.LocalDate.now().dayOfWeek.value
+        repeat(40) { i ->
+            db.libraryDao().upsert(
+                LibraryEntity("w:dia$i", "Obra del día %02d".format(i), null, "ko", ReadingStatus.READING.name, now, now, latestChapter = 10.0, updateDay = day, updatePattern = "WEEKLY", sourceId = "md-d$i"),
+            )
+        }
+        val vm = CalendarViewModel(repository)
+        show(vm)
+        until { vm.state.value != null }
+        // Sin revisar aún, van a Otros › «Pendientes de revisar»: una lista larga igual de válida.
+        assertEquals(40, vm.state.value!!.others.sumOf { it.items.size })
+        rule.onNodeWithText("OTROS", useUnmergedTree = true).performClick()
+        val target = hasText("Obra del día 39", substring = true)
+        rule.onNodeWithTag(CALENDAR_GRID_TAG).performScrollToNode(target)
+        rule.onNode(target, useUnmergedTree = true).assertIsDisplayed()
+        // Llegan datos nuevos (otra obra cambia varias veces): la lista no vuelve arriba.
+        repeat(8) { round ->
+            db.libraryDao().upsert(LibraryEntity("w:dia0", "Obra del día 00", null, "ko", ReadingStatus.READING.name, now, now + round, latestChapter = 11.0 + round, updateDay = day, updatePattern = "WEEKLY", sourceId = "md-d0"))
+            rule.waitForIdle()
+        }
+        rule.onNode(target, useUnmergedTree = true).assertIsDisplayed()
+        // La primera obra sigue fuera de la vista: no se volvió arriba.
+        val grid = rule.onNodeWithTag(CALENDAR_GRID_TAG).fetchSemanticsNode().boundsInRoot
+        assertTrue(rule.onAllNodesWithText("Obra del día 00", useUnmergedTree = true).fetchSemanticsNodes().none { it.boundsInRoot.height > 0f && it.boundsInRoot.top >= grid.top && it.boundsInRoot.bottom <= grid.bottom })
         noEmptyNorLoading()
     }
 }
