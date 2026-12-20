@@ -6,6 +6,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
 import androidx.room.withTransaction
+import androidx.core.net.toUri
 import com.mangamanhwa.app.data.local.AppDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -192,7 +193,7 @@ object ExtCovers {
         val lower = url.lowercase()
         return when {
             lower.startsWith("shiori-ext://cover/") -> {
-                val inner = runCatching { android.net.Uri.parse(url).getQueryParameter("u") }.getOrNull()
+                val inner = runCatching { url.toUri().getQueryParameter("u") }.getOrNull()
                 inner != null && plausibleRaw(inner)
             }
             lower.startsWith("https://") || lower.startsWith("http://") -> plausibleRaw(url)
