@@ -424,11 +424,20 @@ class MangaRepository(
      * La portada que queda al guardar datos de la fuente: la elegida por el usuario siempre se conserva; la de la
      * fuente se usa si es una dirección válida que no se comprobó que falla; si no, la que ya había.
      */
-    private suspend fun sourceCoverFor(workId: String, incoming: String?, existing: String?): String? {
+    private suspend fun sourceCoverFor(workId: String, incoming: String?, existing: String?, preferIncoming: Boolean = false): String? {
         val row = runCatching { db.coverDao().get(workId) }.getOrNull()
         if (row?.manual == true) return row.url ?: existing
-        if (!com.mangamanhwa.app.data.covers.CoverUrls.usable(incoming) || incoming in row?.failedUrls.orEmpty()) return existing
-        return incoming
+        val failed = row?.failedUrls.orEmpty()
+        val incomingOk = com.mangamanhwa.app.data.covers.CoverUrls.usable(incoming) && incoming !in failed
+        val existingOk = com.mangamanhwa.app.data.covers.CoverUrls.usable(existing) && existing !in failed
+        // M4 (complemento): una portada válida ya guardada no se cambia por otra sin comprobar (si deja de servir,
+        // la reparación de portadas busca otra). Al añadir la obra se usa la que se está viendo.
+        return when {
+            preferIncoming && incomingOk -> incoming
+            existingOk -> existing
+            incomingOk -> incoming
+            else -> existing?.takeIf { existingOk }
+        }
     }
 
     /** Colecciones manuales e inteligentes (M4). */
@@ -462,6 +471,16 @@ class MangaRepository(
             val ref = db.libraryDao().get(workId)?.sourceId ?: works.readRef(workId) ?: return null
             val url = sourceCover(ref) ?: return null
             return com.mangamanhwa.app.data.covers.CoverCandidate(url, com.mangamanhwa.app.data.covers.CoverOrigin.READ, ref, name(ref))
+        }
+
+        override suspend fun activeAlternatives(workId: String): List<com.mangamanhwa.app.data.covers.CoverCandidate> {
+            val entry = db.libraryDao().get(workId)
+            val ref = entry?.sourceId ?: works.readRef(workId) ?: return emptyList()
+            if (!ExtIds.isExt(ref) || ExtIds.sourceId(ref)?.let { extensions.sourceName(it) } == null) return emptyList()
+            // Primero las ya vistas en esta sesión; si no hay, una búsqueda por el título en esa misma fuente.
+            val seen = extensions.coverAlternatives(ref)
+            val urls = seen.ifEmpty { listOfNotNull(extensions.listingCover(ref, entry?.title ?: works.work(workId)?.title.orEmpty())) }
+            return urls.map { com.mangamanhwa.app.data.covers.CoverCandidate(it, com.mangamanhwa.app.data.covers.CoverOrigin.READ, ref, name(ref)) }
         }
 
         /** Solo con un vínculo confirmado, y nunca la portada de una novela para su adaptación ilustrada. */
@@ -994,7 +1013,7 @@ class MangaRepository(
         // Los datos de la obra se toman de su fuente activa (o de lo que haya si no tiene).
         val fromActive = existing == null || existing.sourceId == null || existing.sourceId == manga.id
         // M4 §5: la portada elegida por ti (o la que ya se comprobó que falla) no la cambia la fuente.
-        val cover = sourceCoverFor(workId, manga.coverUrl, existing?.coverUrl ?: works.work(workId)?.coverUrl)
+        val cover = sourceCoverFor(workId, manga.coverUrl, existing?.coverUrl ?: works.work(workId)?.coverUrl, preferIncoming = existing == null)
         val entry = if (existing != null) {
             if (fromActive) {
                 existing.copy(
@@ -2078,7 +2097,7 @@ class MangaRepository(
                     chapterId = chapter.id,
                     mangaId = workId,
                     title = title,
-                    coverUrl = manga?.coverUrl ?: entry?.coverUrl,
+                    coverUrl = entry?.coverUrl?.takeIf { com.mangamanhwa.app.data.covers.CoverUrls.usable(it) } ?: manga?.coverUrl ?: entry?.coverUrl,
                     originalLanguage = manga?.originalLanguage ?: entry?.originalLanguage,
                     chapterNumber = chapter.number,
                     lastPage = page,

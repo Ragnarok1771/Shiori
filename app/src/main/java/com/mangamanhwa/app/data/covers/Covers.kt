@@ -121,7 +121,82 @@ object CoverUrls {
     fun usable(url: String?): Boolean {
         val u = url?.trim() ?: return false
         if (u.isEmpty() || u.any { it.isWhitespace() }) return false
-        return SCHEMES.any { u.startsWith(it, ignoreCase = true) } && u.length > 10
+        return SCHEMES.any { u.startsWith(it, ignoreCase = true) } && u.length > 10 && ExtCovers.plausible(u)
+    }
+}
+
+/**
+ * M4 (complemento de portadas): las direcciones de portada que dan las extensiones. Algunas webs ponen en la ficha
+ * una imagen de relleno mientras cargan la buena («lazy.gif», «placeholder.png», un «data:» de 1×1) o una dirección
+ * relativa («/wp-content/…», «//cdn…»); antes se daban por buenas y sustituían a la portada que sí se veía en la
+ * búsqueda. Se aplica a todas las extensiones, sin excepciones por web ni por título.
+ */
+object ExtCovers {
+    private val BAD_PREFIXES = listOf("data:", "blob:", "about:", "javascript:", "file:", "content:")
+    private val PLACEHOLDER = Regex(
+        "(?i)^(placeholder|lazy|lazyload|lazy[-_]?load|loading|loader|spinner|blank|empty|" +
+            "no[-_]?(image|img|cover|thumb|thumbnail|photo|poster)([-_]?(available|found))?|image[-_]?not[-_]?(available|found)|" +
+            "noimage|nocover|nothumb|default([-_](cover|image|img|thumb|thumbnail|poster))?|spacer|transparent|pixel|1x1|dummy)" +
+            "([-_.@]?(\\d+(x\\d+)?|min|sm|small|lg|large|v\\d+|[23]x|dark|light))?\\.(gif|png|svg|jpe?g|webp)$",
+    )
+
+    /**
+     * La dirección absoluta de una portada tal como la da la fuente ([raw]), o null si no sirve: vacía, de relleno,
+     * «data:»/«blob:», vectorial (.svg) o relativa sin poder completarla con [baseUrl] (la web de la fuente).
+     */
+    fun normalize(raw: String?, baseUrl: String?): String? {
+        val u = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val lower = u.lowercase()
+        if (BAD_PREFIXES.any { lower.startsWith(it) }) return null
+        val absolute = when {
+            lower.startsWith("https://") || lower.startsWith("http://") -> u
+            u.startsWith("//") -> "https:$u"
+            else -> baseUrl?.trim()?.trimEnd('/')?.takeIf { it.startsWith("http", ignoreCase = true) }?.let { base ->
+                if (u.startsWith("/")) {
+                    val origin = Regex("^(https?://[^/]+)", RegexOption.IGNORE_CASE).find(base)?.value ?: return null
+                    origin + u
+                } else {
+                    "$base/$u"
+                }
+            } ?: return null
+        }
+        return absolute.takeIf { plausibleRaw(it) }
+    }
+
+    /**
+     * La portada que queda al leer la ficha: la que ya se veía ([known], de la búsqueda o la Biblioteca) si es válida;
+     * si no, la de la ficha ([detail]). Devuelve también la de la ficha cuando es distinta, como alternativa (se
+     * comprobará antes de usarla si la primera deja de servir).
+     */
+    fun pick(known: String?, detail: String?): Pair<String?, String?> {
+        val k = known?.takeIf { CoverUrls.usable(it) }
+        val d = detail?.takeIf { CoverUrls.usable(it) }
+        return (k ?: d) to d?.takeIf { k != null && it != k }
+    }
+
+    /** Una dirección http(s) que no es una imagen de relleno. */
+    fun plausibleRaw(url: String): Boolean {
+        val lower = url.lowercase()
+        if (!lower.startsWith("https://") && !lower.startsWith("http://")) return false
+        val path = lower.substringBefore('#').substringBefore('?')
+        val host = path.removePrefix("https://").removePrefix("http://").substringBefore('/')
+        if (host.isEmpty() || '.' !in host && host != "localhost") return false
+        val name = path.substringAfterLast('/', "")
+        if (name.endsWith(".svg")) return false
+        return !PLACEHOLDER.matches(name)
+    }
+
+    /** Para cualquier portada guardada: las de extensión («shiori-ext://cover/…?u=…») deben llevar dentro una dirección válida. */
+    fun plausible(url: String): Boolean {
+        val lower = url.lowercase()
+        return when {
+            lower.startsWith("shiori-ext://cover/") -> {
+                val inner = runCatching { android.net.Uri.parse(url).getQueryParameter("u") }.getOrNull()
+                inner != null && plausibleRaw(inner)
+            }
+            lower.startsWith("https://") || lower.startsWith("http://") -> plausibleRaw(url)
+            else -> true
+        }
     }
 }
 
@@ -163,6 +238,12 @@ object CoverErrors {
  */
 interface CoverSources {
     suspend fun active(workId: String): CoverCandidate?
+
+    /**
+     * Otras portadas de la misma fuente de lectura cuando la de su ficha no sirve: la que se vio en sus resultados
+     * de búsqueda o la que daba la ficha antes (sin cambiar la fuente). Por defecto, ninguna.
+     */
+    suspend fun activeAlternatives(workId: String): List<CoverCandidate> = emptyList()
     suspend fun mal(workId: String): CoverCandidate?
     suspend fun linked(workId: String): List<CoverCandidate>
     suspend fun mangaDex(workId: String, broad: Boolean): List<CoverCandidate>
@@ -276,6 +357,7 @@ class CoverResolver(
 
     private fun steps(): List<suspend (String) -> List<CoverCandidate>> = listOf(
         { id -> lookup { listOfNotNull(sources.active(id)) } },
+        { id -> lookup { sources.activeAlternatives(id) } },
         { id -> lookup { listOfNotNull(sources.mal(id)) } },
         { id -> lookup { sources.linked(id) } },
         { id -> lookup { sources.mangaDex(id, broad = false) } },
@@ -375,6 +457,7 @@ class CoverResolver(
         }
         val steps: List<suspend () -> List<CoverCandidate>> = listOf(
             { listOfNotNull(sources.active(workId)) },
+            { sources.activeAlternatives(workId) },
             { listOfNotNull(sources.mal(workId)) },
             { sources.linked(workId) },
             { sources.mangaDex(workId, broad = true) },

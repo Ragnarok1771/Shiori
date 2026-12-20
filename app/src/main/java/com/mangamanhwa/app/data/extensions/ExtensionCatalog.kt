@@ -104,6 +104,12 @@ class ExtensionCatalog(private val manager: ExtensionManager) {
     private val mangaCache = boundedCache<String, Manga>(MANGA_CACHE)
     /** Obras cuya ficha completa ya se leyó en esta sesión (con tope, como la caché). */
     private val detailsLoaded = boundedCache<String, Boolean>(MANGA_CACHE)
+    /**
+     * M4: portadas vistas de cada obra en esta sesión además de la que se muestra: la de los resultados de búsqueda
+     * y la de la ficha cuando son distintas. Si la que se muestra deja de servir, se prueban (comprobándolas antes).
+     */
+    private val listingCovers = boundedCache<String, String>(MANGA_CACHE)
+    private val detailCovers = boundedCache<String, String>(MANGA_CACHE)
     private val browseGate = Semaphore(MAX_PARALLEL)
 
     /** Ya se sabe qué extensiones hay instaladas (se lee del índice, sin ejecutarlas). */
@@ -140,6 +146,22 @@ class ExtensionCatalog(private val manager: ExtensionManager) {
     }
 
     fun sourceName(id: Long): String? = manager.sourceMeta(id)?.name
+
+    /** M4: otras portadas de [id] vistas en esta sesión (búsqueda y ficha), sin la que se muestra ahora. */
+    fun coverAlternatives(id: String): List<String> =
+        listOfNotNull(listingCovers[id], detailCovers[id]).distinct().filter { com.mangamanhwa.app.data.covers.CoverUrls.usable(it) }
+
+    /**
+     * M4: la portada que da la fuente de [id] en sus resultados al buscar [title] (una sola búsqueda en esa fuente).
+     * Para recuperar la portada de obras cuya ficha no trae una válida.
+     */
+    suspend fun listingCover(id: String, title: String): String? {
+        listingCovers[id]?.let { return it }
+        val sourceId = ExtIds.parse(id)?.first ?: return null
+        if (title.trim().length < 2) return null
+        val page = runCatching { search(sourceId, title.trim(), 1) }.getOrNull() ?: return null
+        return page.items.firstOrNull { it.id == id }?.coverUrl?.takeIf { com.mangamanhwa.app.data.covers.CoverUrls.usable(it) }
+    }
 
     fun remember(manga: Manga) {
         if (ExtIds.isExt(manga.id)) mangaCache.putIfAbsent(manga.id, manga)
@@ -296,7 +318,17 @@ class ExtensionCatalog(private val manager: ExtensionManager) {
                 }
             }
         }
-        items.forEach { m -> mangaCache.merge(m.id, m) { old, new -> if (old.description.isNotEmpty()) old else new } }
+        items.forEach { m -> m.coverUrl?.let { listingCovers[m.id] = it } }
+        // Con la ficha ya leída se queda la ficha, pero sin perder la portada de la lista si la ficha no tenía una válida.
+        items.forEach { m ->
+            mangaCache.merge(m.id, m) { old, new ->
+                if (old.description.isNotEmpty()) {
+                    if (com.mangamanhwa.app.data.covers.CoverUrls.usable(old.coverUrl)) old else old.copy(coverUrl = new.coverUrl ?: old.coverUrl)
+                } else {
+                    new
+                }
+            }
+        }
         return ExtPage(items, hasNext)
     }
 
@@ -319,7 +351,11 @@ class ExtensionCatalog(private val manager: ExtensionManager) {
                 }
             } ?: known ?: throw IOException("La fuente no devolvió datos de la obra.")
             // El identificador no cambia aunque la fuente devuelva otra dirección.
-            val manga = fresh.copy(id = id)
+            // M4: la portada que ya se veía (resultados de búsqueda, Biblioteca) se conserva si es válida; una distinta
+            // de la ficha no la sustituye sin comprobarla: queda como alternativa por si la primera deja de servir.
+            val (cover, alternative) = com.mangamanhwa.app.data.covers.ExtCovers.pick(known?.coverUrl, fresh.coverUrl)
+            alternative?.let { detailCovers[id] = it }
+            val manga = fresh.copy(id = id, coverUrl = cover)
             mangaCache[id] = manga
             detailsLoaded[id] = true
             manga
@@ -556,7 +592,9 @@ internal fun SManga.toManga(
     return Manga(
         id = ExtIds.of(source.id, url),
         title = title,
-        coverUrl = thumbnail_url?.takeIf { it.isNotBlank() }?.let { ExtImages.cover(source.id, it) } ?: fallback?.coverUrl,
+        // M4: solo una dirección de imagen válida (absoluta y que no sea de relleno); si no, la que ya se tenía.
+        coverUrl = com.mangamanhwa.app.data.covers.ExtCovers.normalize(attempt { thumbnail_url }, sourceBaseUrl(source))
+            ?.let { ExtImages.cover(source.id, it) } ?: fallback?.coverUrl,
         description = text,
         // M4: las webs ponen los nombres alternativos dentro de la descripción («Nombres alternativos: …»).
         altTitles = com.mangamanhwa.app.data.mal.AltTitleParser.fromDescription(text)
@@ -570,6 +608,10 @@ internal fun SManga.toManga(
         sourceName = source.name,
     )
 }
+
+/** La web de la fuente (para completar portadas con dirección relativa); null si no es una fuente web o falla. */
+private fun sourceBaseUrl(source: CatalogueSource): String? =
+    attempt { (source as? eu.kanade.tachiyomi.source.online.HttpSource)?.baseUrl }
 
 private fun statusName(status: Int): String? = when (status) {
     SManga.ONGOING -> "ongoing"

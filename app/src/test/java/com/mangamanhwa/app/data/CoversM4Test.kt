@@ -211,9 +211,9 @@ class CoversM4Test {
         val ids = (1..200).map { "w:$it" }
         ids.forEach { work(it, null) }
         resolver.repairMissing(ids.associateWith { null })
-        // Como mucho MAX_AUTOMATIC obras por sesión, y 4 pasos por obra.
+        // Como mucho MAX_AUTOMATIC obras por sesión, y 5 pasos por obra (M4: + otras portadas de la misma fuente).
         assertEquals(CoverResolver.MAX_AUTOMATIC, resolver.automaticThisSession)
-        assertTrue(resolver.lookups <= CoverResolver.MAX_AUTOMATIC * 4)
+        assertTrue(resolver.lookups <= CoverResolver.MAX_AUTOMATIC * 5)
         val after = resolver.lookups
         // Repetirlo (otra apertura de la Biblioteca) no vuelve a preguntar.
         resolver.repairMissing(ids.associateWith { null })
