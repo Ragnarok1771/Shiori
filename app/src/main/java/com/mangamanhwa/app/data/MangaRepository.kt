@@ -517,19 +517,24 @@ class MangaRepository(
      * tienen ninguno. Solo lee lo guardado en el teléfono; nunca pregunta a internet. Devuelve cuántas completó.
      */
     suspend fun backfillPeople(): Int {
-        val library = db.libraryDao().getAll().map { it.mangaId }
-        if (library.isEmpty()) return 0
         val known = db.workPeopleDao().workIds().toHashSet()
+        val missing = db.libraryDao().getAll().map { it.mangaId }.filter { it !in known }
+        if (missing.isEmpty()) return 0
+        // Todo de una vez (antes: tres consultas por obra en cada apertura; con 2000 obras sin autores, ~225 ms).
+        val mu = db.externalMetaDao().all()
+            .filter { it.service == com.mangamanhwa.app.data.calendar.Origin.MANGAUPDATES.name && it.externalId != null }
+            .associateBy { it.workId }
+        val malOf = db.workDao().allRefs().filter { it.kind == com.mangamanhwa.app.data.works.RefKind.TRACK }
+            .groupBy { it.workId }
+            .mapValues { (_, refs) -> refs.sortedWith(compareByDescending<com.mangamanhwa.app.data.works.WorkRefEntity> { it.priority }.thenBy { it.addedAt }).firstNotNullOfOrNull { MalIds.parse(it.ref) } }
+        val malMetas = runCatching { malMeta.cached(missing.mapNotNull { malOf[it] }) }.getOrDefault(emptyMap())
         var filled = 0
-        for (workId in library) {
-            if (workId in known) continue
+        for (workId in missing) {
             val names = LinkedHashSet<String>()
-            runCatching { db.externalMetaDao().get(workId, com.mangamanhwa.app.data.calendar.Origin.MANGAUPDATES.name) }.getOrNull()
-                ?.takeIf { it.externalId != null }?.authors?.split('|')?.filterTo(names) { it.isNotBlank() }
+            mu[workId]?.authors?.split('|')?.filterTo(names) { it.isNotBlank() }
             var source: String? = if (names.isEmpty()) null else com.mangamanhwa.app.data.people.WorkPersonEntity.SOURCE_MU
             if (names.isEmpty()) {
-                val malId = works.malRef(workId)
-                malId?.let { runCatching { malMeta.cached(it) }.getOrNull() }?.authorList?.filterTo(names) { it.isNotBlank() }
+                malOf[workId]?.let { malMetas[it] }?.authorList?.filterTo(names) { it.isNotBlank() }
                 if (names.isNotEmpty()) source = com.mangamanhwa.app.data.people.WorkPersonEntity.SOURCE_MAL
             }
             if (names.isEmpty() || source == null) continue

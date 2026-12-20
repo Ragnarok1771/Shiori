@@ -107,18 +107,20 @@ class LibraryViewModel(
     val people: StateFlow<com.mangamanhwa.app.data.people.PeopleIndex> = _people.asStateFlow()
 
     private val items = combine(
-        combine(repository.observeLibrary(), repository.people.observeByWork()) { library, credits -> library to credits },
+        // El índice de personas solo depende de la Biblioteca y de los autores: no se rehace con cada cambio de
+        // progreso (con 2000 obras con autores, ~36 ms cada vez).
+        combine(repository.observeLibrary(), repository.people.observeByWork()) { library, credits ->
+            val ids = library.mapTo(HashSet()) { it.mangaId }
+            library to com.mangamanhwa.app.data.people.PeopleIndex.build(
+                credits.filterKeys { it in ids },
+                library.associate { it.mangaId to it.title },
+            ).also { _people.value = it }
+        },
         repository.observeLatestProgress(),
         repository.observeMalRead(),
         facts,
         combine(repository.formats.manual, repository.formats.saved) { manual, saved -> manual to saved },
-    ) { (library, credits), progress, malRead, f, (manual, saved) ->
-        val ids = library.mapTo(HashSet()) { it.mangaId }
-        val index = com.mangamanhwa.app.data.people.PeopleIndex.build(
-            credits.filterKeys { it in ids },
-            library.associate { it.mangaId to it.title },
-        )
-        _people.value = index
+    ) { (library, index), progress, malRead, f, (manual, saved) ->
         library.map { entry ->
             val id = entry.mangaId
             LibraryItem(

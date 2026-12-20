@@ -674,4 +674,28 @@ class AuthorSearchM4Test {
         assertEquals(false, CollectionRules.raw(saved, item.copy(credits = listOf(other))))
         assertEquals(true, CollectionRules.raw(saved, item.copy(credits = listOf(other.copy(personId = "p:md:123")))))
     }
+
+    // ---- Revisión (Ponytail): completar autores de obras antiguas con lo guardado, en bloque y sin red ----
+
+    @Test fun a18_backfillUsesSavedMangaUpdatesAndMalData(): Unit = runBlocking {
+        listOf("w:mu", "w:mal", "w:none", "w:has").forEach {
+            db.libraryDao().upsert(LibraryEntity(it, "Obra $it", null, "ko", ReadingStatus.READING.name, 1, 1))
+        }
+        db.externalMetaDao().upsert(
+            com.mangamanhwa.app.data.meta.ExternalMetaEntity(
+                "w:mu", com.mangamanhwa.app.data.calendar.Origin.MANGAUPDATES.name, "mu-1", null, null, null, null, null, null, null,
+                "Autora Uno|Dibujante Dos", "", "HIGH", null, null, 1, null,
+            ),
+        )
+        db.workDao().upsertRef(com.mangamanhwa.app.data.works.WorkRefEntity("mal:77", "w:mal", "mal", com.mangamanhwa.app.data.works.RefKind.TRACK, 0, true, 1))
+        db.malMetaDao().upsert(com.mangamanhwa.app.data.mal.MalMetaEntity(77, "Obra", "", null, "", null, "Autor Tres", 0, null, 1))
+        repository.people.save("w:has", WorkPersonEntity.SOURCE_PROVIDER, listOf(Credit("Ya Estaba")))
+        assertEquals(2, repository.backfillPeople())
+        assertEquals(setOf("Autora Uno", "Dibujante Dos"), db.workPeopleDao().of("w:mu").map { it.name }.toSet())
+        assertEquals(listOf("Autor Tres"), db.workPeopleDao().of("w:mal").map { it.name })
+        assertTrue(db.workPeopleDao().of("w:none").isEmpty())
+        assertEquals(listOf("Ya Estaba"), db.workPeopleDao().of("w:has").map { it.name })
+        // Repetirlo no cambia nada.
+        assertEquals(0, repository.backfillPeople())
+    }
 }
