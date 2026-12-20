@@ -85,6 +85,7 @@ import com.mangamanhwa.app.ui.explore.ExploreRequests
 import com.mangamanhwa.app.ui.explore.ExploreViewModel
 import com.mangamanhwa.app.ui.library.LibraryScreen
 import com.mangamanhwa.app.ui.library.LibraryViewModel
+import com.mangamanhwa.app.ui.library.reviewSource
 import com.mangamanhwa.app.ui.reader.ReaderScreen
 import com.mangamanhwa.app.ui.reader.ReaderViewModel
 import com.mangamanhwa.app.ui.settings.BackupStatusDialog
@@ -386,6 +387,7 @@ private fun App() {
                     downloadsViewModel = viewModel { DownloadsViewModel(container.downloads, container.settings, container.repository) },
                     onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
                     onOpenDownloaded = { NavGuard.navigate(navController, entry, DetailRoute(it, downloaded = true)) },
+                    malReview = androidx.compose.runtime.remember { container.malSync.reviewSource() },
                     onRead = { mangaId, chapterId, advance ->
                         NavGuard.navigate(navController, entry, ReaderRoute(mangaId, chapterId, advance))
                     },

@@ -78,6 +78,8 @@ data class DetailState(
     val malResults: List<com.mangamanhwa.app.data.mal.MalCandidate>? = null,
     val malSearching: Boolean = false,
     val malError: String? = null,
+    /** «Volver a buscar coincidencias»: en qué quedó la búsqueda con todos los títulos conocidos. */
+    val malNotice: String? = null,
     /** "Buscar en otras fuentes": resultados de las extensiones (y de MangaDex). */
     val otherSources: List<SourceHit>? = null,
     val otherSearching: Boolean = false,
@@ -600,6 +602,9 @@ class DetailViewModel(
                     repository.markSeen(mangaId, ChapterClassifier.narrativeNumbers(chapters).maxOrNull(), chapters)
                     // Lo leído en MyAnimeList se marca también aquí (solo avanza).
                     runCatching { mal?.applyProgress(mangaId, chapters) }
+                    // M4: una obra de la Biblioteca sin identificar se identifica en segundo plano (sin repetir
+                    // búsquedas recientes; nada se envía a tu lista).
+                    if (state.value.library != null && state.value.identity?.malId == null) mal?.identifySoon(mangaId)
                     // Descarga automática: lo publicado que se ve al abrir la ficha también se pone en cola.
                     reconcileAuto(chapters)
                 }
@@ -624,6 +629,36 @@ class DetailViewModel(
             val known = state.value.manga?.let { listOf(it.title) + it.altTitles }.orEmpty()
             runCatching { sync.searchCandidates(query, mangaId, mode, known) }
                 .onSuccess { list -> remote.update { it.copy(malResults = list, malSearching = false) } }
+                .onFailure { e -> remote.update { it.copy(malSearching = false, malError = e.toUserMessage()) } }
+        }
+    }
+
+    /**
+     * «Volver a buscar coincidencias»: busca ya en MyAnimeList con todos los títulos conocidos de la obra (aunque
+     * se buscara hace poco). Si la coincidencia es fiable queda vinculada; si hay dudas se muestran las
+     * candidatas para elegir. Nada se añade a tu lista por buscar.
+     */
+    fun malResearch() {
+        val sync = mal ?: return
+        viewModelScope.launch {
+            remote.update { it.copy(malSearching = true, malError = null, malNotice = null) }
+            runCatching { sync.identifyNow(mangaId) }
+                .onSuccess { r ->
+                    val notice = when (r.status) {
+                        com.mangamanhwa.app.data.mal.IdStatus.LINKED -> if (r.alreadyLinked) "La obra ya estaba vinculada." else "Encontrada y vinculada: ${r.message}"
+                        com.mangamanhwa.app.data.mal.IdStatus.TO_CONFIRM -> "Hay dudas: elige la correcta de la lista (${r.message})"
+                        com.mangamanhwa.app.data.mal.IdStatus.NOT_FOUND -> "No se encontró con ningún título conocido. ${r.message} Puedes buscar a mano por título, número o enlace."
+                        com.mangamanhwa.app.data.mal.IdStatus.ERROR -> null
+                    }
+                    remote.update {
+                        it.copy(
+                            malSearching = false,
+                            malResults = r.candidates.takeIf { r.status == com.mangamanhwa.app.data.mal.IdStatus.TO_CONFIRM },
+                            malNotice = notice,
+                            malError = r.message.takeIf { r.status == com.mangamanhwa.app.data.mal.IdStatus.ERROR },
+                        )
+                    }
+                }
                 .onFailure { e -> remote.update { it.copy(malSearching = false, malError = e.toUserMessage()) } }
         }
     }
@@ -1190,7 +1225,7 @@ class DetailViewModel(
         }
     }
 
-    fun malDismiss() = remote.update { it.copy(malResults = null, malError = null, malSearching = false) }
+    fun malDismiss() = remote.update { it.copy(malResults = null, malError = null, malSearching = false, malNotice = null) }
 
     fun setStatus(status: ReadingStatus) {
         val manga = state.value.manga ?: return

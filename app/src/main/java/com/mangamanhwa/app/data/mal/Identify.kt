@@ -160,10 +160,15 @@ object IdentityScorer {
         val exactKeys = facts.titles.map(TitleKeys::exact).filter { it.length >= 2 }.toSet()
         val looseByKey = facts.titles.filter { TitleKeys.loose(it).length >= 6 }.groupBy(TitleKeys::loose)
         var novelsOnly = false
+        // Rechazadas por el usuario con el mismo título: no se proponen, pero la duda sigue (no se vincula sola otra).
+        var rejectedExact = 0
         val candidates = results.distinctBy { it.id }.mapNotNull { entry ->
-            if (entry.id in facts.rejected) return@mapNotNull null
             val names = (listOf(entry.title) + entry.altTitles).filter { it.isNotBlank() }
             val exact = names.any { TitleKeys.exact(it) in exactKeys }
+            if (entry.id in facts.rejected) {
+                if (exact && !entry.isNovel) rejectedExact++
+                return@mapNotNull null
+            }
             val loose = !exact && names.any { n ->
                 looseByKey[TitleKeys.loose(n)]?.any { mine -> TitleKeys.markers(mine) == TitleKeys.markers(n) } == true
             }
@@ -208,7 +213,7 @@ object IdentityScorer {
         val clean = candidates.filter { it.exactTitle && !it.conflict }
         val otherExact = candidates.count { it.exactTitle } - clean.size
         // 2. Un único título exacto sin contradicciones (y ninguna otra con el mismo título).
-        if (clean.size == 1 && otherExact == 0) {
+        if (clean.size == 1 && otherExact == 0 && rejectedExact == 0) {
             return IdVerdict(IdConfidence.HIGH, clean.single(), candidates, "Coincide un título y nada lo contradice.")
         }
         // 3. Varias con el mismo título: si solo una tiene además los mismos autores, es esa.
@@ -223,6 +228,7 @@ object IdentityScorer {
             return IdVerdict(IdConfidence.HIGH, looseOk.single(), candidates, "Título casi igual y mismos autores.")
         }
         val why = when {
+            rejectedExact > 0 && clean.size == 1 -> "Descartaste otra con el mismo título: confirma si es esta."
             clean.size > 1 -> "Hay ${clean.size} obras con el mismo título en MyAnimeList."
             candidates.any { it.conflict } -> "El título coincide, pero hay datos que no cuadran (${candidates.first().reasons.filter { it.startsWith("Autores") || it.startsWith("Otro") }.joinToString(", ").ifEmpty { "otra candidata" }})."
             else -> "El título se parece, pero no es igual: confírmalo tú."

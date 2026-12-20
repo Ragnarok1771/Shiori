@@ -105,6 +105,8 @@ fun LibraryScreen(
     onRead: (mangaId: String, chapterId: String, advance: Boolean) -> Unit,
     /** Abre la ficha de una obra con solo sus capítulos descargados (desde la pestaña Descargas). */
     onOpenDownloaded: (String) -> Unit = onOpenManga,
+    /** M4: «Revisar vinculaciones con MyAnimeList» (solo aparece con una cuenta conectada). */
+    malReview: MalReviewSource? = null,
 ) {
     val pagerState = rememberPagerState { TABS.size }
     val scope = rememberCoroutineScope()
@@ -122,7 +124,7 @@ fun LibraryScreen(
         }
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
-                0 -> LibraryTab(viewModel, onOpenManga, onRead)
+                0 -> LibraryTab(viewModel, onOpenManga, onRead, malReview)
                 1 -> com.mangamanhwa.app.ui.collections.CollectionsTab(viewModel, onOpenManga, onRead)
                 2 -> HistoryTab(viewModel, onOpenManga, onRead)
                 3 -> DownloadsContent(downloadsViewModel, onOpenDownloaded)
@@ -149,6 +151,7 @@ private fun LibraryTab(
     viewModel: LibraryViewModel,
     onOpenManga: (String) -> Unit,
     onRead: (String, String, Boolean) -> Unit,
+    malReview: MalReviewSource? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selection by viewModel.selection.collectAsStateWithLifecycle()
@@ -206,6 +209,11 @@ private fun LibraryTab(
                             onDownloads = viewModel::setDownloads,
                             onRating = viewModel::setRating,
                         )
+                    }
+                    if (malReview != null && !selecting) {
+                        item(key = "mal_review", span = { GridItemSpan(maxLineSpan) }) {
+                            MalReviewCard(malReview, onOpenManga)
+                        }
                     }
                     item(key = "count", span = { GridItemSpan(maxLineSpan) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

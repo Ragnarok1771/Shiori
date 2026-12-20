@@ -114,6 +114,27 @@ internal fun MalProposal(link: MalLinkEntity, onConfirm: () -> Unit, onReject: (
 }
 
 internal const val MAL_PROPOSAL_TAG = "mal-proposal"
+internal const val MAL_RESEARCH_TAG = "mal-research"
+internal const val MAL_NOTICE_TAG = "mal-notice"
+internal const val MAL_RELINK_TAG = "mal-relink"
+
+/** Cambiar una vinculación que ya existe: siempre se pregunta antes. */
+@Composable
+internal fun MalRelinkDialog(current: String, next: MalEntry, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag(MAL_RELINK_TAG),
+        title = { Text("¿Cambiar la vinculación?") },
+        text = {
+            Text(
+                "Ahora está vinculada con «$current». Pasará a estar vinculada con «${next.title}» (nº ${next.id}) y se usarán sus datos. " +
+                    "No cambia tu fuente de lectura, tu progreso ni tus descargas.",
+            )
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Cambiar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
 
 /** Buscar en MyAnimeList y elegir con qué obra se vincula esta. */
 @Composable
@@ -125,6 +146,9 @@ internal fun MalLinkDialog(
     onSearch: (String, MalSearchMode) -> Unit,
     onPick: (MalEntry, alias: String?) -> Unit,
     onDismiss: () -> Unit,
+    /** M4: «Volver a buscar coincidencias» con todos los títulos conocidos (solo en obras sin vincular). */
+    onResearch: (() -> Unit)? = null,
+    notice: String? = null,
 ) {
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     // Lo último que se buscó (lo que se guardaría como alias).
@@ -142,6 +166,19 @@ internal fun MalLinkDialog(
         title = { Text("Vincular con MyAnimeList") },
         text = {
             Column {
+                if (onResearch != null) {
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = onResearch,
+                        enabled = !searching,
+                        modifier = Modifier.fillMaxWidth().testTag(MAL_RESEARCH_TAG),
+                    ) { Text("Volver a buscar coincidencias") }
+                    Text(
+                        "Busca con todos los títulos que Shiori conoce de la obra (también los alternativos). Si la coincidencia es segura se vincula; si hay dudas, eliges tú. No añade nada a tu lista.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
+                    )
+                }
                 // Título (lo normal), número o enlace: así "86" se busca como título y no como número.
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("mal_mode")) {
                     MalSearchMode.entries.forEachIndexed { index, option ->
@@ -191,6 +228,9 @@ internal fun MalLinkDialog(
                     }
                 }
                 Spacer(Modifier.size(8.dp))
+                if (notice != null && !searching) {
+                    Text(notice, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 6.dp).testTag(MAL_NOTICE_TAG))
+                }
                 when {
                     searching -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()

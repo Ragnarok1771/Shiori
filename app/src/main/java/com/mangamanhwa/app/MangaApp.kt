@@ -119,6 +119,8 @@ class AppContainer(context: Context) {
     ).also { sync ->
         // Lo que se cambia en la biblioteca se envía a MyAnimeList (si está conectado).
         repository.onLibraryChanged = { ids -> sync.schedulePush(ids) }
+        // M4: obras nuevas o con otra fuente se identifican en MyAnimeList en segundo plano (sin tocar tu lista).
+        repository.onIdentityHint = { id -> sync.identifySoon(id) }
         // Metadatos de MyAnimeList por número conocido: con la cuenta o, sin ella, con el Client ID.
         repository.malMeta.fetcher = { id -> mal.metadata(id) }
         // Capítulos nuevos detectados por cualquier vía: se avisan; vistos en la ficha, se quita su aviso.

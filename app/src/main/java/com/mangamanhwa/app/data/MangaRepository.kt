@@ -976,6 +976,12 @@ class MangaRepository(
     var onLibraryChanged: ((Collection<String>) -> Unit)? = null
 
     /**
+     * M4: la obra puede identificarse en MyAnimeList (se acaba de añadir a la Biblioteca o tiene otra fuente con
+     * otros títulos). Se identifica en segundo plano, sin repetir búsquedas recientes y sin tocar tu lista.
+     */
+    @Volatile var onIdentityHint: ((String) -> Unit)? = null
+
+    /**
      * Pone la obra en la biblioteca con ese estado. [manga].id puede ser una referencia (se crea su
      * obra si no existía) o una identidad. Devuelve la identidad de la obra.
      */
@@ -1023,6 +1029,7 @@ class MangaRepository(
         if (fromActive && cover == manga.coverUrl) runCatching { covers.noteFromSource(workId, cover, manga.id) }
         // Vuelve a la Biblioteca porque tú la añades: «Importar mi lista» ya no tiene por qué dejarla fuera.
         if (existing == null) runCatching { db.malLinkDao().setKeptOut(workId, false) }
+        if (existing == null) onIdentityHint?.invoke(workId)
         if (notify) onLibraryChanged?.invoke(listOf(workId))
         // Recién añadida: se calcula su calendario sin marcar nada como "nuevo".
         if (existing == null) runCatching { checkUpdates(listOf(workId), via = null) }
@@ -1209,6 +1216,7 @@ class MangaRepository(
         db.sourceCheckDao().clearSuggestion(workId)
         runCatching { checkUpdates(listOf(workId), via = null) }
         if (notify) onLibraryChanged?.invoke(listOf(workId))
+        onIdentityHint?.invoke(workId)
         return true
     }
 

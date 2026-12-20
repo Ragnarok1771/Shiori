@@ -1113,7 +1113,7 @@ class MalSync(
                     runCatching {
                         val workId = works.workIdOf(next) ?: return@runCatching
                         identifier.identify(workId, force = false)
-                        if (client.connected) client.knownAccountId?.let { account -> linkFromIdentity(workId, db.libraryDao().get(workId)?.title.orEmpty(), account) }
+                        accountOrNull()?.let { account -> lock.withLock { linkFromIdentity(workId, db.libraryDao().get(workId)?.title.orEmpty(), account) } }
                     }.onFailure { if (it is CancellationException) throw it }
                 }
                 refreshQueue()
@@ -1128,7 +1128,7 @@ class MalSync(
     suspend fun identifyNow(id: String): IdentifyResult {
         val workId = works.workIdOf(id) ?: id
         val outcome = identifier.identify(workId, force = true)
-        if (client.connected) client.knownAccountId?.let { account -> lock.withLock { linkFromIdentity(workId, db.libraryDao().get(workId)?.title.orEmpty(), account) } }
+        accountOrNull()?.let { account -> lock.withLock { linkFromIdentity(workId, db.libraryDao().get(workId)?.title.orEmpty(), account) } }
         refreshQueue()
         val candidates = outcome.verdict?.candidates.orEmpty().map { c ->
             MalCandidate(c.entry, c.reasons.joinToString(" · "))
@@ -1143,15 +1143,14 @@ class MalSync(
         dao.observeAll(),
         db.malIdentifyDao().observeAll(),
     ) { library, malRefs, links, identified ->
-        val ids = library.toSet()
-        val withMal = malRefs.map { it.workId }.toSet()
+        val ids = library.filter { com.mangamanhwa.app.data.works.WorkIds.isWork(it) }.toSet()
+        val withMal = malRefs.mapTo(HashSet()) { it.workId }
         val account = client.knownAccountId
-        val linked = ids.count { it in withMal || links.any { l -> l.mangaId == it && l.malId > 0 && l.account == account } }
+        val mine = links.filter { it.account == account }.associateBy { it.mangaId }
+        val doubtful = identified.filter { it.statusOf == IdStatus.TO_CONFIRM }.mapTo(HashSet()) { it.workId }
+        val linked = ids.count { it in withMal || (mine[it]?.malId ?: 0) > 0 }
         val toConfirm = ids.count { id ->
-            id !in withMal && (
-                identified.any { it.workId == id && it.statusOf == IdStatus.TO_CONFIRM } ||
-                    links.any { it.mangaId == id && it.malId == 0 && it.proposedMalId > 0 && it.account == account }
-                )
+            id !in withMal && (mine[id]?.malId ?: 0) <= 0 && (id in doubtful || (mine[id]?.proposedMalId ?: 0) > 0)
         }
         MalLinkCounts(total = ids.size, linked = linked, unlinked = ids.size - linked, toConfirm = toConfirm)
     }
@@ -1185,7 +1184,8 @@ class MalSync(
             }
             try {
                 val library = db.libraryDao().getAll().sortedBy { it.title.lowercase() }
-                val pending = library.filter { works.malRef(it.mangaId) == null }
+                // Todas las obras sin vinculación válida, sin mirar los filtros de la Biblioteca.
+                val pending = library.filter { works.malRef(it.mangaId) == null && (dao.get(it.mangaId)?.takeIf { l -> l.account == account }?.malId ?: 0) <= 0 }
                 _linkReview.update { it.copy(total = pending.size, libraryTotal = library.size) }
                 for (entry in pending) {
                     val stop = when {
@@ -1225,6 +1225,15 @@ class MalSync(
             }
         }
         return true
+    }
+
+    /** La cuenta conectada (null sin cuenta o si no se puede comprobar ahora). */
+    private suspend fun accountOrNull(): Int? = if (!client.connected) null else try {
+        account()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     fun cancelReview() {

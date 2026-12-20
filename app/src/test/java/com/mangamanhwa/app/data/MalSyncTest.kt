@@ -910,11 +910,20 @@ class MalSyncTest {
         sync.pushNow(w("m1"))
         sync.rejectProposal("m1")
         assertEquals(-104, db.malLinkDao().get(w("m1"))!!.proposedMalId)
-        // Al volver a buscar (pasada una semana) no se propone la misma.
+        // Al volver a buscar (pasada una semana) no se propone la misma. M4: la identificación pasa a la otra
+        // candidata (105), nunca a la rechazada.
         db.malLinkDao().upsert(db.malLinkDao().get(w("m1"))!!.copy(checkedAt = 0))
         sync.pushNow(w("m1"))
-        assertEquals(-104, db.malLinkDao().get(w("m1"))!!.proposedMalId)
+        assertTrue(db.malLinkDao().get(w("m1"))!!.proposedMalId != 104)
         assertEquals(0, db.malLinkDao().get(w("m1"))!!.malId)
+        assertTrue(104 in db.malIdentifyDao().get(w("m1"))!!.rejectedIds)
+        // Rechazada también la otra, aunque se busque de nuevo a la fuerza no vuelve ninguna de las dos.
+        if (db.malLinkDao().get(w("m1"))!!.proposedMalId == 105) sync.rejectProposal("m1")
+        sync.identifyNow("m1")
+        val proposed = db.malLinkDao().get(w("m1"))!!.proposedMalId
+        assertTrue("propuesta $proposed", proposed != 104 && proposed != 105)
+        assertEquals(0, db.malLinkDao().get(w("m1"))!!.malId)
+        assertTrue(patches.isEmpty())
     }
 
     @Test fun titleMatchRules() {

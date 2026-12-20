@@ -174,6 +174,7 @@ fun DetailScreen(
     var downloadMenu by remember { mutableStateOf(false) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
     var malDialog by remember { mutableStateOf(false) }
+    var relink by remember { mutableStateOf<Triple<String, com.mangamanhwa.app.data.mal.MalEntry, String?>?>(null) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -573,8 +574,28 @@ fun DetailScreen(
             searching = state.malSearching,
             error = state.malError,
             onSearch = viewModel::malSearch,
-            onPick = { entry, alias -> malDialog = false; viewModel.malLink(entry, alias) },
+            onPick = { entry, alias ->
+                val currentId = state.malLink?.malId?.takeIf { it > 0 } ?: state.identity?.malId
+                if (currentId != null && currentId != entry.id) {
+                    // Corregir una vinculación que ya existe: siempre con confirmación.
+                    val name = state.malLink?.takeIf { it.malId == currentId }?.malTitle?.ifBlank { null } ?: "nº $currentId"
+                    relink = Triple(name, entry, alias)
+                } else {
+                    malDialog = false
+                    viewModel.malLink(entry, alias)
+                }
+            },
             onDismiss = { malDialog = false; viewModel.malDismiss() },
+            onResearch = viewModel::malResearch.takeIf { (state.malLink?.malId ?: 0) <= 0 && state.identity?.malId == null && state.library != null },
+            notice = state.malNotice,
+        )
+    }
+    relink?.let { (current, entry, alias) ->
+        MalRelinkDialog(
+            current = current,
+            next = entry,
+            onConfirm = { relink = null; malDialog = false; viewModel.malLink(entry, alias) },
+            onDismiss = { relink = null },
         )
     }
 
