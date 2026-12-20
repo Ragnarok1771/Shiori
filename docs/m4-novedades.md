@@ -19,7 +19,7 @@ Lo de abajo está probado automáticamente (ver [m4-matriz-cumplimiento.md](m4-m
 | **Buscar y filtrar colecciones** | Colecciones › «Buscar colecciones», «Todas / Manuales / Inteligentes»; dentro, «Buscar en esta colección» | Los filtros dentro de una colección son temporales: no la cambian |
 | **Elegir la portada** | Ficha › tocar la portada › «Usar esta portada» / «Volver a la portada automática» | Cambiar solo la imagen, sin cambiar la fuente de lectura, los capítulos ni el progreso |
 | **Etiqueta de estado de publicación** | Tarjetas de la Biblioteca (abajo) | En publicación, Finalizada, Cancelada, En hiatus, **En pausa indefinida** (nuevo), Entre temporadas, Pendiente de publicación o Estado por confirmar. Con poco sitio se abrevia; TalkBack lee el nombre entero |
-| **Volver a buscar coincidencias** | Ficha › sección MyAnimeList | Repetir la búsqueda en MyAnimeList con todos los títulos conocidos, con el resultado claro: vinculada, varias posibles, sin coincidencias o error de conexión |
+| **Volver a buscar coincidencias** | Ficha › tocar la fila «MyAnimeList: …» › ventana «Vincular con MyAnimeList» (en obras sin vincular) | Repetir la búsqueda en MyAnimeList con todos los títulos conocidos, con el resultado claro: vinculada, varias posibles, sin coincidencias o error de conexión |
 | **Revisar vinculaciones con MyAnimeList** | Biblioteca (solo con la cuenta conectada) | Buscar de una vez todas las obras sin vincular, con progreso, «Cancelar» y un resumen cuyas cifras cuadran. No cambia tu lista de MyAnimeList |
 | **Buscar por autor o dibujante** | Explorar › debajo de la búsqueda, «Título / Autor / Dibujante»; o tocar un nombre en la ficha | Ver las obras de una persona: primero las de tu Biblioteca (sin internet) y, si quieres, en MangaDex, MangaUpdates y tus fuentes que lo permitan |
 | **Filtro por autor en la Biblioteca y en colecciones** | Biblioteca › «Más filtros» › Autor; condición «Autor o artista» | Filtrar por persona con lo guardado en el teléfono |
@@ -48,6 +48,14 @@ Lo de abajo está probado automáticamente (ver [m4-matriz-cumplimiento.md](m4-m
 - Mover una obra dentro de una colección mandaba al final las ocultas por un filtro.
 - El Calendario podía vaciarse si una actualización se cortaba por tiempo.
 - Menos trabajo al abrir la Biblioteca con muchas obras (medido: de ~225 ms a ~10 ms con 2000 obras sin autores, en la JVM).
+- Al abrir la Biblioteca, las tareas de cada sesión (completar autores y géneros, buscar portadas que faltan) empiezan
+  después de mostrarla, no a la vez: con 2000 obras la apertura vuelve a tiempos de M3 (ver
+  [m4-rendimiento.md](m4-rendimiento.md); medido en la JVM, no en el teléfono).
+- La copia de la base de datos antes de migrar no se hacía al actualizar desde M3 (comprobaba una versión fija
+  antigua). Ahora se hace una vez al pasar de la v25 a la v26; por eso la primera apertura tras actualizar puede
+  tardar algo más.
+- El texto de «Volver a buscar coincidencias» en el tutorial decía «sección MyAnimeList»; ahora dice dónde está de
+  verdad: al tocar la fila «MyAnimeList: …», en la ventana «Vincular con MyAnimeList».
 
 ## 4. Base de datos
 
@@ -59,3 +67,17 @@ datos.
 
 Fuente de lectura, capítulos, progreso, historial, descargas, suscripciones, marcadores, notas, valoraciones,
 reseñas, ajustes y tu lista de MyAnimeList.
+
+## 6. Limitaciones que se mantienen
+
+- **Nada comprobado aún en el teléfono.** Las pruebas son automáticas (JVM y Robolectric) y un recorrido en un
+  emulador sin aceleración; la guía [m4-checklist-telefono.md](m4-checklist-telefono.md) recoge lo que falta.
+- **Buscar por autor fuera de tu Biblioteca** depende de MangaDex, MangaUpdates y de las fuentes que lo permitan:
+  no se comprobó con catálogos reales desde aquí (por ejemplo, «Takehiko Inoue»).
+- **Identificación con MyAnimeList**: las coincidencias dudosas no se vinculan solas; tienes que confirmarlas. No
+  se cambia nada en tu lista de MyAnimeList.
+- **Portadas**: las que faltan se completan poco a poco (como mucho 60 por sesión y solo con conexión).
+- **Estado de publicación**: depende de lo que digan las fuentes y MangaUpdates; si no coinciden o no hay datos
+  sale «Estado por confirmar».
+- **Rendimiento**: medido en el ordenador con datos inventados ([m4-rendimiento.md](m4-rendimiento.md)); no se
+  promete ningún tiempo concreto en el teléfono.

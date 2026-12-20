@@ -165,6 +165,20 @@ class DemoTour {
                 spoiler = false,
             )
         }
+        // M4: una colección manual y una inteligente (con obras inventadas).
+        run {
+            val store = repo.collections
+            val c = com.mangamanhwa.app.data.collections.CollectionKind.MANUAL
+            val fav = store.create("Favoritas", c, description = "Las que releería", icon = "heart")
+            store.addWorks(fav, listOf(0, 3, 7).map { workIds.getValue(it) })
+            store.create(
+                "Para ponerse al día", com.mangamanhwa.app.data.collections.CollectionKind.SMART, icon = "bolt",
+                rules = com.mangamanhwa.app.data.collections.SmartRules(true, listOf(
+                    com.mangamanhwa.app.data.collections.RuleCondition("STATUS", listOf("READING"), null, null, false),
+                    com.mangamanhwa.app.data.collections.RuleCondition("PENDING", emptyList(), 1.0, null, false),
+                )),
+            )
+        }
         // Capítulos nuevos de hoy (etiqueta «NUEVO») en dos obras.
         val dao = container.database.libraryDao()
         listOf(0, 7).forEach { i ->
@@ -213,6 +227,17 @@ class DemoTour {
         rule.onNodeWithTag(com.mangamanhwa.app.ui.library.CLEAR_FILTERS_TAG).performClick()
         settle(800)
 
+        // M4: Colecciones (pestaña de la Biblioteca), y una inteligente por dentro.
+        rule.onAllNodesWithText("Colecciones").onFirst().performClick()
+        settle(1500)
+        shot("colecciones")
+        rule.onNodeWithText("Para ponerse al día").performClick()
+        settle(1500)
+        shot("coleccion-inteligente")
+        back(); settle(1000)
+        rule.onAllNodesWithText("Biblioteca").onFirst().performClick()
+        settle(800)
+
         tab("Explorar")
         settle(3500)
         shot("explorar")
@@ -227,6 +252,11 @@ class DemoTour {
         rule.onAllNodesWithText(server.works[0].title).onFirst().performClick()
         settle(3000)
         shot("ficha")
+        // M4: elegir la portada (tocar la portada de la ficha).
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.detail.COVER_TAG).performClick()
+        settle(2500)
+        shot("ficha-portadas")
+        closeSheet(com.mangamanhwa.app.ui.detail.COVER_SHEET_TAG)
         // Tu valoración: la fila de la ficha y la hoja (pestaña Avanzada, con el desglose).
         rule.onNodeWithTag(com.mangamanhwa.app.ui.ratings.RATING_ROW_TAG).performClick()
         settle(1000)

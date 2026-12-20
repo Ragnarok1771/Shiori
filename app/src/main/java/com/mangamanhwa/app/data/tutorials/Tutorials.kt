@@ -891,7 +891,7 @@ object Tutorials {
         }
         topic("volver-a-buscar", "Volver a buscar coincidencias", "Repetir la búsqueda de una obra") {
             steps(
-                "En la ficha de la obra, en la sección MyAnimeList, pulsa «Volver a buscar coincidencias».",
+                "En la ficha de la obra, toca la fila «MyAnimeList: …» y, en la ventana «Vincular con MyAnimeList», pulsa «Volver a buscar coincidencias» (aparece en las obras que aún no están vinculadas).",
                 "Mientras busca dice «Buscando coincidencias…». Al terminar: «Coincidencia encontrada y vinculada», «Varias coincidencias posibles» (elige la correcta de la lista), «Sin coincidencias», «Error de conexión» o «Servicio temporalmente no disponible».",
             )
             p("Pedirlo tú pregunta de verdad a MyAnimeList, aunque hace poco no se encontrara. Un error de conexión no es «sin coincidencias». Sin pedirlo, Shiori vuelve a mirar una obra al añadirla, al abrir su ficha, al vincular otra fuente o al sincronizar con tu cuenta: tras un error, pasada una hora; sin coincidencias, pasados 7 días (antes si la obra tiene títulos nuevos), por si aparece más adelante en MyAnimeList. Nunca se descarta para siempre.")
