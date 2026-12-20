@@ -68,6 +68,8 @@ class PersonSearch(
         val notTried: Int,
         /** Sitios donde hay varias personas con ese nombre. */
         val homonyms: List<String>,
+        /** Sitios que no se consultaron porque no están disponibles (p. ej. MangaUpdates desactivado). */
+        val skipped: List<String> = emptyList(),
     )
 
     /**
@@ -105,6 +107,7 @@ class PersonSearch(
             failed = parts.filter { it.failed }.map { it.label },
             notTried = extPart.firstOrNull()?.notTried ?: 0,
             homonyms = parts.filter { it.homonyms }.map { it.label },
+            skipped = parts.filter { it.skipped }.map { it.label },
         )
     }
 

@@ -170,6 +170,7 @@ private fun Coverage(r: PersonSearch.Result) {
     val lines = buildList {
         if (r.searched.isNotEmpty()) add("Se buscó en: ${r.searched.joinToString(", ")}.")
         if (r.failed.isNotEmpty()) add("No respondieron: ${r.failed.joinToString(", ")}.")
+        if (r.skipped.isNotEmpty()) add("No disponibles ahora: ${r.skipped.joinToString(", ")}.")
         if (r.noAuthorSearch.isNotEmpty()) add("No permiten buscar por autor: ${r.noAuthorSearch.joinToString(", ")}.")
         if (r.notTried > 0) add(if (r.notTried == 1) "1 fuente más de tu Biblioteca no se consultó (límite por búsqueda)." else "${r.notTried} fuentes más de tu Biblioteca no se consultaron (límite por búsqueda).")
         if (r.homonyms.isNotEmpty()) add("Hay varias personas con este nombre en ${r.homonyms.joinToString(", ")}: se indica de cuál es cada obra.")
