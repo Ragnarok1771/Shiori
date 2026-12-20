@@ -158,6 +158,16 @@ class CalendarEligibilityM4Test {
         assertTrue(quiet.inclusion.included)
     }
 
+    /** Auditoría M4 §7: «En pausa indefinida» es un estado propio (MangaUpdates o a mano) y sigue en el Calendario. */
+    @Test fun e04b_indefinitePauseIsItsOwnState() {
+        assertEquals(PubStatus.INDEFINITE_PAUSE, PubStatus.fromMangaUpdates("120 Chapters (Indefinite Hiatus)"))
+        assertEquals(PubStatus.HIATUS, PubStatus.fromMangaUpdates("120 Chapters (Hiatus)"))
+        val w = work("w:e4c", catalogs = listOf(mu(PubStatus.INDEFINITE_PAUSE)))
+        assertEquals(PubStatus.INDEFINITE_PAUSE, w.pub)
+        assertTrue(w.inclusion.included)
+        assertEquals(listOf("w:e4c"), calendar(w).group("En pausa o entre temporadas"))
+    }
+
     // ---- 5–6: terminada o cancelada sale, aunque la sigas leyendo ----
 
     @Test fun e05_finishedButStillReadingLeavesTheCalendar() {

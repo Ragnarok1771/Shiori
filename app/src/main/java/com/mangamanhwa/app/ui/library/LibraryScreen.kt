@@ -958,7 +958,6 @@ internal fun Pill(text: String, background: Color, content: Color, size: PillSiz
                 fontSize = MaterialTheme.typography.labelSmall.fontSize * size.scale,
             ),
             maxLines = 1,
-            softWrap = false,
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
                 minFontSize = 7.sp,
                 maxFontSize = MaterialTheme.typography.labelSmall.fontSize * size.scale,
@@ -1005,9 +1004,6 @@ internal object PillText {
         else -> newBadgeText(count)
     }
 
-    /** El estado de publicación; con 4 columnas, «Entre temporadas» se abrevia (el nombre entero se lee en voz alta). */
-    fun pub(pub: com.mangamanhwa.app.data.calendar.PubStatus, size: PillSize): String =
-        if (size == PillSize.TINY && pub == com.mangamanhwa.app.data.calendar.PubStatus.SEASON_BREAK) "Entre temp." else pub.short
 }
 
 /** Etiquetas de formato, capítulos nuevos y "sin fuente" de una tarjeta de la cuadrícula. */
@@ -1099,14 +1095,21 @@ internal const val COVER_PLACEHOLDER_TAG = "cover-placeholder"
 
 /**
  * M4 §10–11: etiqueta del estado de publicación de la obra. Siempre con texto (el color solo acompaña), con
- * los colores del tema y el mismo nombre que el filtro. «Desconocido» también se ve: no saberlo no es lo
+ * los colores del tema y el mismo nombre que el filtro. «Estado por confirmar» también se ve: no saberlo no es lo
  * mismo que estar en emisión.
  */
 @Composable
 internal fun PubPill(pub: com.mangamanhwa.app.data.calendar.PubStatus, size: PillSize) {
     val (bg, fg) = pubColors(pub)
-    Box(Modifier.testTag(CARD_PUB_TAG).semantics { contentDescription = "Publicación: ${pub.label}" }) {
-        Pill(PillText.pub(pub, size), bg, fg, size)
+    // Auditoría M4 §7: el nombre corto si cabe entero a su tamaño; si no (columnas estrechas, letra grande), la abreviatura.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.testTag(CARD_PUB_TAG).semantics { contentDescription = "Publicación: ${pub.label}" }) {
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = MaterialTheme.typography.labelSmall.fontSize * size.scale)
+        val room = constraints.maxWidth - 2 * with(androidx.compose.ui.platform.LocalDensity.current) { size.horizontal.roundToPx() }
+        val text = remember(pub, style, room) {
+            if (measurer.measure(pub.short, style, maxLines = 1, softWrap = false).size.width <= room) pub.short else pub.tiny
+        }
+        Pill(text, bg, fg, size)
     }
 }
 
@@ -1118,7 +1121,7 @@ internal fun pubColors(pub: com.mangamanhwa.app.data.calendar.PubStatus): Pair<C
         com.mangamanhwa.app.data.calendar.PubStatus.FINISHED -> c.secondaryContainer to c.onSecondaryContainer
         com.mangamanhwa.app.data.calendar.PubStatus.UPCOMING -> c.primaryContainer to c.onPrimaryContainer
         com.mangamanhwa.app.data.calendar.PubStatus.CANCELLED -> c.errorContainer to c.onErrorContainer
-        com.mangamanhwa.app.data.calendar.PubStatus.HIATUS, com.mangamanhwa.app.data.calendar.PubStatus.SEASON_BREAK ->
+        com.mangamanhwa.app.data.calendar.PubStatus.HIATUS, com.mangamanhwa.app.data.calendar.PubStatus.INDEFINITE_PAUSE, com.mangamanhwa.app.data.calendar.PubStatus.SEASON_BREAK ->
             c.surfaceContainerHighest to c.onSurface
         com.mangamanhwa.app.data.calendar.PubStatus.DISPUTED, com.mangamanhwa.app.data.calendar.PubStatus.UNKNOWN ->
             c.surfaceContainerHighest to c.onSurfaceVariant

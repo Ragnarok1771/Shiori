@@ -1110,7 +1110,7 @@ private fun RuleCondition.isCompleteForUi(): Boolean = isComplete()
 private fun hintFor(field: RuleField): String? = when (field) {
     RuleField.RATING -> "Las obras sin valorar no cumplen esta condición ni su contraria: sin nota no es un 0."
     RuleField.PENDING, RuleField.UP_TO_DATE -> "Las obras sin datos de capítulos no cuentan como al día ni como pendientes."
-    RuleField.PUB -> "Si no se sabe el estado de publicación, solo entra si eliges «Desconocido»."
+    RuleField.PUB -> "Si no se sabe el estado de publicación, solo entra si eliges «Estado por confirmar»."
     RuleField.FORMAT -> "Las obras de formato desconocido no cumplen esta condición ni su contraria."
     RuleField.PROGRESS -> "Porcentaje leído del último capítulo conocido."
     RuleField.PERSON -> "Entra si es de cualquiera de las personas elegidas. Las obras sin autores guardados no cumplen esta condición ni su contraria."

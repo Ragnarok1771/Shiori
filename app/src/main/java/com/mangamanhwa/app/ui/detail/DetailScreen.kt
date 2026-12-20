@@ -1359,9 +1359,9 @@ private fun DownloadButton(
 }
 
 private fun statusLabel(status: String?): String? = when (status) {
-    "ongoing" -> "En emisión"
+    "ongoing" -> "En publicación"
     "completed" -> "Finalizado"
-    "hiatus" -> "En pausa"
+    "hiatus" -> "En hiatus"
     "cancelled" -> "Cancelado"
     else -> null
 }

@@ -49,7 +49,7 @@ import java.io.File
 
 /**
  * M4 §10–11 y §12 en la pantalla de verdad (pruebas 13–16 de §30): el estado de publicación en las tarjetas de la
- * cuadrícula y de la lista, el mismo dato que el filtro, «Desconocido» cuando no se sabe, independiente del estado
+ * cuadrícula y de la lista, el mismo dato que el filtro, «Estado por confirmar» cuando no se sabe (antes «Desconocido»; nombres de la auditoría M4 §7), independiente del estado
  * personal; y la pestaña «Colecciones» entre las cinco de la Biblioteca. Datos inventados.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -93,7 +93,7 @@ class LibraryPubM4Test {
                 WorkTrackingEntity("w:b", manualStatus = PubStatus.FINISHED.name, manualStatusAt = now),
                 WorkTrackingEntity("w:c", manualStatus = PubStatus.HIATUS.name, manualStatusAt = now),
                 WorkTrackingEntity("w:d", manualStatus = PubStatus.ONGOING.name, manualStatusAt = now),
-                // w:e: no se sabe → «Desconocido».
+                // w:e: no se sabe → «Estado por confirmar».
             ),
         )
     }
@@ -128,21 +128,21 @@ class LibraryPubM4Test {
     private fun pills(label: String) =
         rule.onAllNodes(hasTestTag(CARD_PUB_TAG) and hasContentDescription("Publicación: $label"), useUnmergedTree = true).fetchSemanticsNodes().size
 
-    // ---- 13 y 15: en la cuadrícula y en la lista; «Desconocido» también se ve ----
+    // ---- 13 y 15: en la cuadrícula y en la lista; «Estado por confirmar» también se ve ----
 
     @Test fun t13_t15_labelsInGridAndList() = runBlocking {
         show()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(CARD_PUB_TAG, useUnmergedTree = true).fetchSemanticsNodes().size == 5 }
-        assertEquals(2, pills("En emisión"))
+        assertEquals(2, pills("En publicación"))
         assertEquals(1, pills("Finalizada"))
-        assertEquals(1, pills("En pausa"))
-        assertEquals(1, pills("Desconocido"))
+        assertEquals(1, pills("En hiatus"))
+        assertEquals(1, pills("Estado por confirmar"))
         shot("biblioteca-publicacion-cuadricula")
         settings.setLibraryLayout(LibraryLayout.LIST)
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Finalizada", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(CARD_PUB_TAG, useUnmergedTree = true).fetchSemanticsNodes().size == 5 }
-        assertEquals(1, pills("Desconocido"))
-        rule.onAllNodesWithText("Desconocido", useUnmergedTree = true).fetchSemanticsNodes().let { assertEquals(1, it.size) }
+        assertEquals(1, pills("Estado por confirmar"))
+        rule.onAllNodesWithText("Por confirmar", useUnmergedTree = true).fetchSemanticsNodes().let { assertEquals(1, it.size) }
         shot("biblioteca-publicacion-lista")
         settings.setLibraryLayout(LibraryLayout.GRID2)
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(CARD_PUB_TAG, useUnmergedTree = true).fetchSemanticsNodes().size == 5 }
@@ -175,11 +175,11 @@ class LibraryPubM4Test {
 
     @Test fun t16_personalStatusIsNotPublicationStatus() = runBlocking {
         val vm = show()
-        // «Pausada» por ti y «En emisión» en su publicación: el filtro de cada uno ve solo lo suyo.
+        // «Pausada» por ti y «En publicación» en su publicación: el filtro de cada uno ve solo lo suyo.
         vm.setStatusFilter(ReadingStatus.PAUSED)
         until(5_000) { vm.state.value.resultCount == 1 }
         assertEquals(PubStatus.ONGOING, vm.state.value.sections.flatMap { it.items }.single().pub)
-        rule.waitUntil(5_000) { pills("En emisión") == 1 }
+        rule.waitUntil(5_000) { pills("En publicación") == 1 }
         vm.setStatusFilter(null)
         vm.setPub(PubStatus.HIATUS)
         until(5_000) { vm.state.value.resultCount == 1 }

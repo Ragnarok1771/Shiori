@@ -172,9 +172,9 @@ enum class SortOrder(val label: String, val param: String, val descending: Boole
 /** Estado de publicación de la obra (filtro de Explorar). */
 enum class PublicationStatus(val label: String, val apiValue: String?) {
     ANY("Cualquier estado", null),
-    ONGOING("En emisión", "ongoing"),
+    ONGOING("En publicación", "ongoing"),
     COMPLETED("Completado", "completed"),
-    HIATUS("En pausa", "hiatus"),
+    HIATUS("En hiatus", "hiatus"),
     CANCELLED("Cancelado", "cancelled"),
 }
 

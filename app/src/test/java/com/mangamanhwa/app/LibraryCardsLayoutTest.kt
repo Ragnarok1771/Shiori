@@ -70,7 +70,8 @@ class LibraryCardsLayoutTest {
         // Las tres etiquetas a la vez, con muchos capítulos nuevos: el caso más ancho.
         LibraryItem(entry("i", "Nueva y sin fuente", ReadingStatus.READING, newCount = 128, source = null), null),
         LibraryItem(entry("j", "Con capítulos nuevos", ReadingStatus.READING, newCount = 1), null),
-    )
+    // Auditoría M4 §7: cada tarjeta con un estado editorial distinto, para ver que todos caben.
+    ).mapIndexed { i, it -> it.copy(pub = com.mangamanhwa.app.data.calendar.PubStatus.entries[i % com.mangamanhwa.app.data.calendar.PubStatus.entries.size]) }
 
     private fun render(layout: LibraryLayout, fontScale: Float, name: String) {
         org.robolectric.RuntimeEnvironment.setFontScale(fontScale)
@@ -170,8 +171,12 @@ class LibraryCardsLayoutTest {
             androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(com.mangamanhwa.app.ui.library.PILL_TAG)),
             useUnmergedTree = true,
         ).fetchSemanticsNodes().filter { it.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text) }
-        texts.forEach { node ->
-            val pill = pills.first { p -> p.boundsInRoot.contains(node.boundsInRoot.center) }
+        // Solo lo que se ve entero: una tarjeta cortada por el borde inferior tiene los límites recortados, y una
+        // precargada fuera de la pantalla (la cuadrícula prepara la siguiente fila) los tiene a 0.
+        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        texts.filter { it.boundsInRoot.height > 0f && it.boundsInRoot.bottom < root.bottom - 1f }.forEach { node ->
+            val pill = pills.firstOrNull { p -> p.boundsInRoot.contains(node.boundsInRoot.center) }
+                ?: error("Sin etiqueta: ${node.config[androidx.compose.ui.semantics.SemanticsProperties.Text]} ${node.boundsInRoot} root=$root pills=${pills.map { it.boundsInRoot }}")
             val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
             node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
             val r = results.single()

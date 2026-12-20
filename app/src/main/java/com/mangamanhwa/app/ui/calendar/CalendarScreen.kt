@@ -306,7 +306,7 @@ class CalendarViewModel(
                     noDay.map { w ->
                         w to when {
                             w.next != null && !prefs.showEstimated -> "Fecha estimada oculta en Ajustes"
-                            w.pub == PubStatus.UPCOMING -> "Próximamente (aún no ha empezado a publicarse)"
+                            w.pub == PubStatus.UPCOMING -> "Pendiente de publicación (aún no ha empezado)"
                             else -> w.scheduleReason
                         }
                     },

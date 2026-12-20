@@ -27,24 +27,26 @@ import java.time.temporal.ChronoUnit
 /**
  * Estado de publicación original de la obra (no el de lectura del usuario ni el de la traducción). M4 §10:
  * los nombres son los mismos en la ficha, el Calendario, los filtros y las etiquetas de la Biblioteca;
- * [short] es el de la etiqueta de la tarjeta (con 4 columnas no cabe más).
+ * [short] es el de la etiqueta de la tarjeta y [tiny] el que se usa si [short] no cabe (columnas estrechas o letra grande; el nombre entero se lee en voz alta).
  */
-enum class PubStatus(val label: String, val short: String) {
-    ONGOING("En emisión", "En emisión"),
-    FINISHED("Finalizada", "Finalizada"),
-    HIATUS("En pausa", "En pausa"),
-    SEASON_BREAK("Entre temporadas", "Entre temporadas"),
-    CANCELLED("Cancelada", "Cancelada"),
-    UPCOMING("Próximamente", "Próximamente"),
+enum class PubStatus(val label: String, val short: String, val tiny: String = short) {
+    ONGOING("En publicación", "En publicación", "En curso"),
+    FINISHED("Finalizada", "Finalizada", "Acabada"),
+    HIATUS("En hiatus", "Hiatus"),
+    /** Parada sin fecha de vuelta anunciada (MangaUpdates «indefinite hiatus», o corregido a mano). */
+    INDEFINITE_PAUSE("En pausa indefinida", "Pausa indefinida", "Parada"),
+    SEASON_BREAK("Entre temporadas", "Entre temporadas", "Descanso"),
+    CANCELLED("Cancelada", "Cancelada", "Cortada"),
+    UPCOMING("Pendiente de publicación", "Por publicar", "Próxima"),
     /** Los catálogos se contradicen (p. ej. uno la da por terminada y otro en publicación) y no se sabe cuál acierta. */
-    DISPUTED("Pendiente de confirmar", "Sin confirmar"),
-    UNKNOWN("Desconocido", "Desconocido");
+    DISPUTED("Por confirmar: catálogos en desacuerdo", "Por confirmar", "¿Estado?"),
+    UNKNOWN("Estado por confirmar", "Por confirmar", "¿Estado?");
 
     /** Terminó de publicarse (ya no saldrá nada más salvo que se anuncie). */
     val ended: Boolean get() = this == FINISHED || this == CANCELLED
 
     /** Parada por un tiempo: se comprueba menos. */
-    val paused: Boolean get() = this == HIATUS || this == SEASON_BREAK
+    val paused: Boolean get() = this == HIATUS || this == INDEFINITE_PAUSE || this == SEASON_BREAK
 
     companion object {
         fun from(name: String?): PubStatus? = entries.firstOrNull { it.name == name }
@@ -79,6 +81,7 @@ enum class PubStatus(val label: String, val short: String) {
             return when {
                 tag.startsWith("ongoing") -> ONGOING
                 tag.startsWith("complete") || tag == "finished" || tag == "end" || tag == "ended" -> FINISHED
+                tag.contains("indefinite") -> INDEFINITE_PAUSE
                 tag.startsWith("hiatus") || tag == "on hiatus" -> HIATUS
                 tag.startsWith("cancel") || tag.startsWith("discontinued") || tag == "axed" || tag == "dropped" -> CANCELLED
                 tag.contains("season") -> SEASON_BREAK
@@ -801,7 +804,7 @@ object PubStatusResolver {
     private fun group(s: PubStatus): Group? = when (s) {
         PubStatus.FINISHED, PubStatus.CANCELLED -> Group.ENDED
         PubStatus.ONGOING, PubStatus.UPCOMING -> Group.ACTIVE
-        PubStatus.HIATUS, PubStatus.SEASON_BREAK -> Group.PAUSED
+        PubStatus.HIATUS, PubStatus.INDEFINITE_PAUSE, PubStatus.SEASON_BREAK -> Group.PAUSED
         else -> null
     }
 

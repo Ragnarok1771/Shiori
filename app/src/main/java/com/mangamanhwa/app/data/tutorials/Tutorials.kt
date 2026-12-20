@@ -304,7 +304,7 @@ object Tutorials {
                 "Completado: terminado.",
                 "Abandonado: no lo vas a seguir.",
             )
-            p("El menú de estados de la Biblioteca dice cuántas obras tienes en cada uno. El estado de lectura es tuyo: no es el de publicación de la obra (En emisión, Finalizada…), que se filtra aparte.")
+            p("El menú de estados de la Biblioteca dice cuántas obras tienes en cada uno. El estado de lectura es tuyo: no es el de publicación de la obra (En publicación, Finalizada…), que se filtra aparte.")
             p("El orden de las secciones se cambia en Ajustes › Biblioteca.")
             go(SETTINGS_LIBRARY)
         }
@@ -851,7 +851,7 @@ object Tutorials {
             revision = 2,
             changes = "Las obras en disputa van a «Estado por confirmar» en el Calendario.",
         ) {
-            p("Si un catálogo dice «terminada» y otro «en publicación», gana el más fiable y reciente (con la identidad confirmada). Si nada lo aclara, la obra queda «Pendiente de confirmar»: en el Calendario va a Otros › «Estado por confirmar», se sigue comprobando y no se saca del Calendario. Puedes corregirlo a mano en la ficha › Publicación.")
+            p("Si un catálogo dice «terminada» y otro «en publicación», gana el más fiable y reciente (con la identidad confirmada). Si nada lo aclara, la obra queda «Por confirmar: catálogos en desacuerdo»: en el Calendario va a Otros › «Estado por confirmar», se sigue comprobando y no se saca del Calendario. Puedes corregirlo a mano en la ficha › Publicación.")
         }
         topic("limitaciones", "Limitaciones conocidas", "Lo que aún no hace") {
             steps(
