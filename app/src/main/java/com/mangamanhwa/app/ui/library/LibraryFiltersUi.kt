@@ -112,13 +112,14 @@ internal fun MoreFiltersSheet(
     onRemovePerson: (String) -> Unit = {},
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+      // Los botones de abajo quedan siempre a la vista aunque la lista de filtros sea larga.
+      Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag(MORE_FILTERS_SHEET_TAG)) {
         Column(
             Modifier
                 .fillMaxWidth()
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .navigationBarsPadding()
-                .testTag(MORE_FILTERS_SHEET_TAG),
+                .padding(horizontal = 20.dp),
         ) {
             Text("Más filtros", style = MaterialTheme.typography.titleLarge)
             Text(
@@ -224,15 +225,16 @@ internal fun MoreFiltersSheet(
                 }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
-            ) {
-                TextButton(onClick = onClear, enabled = filters.anyFilter) { Text("Quitar filtros") }
-                Spacer(Modifier.weight(1f))
-                Button(onClick = onDismiss) { Text(if (resultCount == 1) "Ver 1 obra" else "Ver $resultCount obras") }
-            }
         }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
+        ) {
+            TextButton(onClick = onClear, enabled = filters.anyFilter) { Text("Quitar filtros") }
+            Spacer(Modifier.weight(1f))
+            Button(onClick = onDismiss) { Text(if (resultCount == 1) "Ver 1 obra" else "Ver $resultCount obras") }
+        }
+      }
     }
 }
 

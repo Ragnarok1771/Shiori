@@ -2,6 +2,7 @@ package com.mangamanhwa.app.ui.library
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -170,8 +171,9 @@ class LibraryScreenM3Test {
         val vm = show()
         rule.onNodeWithTag(MORE_FILTERS_TAG).performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(MORE_FILTERS_SHEET_TAG).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("Con capítulos descargados (1)").performClick()
-        rule.onNodeWithText("Misterio (2)").performClick()
+        // M4: la hoja tiene más secciones (autor o artista): se desplaza hasta cada opción, como haría una persona.
+        rule.onNodeWithText("Con capítulos descargados (1)").performScrollTo().performClick()
+        rule.onNodeWithText("Misterio (2)").performScrollTo().performClick()
         until(5_000) { vm.state.value.resultCount == 1 }
         shot("mas-filtros", MORE_FILTERS_SHEET_TAG)
         rule.onNodeWithText("Ver 1 obra").performClick()
