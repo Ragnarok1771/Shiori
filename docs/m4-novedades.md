@@ -1,6 +1,6 @@
 # Novedades de M4 — resumen para revisar
 
-Versión anterior: v1.0.150 (M3). Esta versión trae las **colecciones** (manuales e inteligentes), **portadas que no
+Esta versión: **v1.0.181**. Versión anterior: v1.0.150 (M3). Esta versión trae las **colecciones** (manuales e inteligentes), **portadas que no
 se pierden**, el **estado real de publicación** en las tarjetas y en el Calendario, la **identificación multilingüe con
 MyAnimeList**, la **búsqueda por autor y dibujante**, el **cierre rápido de las fichas** y el lector **sin zoom por doble
 toque**.
@@ -51,9 +51,9 @@ Lo de abajo está probado automáticamente (ver [m4-matriz-cumplimiento.md](m4-m
 - Al abrir la Biblioteca, las tareas de cada sesión (completar autores y géneros, buscar portadas que faltan) empiezan
   después de mostrarla, no a la vez: con 2000 obras la apertura vuelve a tiempos de M3 (ver
   [m4-rendimiento.md](m4-rendimiento.md); medido en la JVM, no en el teléfono).
-- La copia de la base de datos antes de migrar no se hacía al actualizar desde M3 (comprobaba una versión fija
-  antigua). Ahora se hace una vez al pasar de la v25 a la v26; por eso la primera apertura tras actualizar puede
-  tardar algo más.
+- La copia de la base de datos antes de migrar no se hacía en M3 (comparaba con una versión fija antigua). En M4
+  se hace una vez al pasar de la v25 a la v26 (comprobado en el emulador); por eso la primera apertura tras
+  actualizar puede tardar algo más.
 - El texto de «Volver a buscar coincidencias» en el tutorial decía «sección MyAnimeList»; ahora dice dónde está de
   verdad: al tocar la fila «MyAnimeList: …», en la ventana «Vincular con MyAnimeList».
 

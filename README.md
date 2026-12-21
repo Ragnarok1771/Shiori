@@ -39,7 +39,7 @@ Lector y biblioteca de manga, manhwa y manhua para Android
 <td width="50%" valign="top">
 
 **📚 Biblioteca personal**<br>
-Cuatro pestañas (Biblioteca, Historial, Descargas y Resumen). Cinco estados con su recuento, búsqueda también por títulos alternativos y alias, filtros combinables (estado, formato, publicación, pendientes, descargas, géneros y tu valoración), orden en los dos sentidos y vista en cuadrícula o lista con los capítulos por leer y los descargados.
+Cinco pestañas (Biblioteca, Colecciones, Historial, Descargas y Resumen). Cinco estados con su recuento, búsqueda también por títulos alternativos y alias, filtros combinables (estado, formato, publicación, pendientes, descargas, géneros, autor o artista y tu valoración), orden en los dos sentidos y vista en cuadrícula o lista con el estado de publicación, los capítulos por leer y los descargados.
 
 </td>
 <td width="50%" valign="top">
@@ -81,13 +81,13 @@ Actívalas en cada obra: se bajan sus capítulos pendientes (o la obra completa)
 <td valign="top">
 
 **📅 Calendario y avisos**<br>
-Qué se publicó cada día y cuándo se espera lo siguiente, con el origen de cada fecha, y un aviso por capítulo nuevo.
+Qué se publicó cada día y cuándo se espera lo siguiente, con el origen de cada fecha, y un aviso por capítulo nuevo. Las obras finalizadas o canceladas salen solas.
 
 </td>
 <td valign="top">
 
 **🔗 MyAnimeList**<br>
-Opcional: importa tu lista y sincroniza estados y capítulos leídos. La sesión se guarda cifrada.
+Opcional: importa tu lista y sincroniza estados y capítulos leídos. Encuentra cada obra por todos sus títulos (también en español) y las dudosas esperan tu confirmación. La sesión se guarda cifrada.
 
 </td>
 </tr>
@@ -122,8 +122,22 @@ Quita una obra de Shiori, de tu lista de MyAnimeList o de las dos, viendo antes 
 <tr>
 <td valign="top">
 
+**🗂️ Colecciones**<br>
+Manuales, con las obras y el orden que tú elijas, o inteligentes, que se llenan solas con las condiciones que pongas (estado, formato, géneros, publicación, nota, pendientes, autor…), con vista previa y exclusiones.
+
+</td>
+<td valign="top">
+
+**🖼️ Portadas y autores**<br>
+Las portadas no se pierden entre pantallas y puedes elegir otra sin cambiar de fuente. Busca y filtra por autor o dibujante, primero en tu Biblioteca y, si quieres, en otros sitios.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
 **🎓 Tutoriales completos**<br>
-134 temas en 12 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
+142 temas en 12 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
 
 </td>
 <td valign="top">
@@ -170,6 +184,13 @@ Se instala y se usa. Shiori no trae ni recomienda repositorios de extensiones: d
 <img src="docs/img/capturas/quitar-obra.webp" width="160" alt="Quitar una obra">
 
 <sub>Valoración avanzada · Reseña · Resumen · Quitar una obra conservando tus datos</sub>
+
+<img src="docs/img/capturas/colecciones.webp" width="160" alt="Colecciones">
+<img src="docs/img/capturas/coleccion-inteligente.webp" width="160" alt="Una colección inteligente">
+<img src="docs/img/capturas/ficha-portadas.webp" width="160" alt="Elegir la portada">
+<img src="docs/img/capturas/biblioteca-filtros.webp" width="160" alt="Más filtros de la Biblioteca">
+
+<sub>Colecciones · Colección inteligente · Elegir la portada · Más filtros</sub>
 
 </div>
 

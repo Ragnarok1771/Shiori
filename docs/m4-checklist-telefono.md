@@ -24,7 +24,7 @@ Las capturas de esta guía son de la app real, pero con obras de ejemplo: los t�
 
 1. **Haz una copia de seguridad manual**: Ajustes › Copias de seguridad › «Hacer una copia ahora». Se guarda
    aparte y no se borra sola.
-2. **Instala la versión nueva encima** de la v1.0.150. No desinstales, y nunca instales una versión anterior
+2. **Instala la v1.0.181 encima** de la v1.0.150. No desinstales, y nunca instales una versión anterior
    encima. La base de datos pasa sola de la v25 a la v26: solo **añade** tablas (colecciones, portadas, personas e
    identificación con MyAnimeList). No borra ni cambia nada.
 3. **La primera apertura tras actualizar puede tardar algo más**: antes de migrar se guarda una copia de la base de

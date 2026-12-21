@@ -115,7 +115,24 @@ implementa hasta que lo autorice el usuario.** Este documento no sustituye al do
     - Regresiones que siguen **abiertas** hasta comprobarlas en el teléfono: páginas negras, tirones en
       sesiones largas, capítulos que no quedan leídos, rendimiento de la precarga y descargas automáticas
       de publicaciones futuras.
-    - Trabajo detenido aquí: **M4 no empieza sin autorización expresa.**
+    - Trabajo detenido aquí hasta la autorización de M4.
+
+14. **M4: colecciones, portadas, estado de publicación y autores** (con los complementos C1–C9 y la auditoría
+    previa al cierre): colecciones manuales e inteligentes (base de datos v26, solo tablas nuevas), portadas
+    recuperadas y elegidas a mano, estado de publicación en tarjetas y Calendario, identificación multilingüe con
+    MyAnimeList, búsqueda y filtros por autor o dibujante, zoom solo con dos dedos, cierre rápido de fichas;
+    tutoriales (142 temas). Detalle: `docs/m4-colecciones-portadas-y-publicacion.md`,
+    `docs/m4-matriz-cumplimiento.md`, `docs/m4-checklist-telefono.md`, `docs/m4-novedades.md`,
+    `docs/m4-rendimiento.md` y `docs/m4-recorridos-emulador.md`.
+    - Implementado y probado automáticamente (suite completa: 929 pruebas, 2 omitidas); recorrido parcial en un
+      emulador (no cuenta como teléfono).
+    - **Pendiente de verificar en el teléfono:** todo M4 (guía en `docs/m4-checklist-telefono.md`).
+    - **Bloqueado desde aquí:** buscar a una persona (por ejemplo «Takehiko Inoue») en catálogos reales.
+    - Regresiones que siguen **abiertas** hasta comprobarlas en el teléfono: páginas negras, tirones en
+      sesiones largas, capítulos que no quedan leídos, rendimiento de la precarga y descargas automáticas
+      de publicaciones futuras.
+    - Trabajo detenido aquí: **M5 no empieza sin autorización expresa** (después de la revisión en el teléfono
+      y de la auditoría externa).
 
 ### Comprobaciones pendientes de la etapa C (no se borran)
 

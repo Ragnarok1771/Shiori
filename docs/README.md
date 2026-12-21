@@ -23,6 +23,7 @@
 - [Cierre correctivo de M1.2](m1-2-cierre.md) — borrado y descarga automática, apertura de fichas, actualizador
 - [M2 — Lector avanzado](m2-lector-avanzado.md) · [matriz de pruebas](m2-matriz-pruebas.md) · [rendimiento](m2-rendimiento.md) · [guía para el teléfono](m2-checklist-telefono.md)
 - [M3 — Biblioteca avanzada, valoraciones y reseñas](m3-biblioteca-avanzada.md) · [matriz de pruebas](m3-matriz-pruebas.md) · [guía para el teléfono](m3-checklist-telefono.md) · [novedades](m3-novedades.md)
+- [M4 — Colecciones, portadas, estado de publicación y autores](m4-colecciones-portadas-y-publicacion.md) · [matriz de cumplimiento](m4-matriz-cumplimiento.md) · [guía para el teléfono](m4-checklist-telefono.md) · [novedades](m4-novedades.md) · [rendimiento](m4-rendimiento.md) · [recorridos en emulador](m4-recorridos-emulador.md) · [vinculación con MyAnimeList](m4-vinculacion-myanimelist.md) · [informe de plugins](m4-informe-plugins.md)
 - [Play Protect y seguridad de las actualizaciones](play-protect.md) (anexo a M1.2)
 - [Revisión de la v1.0.89](revision-v1.0.89.md) — fechas, lector, tutoriales y README (M10 y M11 adelantados)
 - [Fase previa a M1](fase-previa-m1.md)

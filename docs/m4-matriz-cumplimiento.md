@@ -62,7 +62,7 @@ Todas las filas: **Teléfono: pendiente**.
 | 39 | Restaurar copias antiguas | `BackupM4Test.t39_oldBackupsStillRestore`; la copia ficticia se restauró con el código de M3 (en la JVM) y esos datos pasaron intactos a M4 en el emulador (E2–E7). La restauración desde la pantalla no se hizo en el emulador | Automatizada, Emulador | Comprobado |
 | 40 | Restaurar colecciones y reglas (también con otros identificadores internos) | `BackupM4Test.t40_backupRestoresCollectionsAndRules` | Automatizada | Comprobado |
 | 41 | Sin duplicados al restaurar | `BackupM4Test.t41_restoreNeverDuplicatesNorOverwritesNewer` | Automatizada | Comprobado |
-| 42 | Rendimiento con bibliotecas grandes | `CollectionsM4Test.t42_largeLibraries`; `LibraryBenchmark` (100/500/2000) | Automatizada, Simulada | Comprobado |
+| 42 | Rendimiento con bibliotecas grandes | `CollectionsM4Test.t42_largeLibraries`; `LibraryBenchmark` (100/500/2000; ver `m4-rendimiento.md`) | Automatizada, Simulada | Comprobado |
 | 43 | Regresiones de Biblioteca, lector y descargas | Suite completa (todas las pruebas de M1–M3 siguen) | Automatizada, Interfaz | Comprobado |
 | — | Migración 25 → 26 solo añade (no destructiva) | `BackupM4Test.migration25To26OnlyAdds`; 7 pruebas de migración antiguas ampliadas hasta la 26; emulador E5: Android 16, 6 tablas nuevas, ninguna perdida, obras y progreso idénticos fila a fila, copia previa v25 guardada | Automatizada, Emulador | Comprobado |
 
@@ -86,6 +86,9 @@ Todas las filas: **Teléfono: pendiente**.
 | §11 | Caso Takehiko Inoue (Slam Dunk, REAL, Vagabond) con catálogos reales | — | — | **Bloqueado**: desde este entorno no se consultan catálogos reales; queda en la lista del teléfono |
 | C9 / §12 | Calendario según el estado real; sin parpadeo con respuestas lentas, parciales, fallidas y canceladas | `CalendarEligibilityM4Test.e01`–`e16`; `CalendarM4Test.t08`–`t15`. Las capturas sucesivas en el emulador no se pudieron hacer (E12) | Automatizada, Interfaz | Comprobado; en el teléfono, pendiente |
 | §14 | Actualización desde 1.0.150 conservando datos | Pruebas de migración; emulador E4–E7: APK de M3 con datos ficticios y el de M4 encima con `adb install -r`, sin desinstalar | Automatizada, Emulador | Comprobado (con firma de depuración; con la firma de publicación, en el teléfono) |
+| §15 | Pruebas antiguas, suite completa, Lint, compilación de publicación y rendimiento frente a la versión anterior | Suite completa: 929 pruebas, 0 fallos, 2 omitidas (antes de añadir la guía del teléfono fallaba solo la comprobación de enlaces, que apuntaba a esa guía). Lint: 0 errores, 35 avisos (los mismos tipos que en M3). `assembleRelease` con R8 correcto. Rendimiento M3/M4 en `m4-rendimiento.md` (se halló y corrigió un arranque más lento con 2000 obras) | Automatizada, Simulada | Comprobado |
+| §16 | Tutoriales y documentación con capturas reales de datos inventados | 142 temas; capturas regeneradas con `DemoTour` (tema oscuro y rosa, obras inventadas); README, manual, documento maestro, hoja de ruta, funciones, limitaciones, historial y documento técnico de M4 | Automatizada (enlaces y tutoriales) | Comprobado |
+| §2.4 | Informe del uso de plugins | `m4-informe-plugins.md` | — | Hecho |
 
 ## Incidencias anteriores que siguen abiertas
 

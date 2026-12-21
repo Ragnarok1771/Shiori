@@ -51,3 +51,16 @@
 - **Google Play Protect** puede pedir analizar cada versión nueva de Shiori. Es una limitación externa: no
   depende del código de la app, no se ha registrado Shiori como desarrollador (decisión del usuario) y no
   hay nada que lo esquive. Detalle en [play-protect.md](../play-protect.md).
+- **Colecciones, portadas y autores (M4).** Las portadas que faltan se completan poco a poco (como mucho 60
+  por sesión y solo con conexión), así que una biblioteca grande sin portadas tarda varios días en
+  completarse. Los autores y artistas salen de lo que dicen las fuentes, MyAnimeList y MangaUpdates: si
+  ninguna lo dice, la obra no aparece al filtrar por persona. La búsqueda de una persona fuera de tu
+  Biblioteca nunca es la lista completa de su obra.
+- **Estado de publicación (M4).** Depende de lo que digan las fuentes y MangaUpdates; si no hay datos o no
+  coinciden, sale «Estado por confirmar» y la obra no sale del Calendario por ese motivo.
+- **Identificación con MyAnimeList (M4).** Una obra sin títulos en común con su entrada de MyAnimeList
+  (ningún título original, romanizado, inglés ni español parecido) no se encuentra sola: hay que vincularla
+  a mano. Las coincidencias dudosas siempre esperan tu confirmación.
+- **M4 sin comprobar en el teléfono.** Todo lo nuevo de M4 tiene pruebas automáticas y un recorrido en un
+  emulador, pero no se ha comprobado aún en el teléfono (guía en
+  [m4-checklist-telefono.md](../m4-checklist-telefono.md)).

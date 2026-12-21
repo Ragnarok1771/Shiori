@@ -8,7 +8,9 @@ complementarios» quedan autorizados, **en este orden**: la **fase previa a M1**
 lector e integridad del progreso), **M1** (descargas automáticas) y **M1.1** (Anexo II: calendario,
 publicaciones y notificaciones). M2 se autorizó después («Cierre funcional de M1.2 e inicio de M2», su
 complemento y la autorización de cierre). M3 se autorizó con «Aprobación funcional de M2 e inicio de M3» y su cierre con «Aprobación de M3-5 y autorización
-del cierre M3-6». No se empieza M4 ni los siguientes hasta recibir la autorización expresa. Los
+del cierre M3-6». M4 se autorizó con su especificación, los complementos C1–C9 y «Auditoría previa al cierre de M4». No
+se empieza M5 ni los siguientes hasta recibir la autorización expresa, después de la revisión en el teléfono y de
+la auditoría externa. Los
 requisitos no se reducen por los límites de uso; si algo queda pendiente o bloqueado, se documenta.
 
 ## Orden de los bloques
@@ -20,7 +22,7 @@ requisitos no se reducen por los límites de uso; si algo queda pendiente o bloq
 | M1.1 | Calendario, publicaciones y notificaciones (Anexo II) | **Implementado** (pendiente de comprobar en el móvil; `docs/m1-1-calendario.md`) |
 | M2 | Lector avanzado (con el cierre funcional de M1.2 y su complemento) | **Implementado** (pendiente de comprobar en el móvil; `docs/m2-lector-avanzado.md`, matriz en `docs/m2-matriz-pruebas.md`) |
 | M3 | Biblioteca avanzada, valoraciones y reseñas (con las correcciones iniciales de M2) | **Implementado** (pendiente de comprobar en el móvil; `docs/m3-biblioteca-avanzada.md`, matriz en `docs/m3-matriz-pruebas.md`) |
-| M4 | Colecciones manuales e inteligentes | Sin autorizar |
+| M4 | Colecciones manuales e inteligentes, portadas, estado de publicación, autores (complementos C1–C9 y auditoría previa al cierre) | **Implementado** (pendiente de comprobar en el móvil; `docs/m4-colecciones-portadas-y-publicacion.md`, matriz en `docs/m4-matriz-cumplimiento.md`, guía en `docs/m4-checklist-telefono.md`) |
 | M5 | Inicio, Explorar y Descubrir | Sin autorizar |
 | M6 | AniList | Sin autorizar |
 | M7 | Estadísticas y objetivos | Sin autorizar |
@@ -372,7 +374,28 @@ para el usuario: `docs/m3-novedades.md`.
 - Implementado y probado automáticamente; **pendiente de verificar en el teléfono**. Siguen **abiertas** hasta
   comprobarlas en él: páginas negras, tirones en sesiones largas, capítulos que no quedan leídos, rendimiento
   real de la precarga y descargas automáticas de publicaciones futuras.
-- **M4 no empieza sin autorización expresa.**
+- M4 se autorizó después (ver abajo).
+
+## M4 — Colecciones, portadas, estado de publicación y autores
+
+**Estado:** implementado y probado automáticamente; **pendiente de verificar en el teléfono**. Detalle en
+`docs/m4-colecciones-portadas-y-publicacion.md`; resumen para el usuario en `docs/m4-novedades.md`; matriz en
+`docs/m4-matriz-cumplimiento.md`; recorridos en emulador en `docs/m4-recorridos-emulador.md`; rendimiento en
+`docs/m4-rendimiento.md`; guía para el teléfono en `docs/m4-checklist-telefono.md`.
+
+- Colecciones manuales e inteligentes (condiciones, vista previa, exclusiones, orden, copias); base de datos v26
+  (solo añade tablas).
+- Portadas que no se pierden, elegidas a mano o recuperadas sin cambiar la fuente de lectura.
+- Estado de publicación en tarjetas, filtros, colecciones y Calendario; pendientes solo con capítulos narrativos.
+- Complementos C1–C9: identificación multilingüe con MyAnimeList, «Revisar vinculaciones», «Volver a buscar
+  coincidencias», portadas perdidas (Lector XD), zoom solo con dos dedos, cierre rápido de fichas, búsqueda y
+  filtros por autor o dibujante, Calendario según el estado de publicación (C9 aprobado).
+- Auditoría previa al cierre: revisión de código con Agent Skills y Ponytail, recorridos con Android CLI en un
+  emulador, rendimiento M3/M4 y correcciones.
+- Tutoriales (142 temas), README, manual y capturas al día.
+- Siguen **abiertas** hasta comprobarlas en el teléfono: las de M1–M3 y las de larga duración de M4 (Calendario con
+  publicaciones reales, portadas que se completan con los días, sesiones largas de lectura).
+- **M5 no empieza sin autorización expresa**, después de la revisión en el teléfono y de la auditoría externa.
 
 ## M10 — Bienvenida y centro de tutoriales (adelantado en la revisión de la v1.0.89)
 
