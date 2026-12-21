@@ -97,20 +97,27 @@ class AdultFilterTest {
         return ContentPrefs.searchRatings()
     }
 
+    /** Igual que [settled]: la app aplica los ajustes guardados a ContentPrefs en segundo plano (como mucho 2 s). */
+    private fun eventually(check: () -> Boolean): Boolean {
+        val until = System.currentTimeMillis() + 2_000
+        while (!check() && System.currentTimeMillis() < until) Thread.sleep(10)
+        return check()
+    }
+
     @Test fun selectorIsRememberedAndNeedsConfirmedAge() = runBlocking {
         // Sin la edad confirmada no se puede salir de «Excluir +18».
         settings.setAdultContent(false)
         settings.setAdultFilter(AdultFilter.ONLY)
         assertEquals(AdultFilter.EXCLUDE, settings.current().adultFilter)
-        assertFalse(ContentPrefs.onlyAdult.value)
+        assertTrue(eventually { !ContentPrefs.onlyAdult.value })
         settings.setAdultContent(true)
         settings.setAdultFilter(AdultFilter.ONLY)
         assertEquals(AdultFilter.ONLY, settings.current().adultFilter)
-        assertTrue(ContentPrefs.onlyAdult.value && ContentPrefs.showAdult.value)
+        assertTrue(eventually { ContentPrefs.onlyAdult.value && ContentPrefs.showAdult.value })
         // Quitar el permiso vuelve a «Excluir +18».
         settings.setAdultContent(false)
         assertEquals(AdultFilter.EXCLUDE, settings.current().adultFilter)
-        assertFalse(ContentPrefs.showAdult.value || ContentPrefs.onlyAdult.value)
+        assertTrue(eventually { !(ContentPrefs.showAdult.value || ContentPrefs.onlyAdult.value) })
     }
 
     /** Quien tenía el botón +18 encendido en la versión anterior pasa a «Todos». */
