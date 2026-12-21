@@ -21,7 +21,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -50,6 +52,8 @@ interface MalReviewSource {
     val counts: Flow<MalLinkCounts>
     val state: StateFlow<LinkReviewState>
     fun start(): Boolean
+    /** M4.3 §10: sigue una revisión detenida por donde iba. */
+    fun resume(): Boolean = start()
     fun cancel()
     fun dismiss()
     /** M4.1: la última revisión (fecha y resultado), aunque se cerrara la app. */
@@ -63,6 +67,7 @@ fun MalSync.reviewSource(): MalReviewSource = object : MalReviewSource {
     override val counts: Flow<MalLinkCounts> = observeLinkCounts()
     override val state: StateFlow<LinkReviewState> = linkReview
     override fun start() = startReview()
+    override fun resume() = startReview(resume = true)
     override fun cancel() = cancelReview()
     override fun dismiss() = dismissReview()
     override fun lastReview() = this@reviewSource.lastReview()
@@ -136,19 +141,26 @@ private fun MalReviewPanel(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                // M4.3 §13: un solo resumen (el de la última revisión, con su fecha): antes salía otra vez debajo.
                 if (review.running) {
                     Column(Modifier.testTag(MAL_REVIEW_PROGRESS_TAG)) {
                         Text(
-                            "Revisando ${review.done} de ${review.total}" + (review.current?.let { " · $it" } ?: ""),
+                            reviewProgressText(review) + (review.current?.let { " · $it" } ?: ""),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (review.total > 0) {
-                            LinearProgressIndicator(progress = { review.done / review.total.toFloat() }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                        val (done, total) = if (review.round > 1) review.roundDone to review.roundTotal else review.done to review.total
+                        if (total > 0) {
+                            LinearProgressIndicator(progress = { done / total.toFloat() }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                        }
+                        review.waitUntil?.let { at ->
+                            Text(
+                                "MyAnimeList pide esperar: sigue sola a las ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at))}.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
-                } else if (review.finished) {
-                    Text(MalSync.reviewLine(review), style = MaterialTheme.typography.bodySmall)
                 }
                 Text(
                     "Revisar busca todas las obras sin vincular con todos sus títulos. Solo identifica: no cambia tu fuente, progreso, descargas ni tu lista de MyAnimeList.",
@@ -157,6 +169,12 @@ private fun MalReviewPanel(
                 )
                 when {
                     review.running -> FilledTonalButton(onClick = source::cancel, modifier = Modifier.fillMaxWidth()) { Text("Detener la revisión") }
+                    review.canResume -> {
+                        FilledTonalButton(onClick = { source.resume() }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Reanudar (faltan ${review.total - review.done})")
+                        }
+                        TextButton(onClick = { source.dismiss(); source.start() }, modifier = Modifier.fillMaxWidth().testTag(MAL_REVIEW_START_TAG)) { Text("Empezar de nuevo") }
+                    }
                     else -> FilledTonalButton(
                         onClick = { source.dismiss(); source.start() },
                         modifier = Modifier.fillMaxWidth().testTag(MAL_REVIEW_START_TAG),
@@ -181,6 +199,11 @@ private fun MalReviewPanel(
     }
 }
 
+/** M4.3 §10: el avance («Revisando 3 de 40»; en las pasadas siguientes, cuántas incompletas se repiten). */
+internal fun reviewProgressText(r: LinkReviewState): String =
+    if (r.round > 1) "Pasada ${r.round} (solo las incompletas): ${r.roundDone} de ${r.roundTotal}"
+    else "Revisando ${r.done} de ${r.total}"
+
 /** Resumen con cifras reales que cuadran: previas + revisadas + sin revisar = total de la Biblioteca. */
 internal fun reviewSummaryText(r: LinkReviewState): String = buildString {
     appendLine("${r.libraryTotal} obras en la Biblioteca")
@@ -198,6 +221,9 @@ internal fun reviewSummaryText(r: LinkReviewState): String = buildString {
 
 @Composable
 private fun MalReviewSummary(review: LinkReviewState, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+    val open = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver(
+        save = { it.toList() }, restore = { it.toMutableStateList() },
+    )) { mutableStateListOf<String>() }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag(MAL_REVIEW_SUMMARY_TAG),
@@ -214,22 +240,38 @@ private fun MalReviewSummary(review: LinkReviewState, onOpen: (String) -> Unit, 
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
-                section("Por confirmar (toca para abrir la ficha y elegir)", review.toConfirm, onOpen)
-                section("Vinculadas", review.linked, onOpen)
-                section("En conflicto (ese número ya es de otra obra)", review.conflicts, onOpen)
-                section("Información insuficiente (vincúlalas a mano)", review.insufficient, onOpen)
-                section("Incompletas (se seguirán buscando)", review.incomplete, onOpen)
-                section("Sin coincidencias", review.notFound, onOpen)
-                section("Errores de consulta", review.errors, onOpen)
+                // M4.3 §13: cada grupo se abre para ver sus obras (toca una para ir a su ficha).
+                section("Por confirmar (elige tú)", review.toConfirm, open, onOpen)
+                section("Vinculadas ahora", review.linked, open, onOpen)
+                section("Reparadas (ya estaban en tu cuenta)", review.repairedItems, open, onOpen)
+                section("Sin coincidencias", review.notFound, open, onOpen)
+                section("Información insuficiente (vincúlalas a mano)", review.insufficient, open, onOpen)
+                section("Incompletas (se seguirán buscando)", review.incomplete, open, onOpen)
+                section("En conflicto (ese número ya es de otra obra)", review.conflicts, open, onOpen)
+                section("Errores de consulta", review.errors, open, onOpen)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
     )
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.section(title: String, rows: List<ReviewItem>, onOpen: (String) -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.section(
+    title: String,
+    rows: List<ReviewItem>,
+    open: androidx.compose.runtime.snapshots.SnapshotStateList<String>,
+    onOpen: (String) -> Unit,
+) {
     if (rows.isEmpty()) return
-    item { Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp)) }
+    val expanded = title in open
+    item(key = "h:$title") {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp).clickable { if (expanded) open.remove(title) else open.add(title) }.padding(vertical = 6.dp)
+                .semantics { contentDescription = "$title: ${rows.size}. ${if (expanded) "Toca para cerrar" else "Toca para ver las obras"}" },
+        ) {
+            Text("${if (expanded) "▾" else "▸"} $title (${rows.size})", style = MaterialTheme.typography.titleSmall)
+        }
+    }
+    if (!expanded) return
     items(rows, key = { title + it.workId }) { row ->
         Column(
             Modifier.fillMaxWidth().clickable { onOpen(row.workId) }.padding(vertical = 4.dp)

@@ -344,7 +344,7 @@ class ExtensionCatalog(private val manager: ExtensionManager) {
             // Otra consulta de la misma obra pudo traer la ficha mientras se esperaba.
             if (!refresh && detailsLoaded.containsKey(id)) mangaCache[id]?.let { return@withLock it }
             val known = mangaCache[id] ?: hint
-            val fresh = guarded(sourceId, ExtOp.DETAILS, "La fuente no pudo leer la ficha de esta obra") {
+            val converted = guarded(sourceId, ExtOp.DETAILS, "La fuente no pudo leer la ficha de esta obra") {
                 withContext(Dispatchers.IO) {
                     val update = src.getMangaUpdate(known.toSManga(url), emptyList(), fetchDetails = true, fetchChapters = false)
                     // Hay fuentes que traen los capítulos en la misma página: se guardan un momento para no
@@ -352,7 +352,8 @@ class ExtensionCatalog(private val manager: ExtensionManager) {
                     attempt { update.chapters }?.takeIf { it.isNotEmpty() }?.let { recentChapters[id] = System.currentTimeMillis() to it }
                     attempt { update.manga.toManga(src, fallbackUrl = url, fallback = known) }
                 }
-            } ?: known ?: throw IOException("La fuente no devolvió datos de la obra.")
+            }
+            val fresh = converted ?: known ?: throw IOException("La fuente no devolvió datos de la obra.")
             // El identificador no cambia aunque la fuente devuelva otra dirección.
             // M4: la portada que ya se veía (resultados de búsqueda, Biblioteca) se conserva si es válida; una distinta
             // de la ficha no la sustituye sin comprobarla: queda como alternativa por si la primera deja de servir.
@@ -360,7 +361,9 @@ class ExtensionCatalog(private val manager: ExtensionManager) {
             alternative?.let { detailCovers[id] = it }
             val manga = fresh.copy(id = id, coverUrl = cover)
             mangaCache[id] = manga
-            detailsLoaded[id] = true
+            // M4.3: si la ficha no se pudo convertir, lo devuelto es lo que ya se sabía: no cuenta como ficha leída
+            // (antes quedaba como leída, sin descripción ni nombres alternativos, hasta cerrar la app).
+            if (converted != null) detailsLoaded[id] = true
             manga
         }
     }

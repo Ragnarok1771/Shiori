@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -121,6 +122,7 @@ internal const val MAL_CONFLICT_TAG = "mal-conflict"
 internal const val MAL_MOVE_TAG = "mal-move"
 internal const val MAL_MOVE_CONFIRM_TAG = "mal-move-confirm"
 internal const val MAL_RELINK_TAG = "mal-relink"
+internal const val MAL_CHIPS_TAG = "mal-chips"
 
 /** Cambiar una vinculación que ya existe: siempre se pregunta antes. */
 @Composable
@@ -159,6 +161,8 @@ internal fun MalLinkDialog(
     conflict: com.mangamanhwa.app.data.mal.MalConflict? = null,
     onOpenOther: (() -> Unit)? = null,
     onMoveHere: (() -> Unit)? = null,
+    /** M4.3 §11: títulos conocidos de la obra; tocar uno lo busca. */
+    chips: List<com.mangamanhwa.app.data.mal.TitleChip> = emptyList(),
 ) {
     var confirmMove by rememberSaveable { mutableStateOf(false) }
     if (confirmMove && conflict != null && onMoveHere != null) {
@@ -175,9 +179,10 @@ internal fun MalLinkDialog(
             dismissButton = { TextButton(onClick = { confirmMove = false }) { Text("Cancelar") } },
         )
     }
-    var query by rememberSaveable { mutableStateOf(initialQuery) }
+    // M4.3 §11: el título inicial llega cuando se conocen los títulos de la obra (el campo se pone con él).
+    var query by rememberSaveable(initialQuery) { mutableStateOf(initialQuery) }
     // Lo último que se buscó (lo que se guardaría como alias).
-    var searched by rememberSaveable { mutableStateOf(initialQuery) }
+    var searched by rememberSaveable(initialQuery) { mutableStateOf(initialQuery) }
     var saveAlias by rememberSaveable { mutableStateOf(false) }
     var mode by rememberSaveable { mutableStateOf(MalSearchMode.TITLE) }
     var searchedMode by rememberSaveable { mutableStateOf(MalSearchMode.TITLE) }
@@ -256,6 +261,22 @@ internal fun MalLinkDialog(
                     keyboardActions = KeyboardActions(onSearch = { search() }),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (mode == MalSearchMode.TITLE && chips.size > 1) {
+                    androidx.compose.foundation.lazy.LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag(MAL_CHIPS_TAG),
+                    ) {
+                        items(chips, key = { it.kind + it.title }) { chip ->
+                            androidx.compose.material3.FilterChip(
+                                selected = TitleQueries.norm(chip.title) == TitleQueries.norm(searched),
+                                onClick = { query = chip.title; search() },
+                                enabled = !searching,
+                                label = { Text("${chip.kind}: ${chip.title}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier.widthIn(max = 260.dp),
+                            )
+                        }
+                    }
+                }
                 Text(
                     mode.hint + " Nada se vincula solo: toca la obra correcta.",
                     style = MaterialTheme.typography.bodySmall,

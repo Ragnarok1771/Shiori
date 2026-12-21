@@ -81,6 +81,9 @@ class MalReviewCardM4Test {
         compose.onNodeWithText("Ver resultados").performClick()
         compose.onNodeWithTag(MAL_REVIEW_SUMMARY_TAG).assertExists()
         // El resumen ocupa varias líneas: en la pantalla pequeña de la prueba hay que desplazarse hasta la lista.
+        // M4.3 §13 (cambio de expectativa): cada grupo se abre al tocarlo (antes todas las obras salían desplegadas).
+        compose.onNodeWithTag(MAL_REVIEW_LIST_TAG).performScrollToNode(hasText("▸ Por confirmar (elige tú) (1)"))
+        compose.onNodeWithText("▸ Por confirmar (elige tú) (1)").performClick()
         compose.onNodeWithTag(MAL_REVIEW_LIST_TAG).performScrollToNode(hasText("Obra B"))
         compose.onNodeWithText("Obra B").performClick()
         assertEquals("w:2", opened)

@@ -380,12 +380,12 @@ fun DetailScreen(
                                 link,
                                 onConfirm = viewModel::confirmMalProposal,
                                 onReject = viewModel::rejectMalProposal,
-                                onChoose = { malDialog = true; viewModel.malSearch(manga.title) },
+                                onChoose = { malDialog = true; viewModel.malOpen() },
                             )
                         } else {
                             MalRow(link, showScore = state.showMalScore) {
                                 malDialog = true
-                                viewModel.malSearch(manga.title)
+                                viewModel.malOpen()
                             }
                         }
                     }
@@ -571,7 +571,8 @@ fun DetailScreen(
 
     if (malDialog) {
         MalLinkDialog(
-            initialQuery = state.manga?.title.orEmpty(),
+            initialQuery = state.malChips.firstOrNull()?.title ?: state.manga?.title.orEmpty(),
+            chips = state.malChips,
             results = state.malResults,
             searching = state.malSearching,
             error = state.malError,

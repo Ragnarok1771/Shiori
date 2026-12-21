@@ -379,18 +379,23 @@ class MalClient(
     }
 
     /** [nsfw]: incluir obras +18 (solo para vincular obras de la biblioteca o con el +18 activado). */
-    suspend fun search(query: String, nsfw: Boolean = true): List<MalEntry> {
+    suspend fun search(query: String, nsfw: Boolean = true): List<MalEntry> = searchPage(query, 0, nsfw).first
+
+    /** M4.3 §8: una página de resultados (50 desde [offset]) y si MyAnimeList tiene más. */
+    suspend fun searchPage(query: String, offset: Int, nsfw: Boolean = true): Pair<List<MalEntry>, Boolean> {
         val q = searchText(query)
-        if (q.length < 3) return emptyList()
+        if (q.length < 3) return emptyList<MalEntry>() to false
         val url = "$API/manga".toHttpUrl().newBuilder()
             .addQueryParameter("q", q)
             // M4.2: 50 (antes 20): con títulos comunes la obra podía quedar fuera de la primera página.
-            .addQueryParameter("limit", "50")
+            .addQueryParameter("limit", "$SEARCH_PAGE")
+            .apply { if (offset > 0) addQueryParameter("offset", "$offset") }
             .addQueryParameter("nsfw", nsfw.toString())
             .addQueryParameter("fields", "alternative_titles,num_chapters,media_type,authors{first_name,last_name},start_date")
             .build().toString()
         // M4: datos públicos: con la cuenta o, sin ella, con el Client ID (nunca toca la lista del usuario).
-        return json.decodeFromString<MalPage>(publicGet(url)).data.map { it.toEntry() }
+        val page = json.decodeFromString<MalPage>(publicGet(url))
+        return page.data.map { it.toEntry() } to (page.paging?.next != null)
     }
 
     /**
@@ -669,6 +674,9 @@ class MalClient(
             val cut = q.take(64)
             return cut.substringBeforeLast(' ').takeIf { it.length >= 3 } ?: cut
         }
+
+        /** Resultados por página de búsqueda (el máximo que admite MyAnimeList es 100). */
+        const val SEARCH_PAGE = 50
 
         /** Archivo privado con las llaves (excluido de las copias de Android y de las de Shiori). */
         const val PREFS = "mal_auth"

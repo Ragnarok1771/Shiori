@@ -76,6 +76,8 @@ data class DetailState(
     /** Ajustes > MyAnimeList > Valoraciones. */
     val showMalScore: Boolean = true,
     val malResults: List<com.mangamanhwa.app.data.mal.MalCandidate>? = null,
+    /** M4.3 §11: títulos conocidos para buscar a mano (el primero es el que se busca al abrir). */
+    val malChips: List<com.mangamanhwa.app.data.mal.TitleChip> = emptyList(),
     val malSearching: Boolean = false,
     val malError: String? = null,
     /** «Volver a buscar coincidencias»: en qué quedó la búsqueda con todos los títulos conocidos. */
@@ -627,6 +629,22 @@ class DetailViewModel(
                         }
                     }
                 }
+        }
+    }
+
+    /**
+     * M4.3 §11: abre la búsqueda manual con los títulos conocidos y busca el primero (el internacional u original, no
+     * la traducción de la Biblioteca).
+     */
+    fun malOpen() {
+        val sync = mal ?: return
+        val fallback = state.value.manga?.title.orEmpty()
+        remote.update { it.copy(malSearching = true, malError = null) }
+        viewModelScope.launch {
+            val shown = state.value.manga?.let { listOf(it.title) + it.altTitles }.orEmpty()
+            val chips = runCatching { sync.titleChips(mangaId, shown) }.getOrDefault(emptyList())
+            remote.update { it.copy(malChips = chips) }
+            malSearch(chips.firstOrNull()?.title ?: fallback)
         }
     }
 
