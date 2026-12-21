@@ -149,6 +149,15 @@ implementa hasta que lo autorice el usuario.** Este documento no sustituye al do
     «Sin día fijo»); pestañas sin salto y fichas de 160/140 ms; «Volver a buscar portadas» con búsqueda nueva.
     Sin cambios en la base de datos (sigue en v27). Tutoriales (141 temas). Ver `docs/documento-maestro.md` (M4.2).
     - **Pendiente de verificar en el teléfono:** todo M4.2 (guía en el paquete privado de entrega).
+
+17. **M4.3: identificación multilingüe y regresiones** (revisión en el teléfono de la v1.0.194): listas largas de
+    nombres alternativos, fichas que no se habían leído bien, motor de identificación 4 (idioma con estados,
+    varias páginas de MyAnimeList, descartes desglosados, pistas de otras extensiones siempre por confirmar),
+    diagnóstico de la operación actual, revisión global reanudable, búsqueda manual con los nombres conocidos;
+    barra superior dentro de cada pestaña, fichas completas desde el primer fotograma y «Medición de apertura»;
+    «Sin datos suficientes» con pocas publicaciones. Sin cambios en la base de datos (v27). Tutoriales (141
+    temas). Ver `docs/documento-maestro.md` (M4.3).
+    - **Pendiente de verificar en el teléfono:** todo M4.3 (guía en el paquete privado de entrega).
     - Trabajo detenido aquí: **M5 no empieza sin autorización expresa**.
 
 ### Comprobaciones pendientes de la etapa C (no se borran)

@@ -445,6 +445,44 @@ base de datos (v27). Ninguna regla depende de títulos concretos ni de la biblio
   pudo recargar»; la portada elegida a mano no cambia.
 - Tutoriales (141 temas) y documentación al día.
 
+## M4.3 — Identificación multilingüe y regresiones de la v1.0.194
+
+**Estado:** implementado y probado automáticamente; **pendiente de verificar en el teléfono**. Sin cambios en la
+base de datos (v27). Ninguna regla depende de títulos concretos, identificadores fijos ni de la biblioteca del
+usuario: las obras del usuario solo sirvieron como muestras de diagnóstico y quedan fuera del repositorio.
+
+- Analizador de nombres alternativos: una lista larga (decenas de nombres en una línea, varios separadores,
+  alfabetos mezclados) ya no se toma por una frase de la sinopsis por su longitud; se divide antes de validar cada
+  nombre. Las protecciones de sinopsis, personajes, géneros y editorial siguen.
+- Fichas: una ficha que solo traía el resultado básico de la búsqueda (o cuya conversión falló) ya no cuenta como
+  leída; se vuelve a pedir antes de identificar. Motor de identificación 4: los «sin coincidencias» del motor
+  anterior se pueden revisar de nuevo sin esperar a que caduquen; se conservan vínculos, elecciones y rechazos.
+- Idioma de cada título con estado (seguro, probable, desconocido): solo ordena y explica, nunca descarta. Un
+  título breve con un nombre propio y una palabra acentuada ya no se da por español.
+- MyAnimeList: consulta escrita primero tal cual; varias páginas de resultados (2 en la búsqueda automática, 4 en
+  la manual) y descartes desglosados (título distinto, formato, novela, adaptación, secuela o temporada, autor,
+  rechazada por ti, evidencia insuficiente). Sin bajar los umbrales.
+- Obras con solo títulos en español: si los catálogos no dan el original, la búsqueda que pides prueba como mucho
+  3 extensiones más; sus nombres son pistas y lo que se halle así, igual que lo que solo apoyan los autores, queda
+  **por confirmar**, nunca vinculado solo. MyAnimeList no busca por autor y la búsqueda pública por autor sigue
+  retirada de Explorar.
+- **Traducción local evaluada y descartada:** las bibliotecas gratuitas en el móvil (por ejemplo ML Kit) descargan
+  modelos de terceros, que el proyecto no permite instalar solos, y una traducción literal rara vez coincide con
+  el título oficial. En su lugar se usan los nombres de las fuentes, los catálogos y las pistas de otras
+  extensiones.
+- Diagnóstico de la operación actual (no el guardado): versión del motor, tipo de búsqueda, origen y estado de la
+  ficha, nombres válidos y descartados, consultas, páginas y descartes; limpio de credenciales, cookies, correos
+  y direcciones.
+- Revisión global por etapas: espera de un minuto si MyAnimeList pide calma, hasta 2 pasadas más a las
+  incompletas, «Reanudar»/«Empezar de nuevo» y un solo resumen con grupos plegables.
+- Búsqueda manual: el buscador empieza con el título internacional u original y ofrece los demás nombres conocidos.
+- Pestañas: cada una lleva su barra superior dentro de su pantalla (entra y sale con ella); Inicio sigue sin barra.
+- Fichas abiertas desde la Biblioteca: el primer fotograma ya tiene la obra (antes, una rueda y la ficha entera a
+  mitad de la animación). «Medición de apertura» en Información técnica para medirlo en el teléfono.
+- Calendario: con 2 o 3 publicaciones, «Sin datos suficientes» (no irregular); los capítulos sin número no marcan
+  el ritmo si hay al menos 3 numerados.
+- Tutoriales (141 temas, 5 actualizados) y documentación al día.
+
 ## M10 — Bienvenida y centro de tutoriales (adelantado en la revisión de la v1.0.89)
 
 **Estado:** hecho para todas las funciones actuales (detalle en `docs/revision-v1.0.89.md` §6):
