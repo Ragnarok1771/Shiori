@@ -22,7 +22,9 @@ import java.text.Normalizer
  */
 object AltTitleParser {
     private val LABEL = Regex(
-        "^\\s*[*•·\\-–>]*\\s*\\**\\s*(?:nombres?\\s+alternativos?|t[ií]tulos?\\s+alternativos?|otros?\\s+(?:nombres?|t[ií]tulos?)|" +
+        "^\\s*[*•·\\-–>#]*\\s*\\**\\s*(?:nombres?\\s+alternativos?|nombres?\\s+alternos?|t[ií]tulos?\\s+alternativos?|t[ií]tulos?\\s+alternos?|otros?\\s+(?:nombres?|t[ií]tulos?)|" +
+            "(?:t[ií]tulo|nombre)s?\\s+(?:en\\s+)?(?:ingl[eé]s|coreano|japon[eé]s|chino|original(?:es)?|internacional)|" +
+            "(?:english|korean|japanese|chinese|native|romaji|romanized|original)\\s+(?:names?|titles?)|" +
             "tambi[eé]n\\s+conocid[oa]s?\\s+como|conocid[oa]\\s+como|alternative\\s+(?:names?|titles?)|alternate\\s+(?:names?|titles?)|" +
             "associated\\s+names?|alt\\.?\\s+(?:names?|titles?)|other\\s+(?:names?|titles?)|also\\s+known\\s+as|a\\.?k\\.?a\\.?|alias(?:es)?|" +
             "t[ií]tulo\\s+original|nombre\\s+original|original\\s+title|sin[oó]nimos?|synonyms?)\\s*\\**\\s*[:：]\\s*(.*)$",
@@ -33,19 +35,25 @@ object AltTitleParser {
 
     fun fromDescription(description: String?): List<String> {
         if (description.isNullOrBlank()) return emptyList()
-        val lines = description.lines()
+        val lines = description.replace("<br>", "\n").replace("<br/>", "\n").replace("<br />", "\n").lines()
         val found = mutableListOf<String>()
         var i = 0
         while (i < lines.size) {
             val m = LABEL.find(lines[i])
             if (m != null) {
-                var content = m.groupValues[1].trim()
-                // La etiqueta sola en una línea y los nombres en la siguiente.
-                if (content.isEmpty() && i + 1 < lines.size) {
-                    content = lines[i + 1].trim()
-                    i++
+                val content = m.groupValues[1].trim()
+                if (content.isNotEmpty()) {
+                    found += split(content)
+                } else {
+                    // M4.1: la etiqueta sola en una línea y los nombres debajo, uno por línea (hasta una línea en blanco
+                    // u otra etiqueta).
+                    var j = i + 1
+                    while (j < lines.size && j <= i + 10 && lines[j].isNotBlank() && LABEL.find(lines[j]) == null) {
+                        found += split(lines[j].trim().trimStart('-', '*', '•', '·', ' '))
+                        j++
+                    }
+                    i = j - 1
                 }
-                found += split(content)
             }
             i++
         }
@@ -54,8 +62,19 @@ object AltTitleParser {
 
     internal fun split(content: String): List<String> {
         var parts = content.split(STRONG_SEPARATORS)
-        // Sin otros separadores, la coma separa nombres («A, B, C»).
-        if (parts.size == 1 && content.contains(", ")) parts = content.split(", ")
+        // Sin otros separadores, la coma separa nombres («A, B, C») solo si de verdad es una lista: tres o más,
+        // o nombres en alfabetos distintos («Solo Leveling, 나 혼자만 레벨업»). Con dos trozos del mismo alfabeto puede
+        // ser un título con coma («Yes, My Lord»): se guarda entero y, si los dos trozos son largos, también por
+        // separado (un título de más no confunde: solo vale si coincide entero con otro catálogo).
+        if (parts.size == 1 && content.contains(", ")) {
+            val pieces = content.split(", ").map { it.trim() }.filter { it.isNotEmpty() }
+            val scripts = pieces.map { TitleKeys.isLatin(it) }.toSet()
+            parts = when {
+                pieces.size >= 3 || scripts.size > 1 -> pieces
+                pieces.size == 2 && pieces.all { p -> p.split(' ').count { it.isNotBlank() } >= 3 } -> listOf(content) + pieces
+                else -> listOf(content)
+            }
+        }
         return parts.map { it.trim().trim('"', '“', '”', '«', '»', '\'', '.', '*').trim() }
             .filter { p -> p.length in 2..150 && p.count { it.isLetterOrDigit() } >= 2 && "://" !in p }
     }
@@ -108,7 +127,31 @@ object TitleKeys {
 
     /** Títulos escritos en alfabeto latino (los que entiende la búsqueda por palabras de MyAnimeList). */
     fun isLatin(title: String): Boolean = title.any { it.isLetter() } && title.all { !it.isLetter() || it.code < 0x250 }
+
+    private val SPANISH_WORDS = setOf(
+        "el", "la", "los", "las", "del", "de", "y", "que", "en", "un", "una", "con", "por", "para", "su", "sus", "mi", "es",
+        "se", "al", "lo", "como", "pero", "mas", "nivel", "historia", "reina", "rey", "senor", "dios", "mundo", "vida",
+    )
+    private val ENGLISH_WORDS = setOf("the", "of", "and", "is", "in", "to", "a", "an", "my", "with", "for", "on", "at", "his", "her")
+
+    /**
+     * M4.1: el título parece español (traducción de una web en español). MyAnimeList casi nunca guarda títulos en
+     * español, así que esos se consultan después de los ingleses, romanizados y originales (no se descartan).
+     */
+    fun looksSpanish(title: String): Boolean {
+        if (!isLatin(title)) return false
+        if (title.any { it in "ñÑ¿¡" }) return true
+        val w = words(title)
+        if (w.isEmpty()) return false
+        val es = w.count { it in SPANISH_WORDS }
+        val en = w.count { it in ENGLISH_WORDS }
+        val accents = Regex("[áéíóúÁÉÍÓÚ]").containsMatchIn(title)
+        return (es >= 2 && es > en) || (accents && es >= 1 && en == 0)
+    }
 }
+
+/** M4.1: un título conocido de la obra y de dónde salió (para el diagnóstico). */
+data class KnownTitle(val text: String, val from: String)
 
 /** Qué se sabe de la obra de la Biblioteca para compararla con cada candidata. */
 data class WorkFacts(
@@ -147,6 +190,10 @@ data class IdVerdict(
     val best: IdCandidate?,
     val candidates: List<IdCandidate>,
     val reason: String,
+    /** M4.1: hay varias obras con el mismo título y nada las distingue. */
+    val multiple: Boolean = false,
+    /** M4.1: resultados que no se tuvieron en cuenta y por qué (para el diagnóstico). */
+    val discarded: List<Pair<MalEntry, String>> = emptyList(),
 )
 
 /**
@@ -162,21 +209,27 @@ object IdentityScorer {
         var novelsOnly = false
         // Rechazadas por el usuario con el mismo título: no se proponen, pero la duda sigue (no se vincula sola otra).
         var rejectedExact = 0
+        val discarded = mutableListOf<Pair<MalEntry, String>>()
         val candidates = results.distinctBy { it.id }.mapNotNull { entry ->
             val names = (listOf(entry.title) + entry.altTitles).filter { it.isNotBlank() }
             val exact = names.any { TitleKeys.exact(it) in exactKeys }
             if (entry.id in facts.rejected) {
                 if (exact && !entry.isNovel) rejectedExact++
+                discarded += entry to "La rechazaste para esta obra"
                 return@mapNotNull null
             }
             val loose = !exact && names.any { n ->
                 looseByKey[TitleKeys.loose(n)]?.any { mine -> TitleKeys.markers(mine) == TitleKeys.markers(n) } == true
             }
             val external = entry.id in facts.externalIds
-            if (!exact && !loose && !external) return@mapNotNull null
+            if (!exact && !loose && !external) {
+                discarded += entry to "Ningún título coincide"
+                return@mapNotNull null
+            }
             // Una novela (o algo que no es un cómic) nunca es la obra que se lee en Shiori.
             if (entry.isNovel || !CoverCompat.malAccepts(entry.mediaType)) {
                 novelsOnly = true
+                discarded += entry to "Es ${entry.mediaType ?: "otro formato"} (no es la obra que lees)"
                 return@mapNotNull null
             }
             val reasons = mutableListOf<String>()
@@ -204,28 +257,29 @@ object IdentityScorer {
             return IdVerdict(
                 IdConfidence.NONE, null, emptyList(),
                 if (novelsOnly) "En MyAnimeList solo aparece una novela con ese título (no es la obra que lees)." else "No se encontró en MyAnimeList con ninguno de sus títulos.",
+                discarded = discarded,
             )
         }
         // 1. Otro catálogo da su número y nada lo contradice.
         candidates.filter { it.byExternalId && !it.conflict }.singleOrNull()?.let {
-            return IdVerdict(IdConfidence.HIGH, it, candidates, "MangaDex da su número de MyAnimeList y el título coincide.")
+            return IdVerdict(IdConfidence.HIGH, it, candidates, "Otro catálogo da su número de MyAnimeList y nada lo contradice.", discarded = discarded)
         }
         val clean = candidates.filter { it.exactTitle && !it.conflict }
         val otherExact = candidates.count { it.exactTitle } - clean.size
         // 2. Un único título exacto sin contradicciones (y ninguna otra con el mismo título).
         if (clean.size == 1 && otherExact == 0 && rejectedExact == 0) {
-            return IdVerdict(IdConfidence.HIGH, clean.single(), candidates, "Coincide un título y nada lo contradice.")
+            return IdVerdict(IdConfidence.HIGH, clean.single(), candidates, "Coincide un título y nada lo contradice.", discarded = discarded)
         }
         // 3. Varias con el mismo título: si solo una tiene además los mismos autores, es esa.
         if (clean.size > 1) {
             clean.filter { "Mismos autores" in it.reasons }.singleOrNull()?.let {
-                return IdVerdict(IdConfidence.HIGH, it, candidates, "Hay varias con el mismo título; solo esta tiene los mismos autores.")
+                return IdVerdict(IdConfidence.HIGH, it, candidates, "Hay varias con el mismo título; solo esta tiene los mismos autores.", discarded = discarded)
             }
         }
         // 4. Título casi igual respaldado por los autores (y sin otras candidatas).
         val looseOk = candidates.filter { !it.exactTitle && !it.conflict && "Mismos autores" in it.reasons }
         if (clean.isEmpty() && otherExact == 0 && looseOk.size == 1 && candidates.size == 1) {
-            return IdVerdict(IdConfidence.HIGH, looseOk.single(), candidates, "Título casi igual y mismos autores.")
+            return IdVerdict(IdConfidence.HIGH, looseOk.single(), candidates, "Título casi igual y mismos autores.", discarded = discarded)
         }
         val why = when {
             rejectedExact > 0 && clean.size == 1 -> "Descartaste otra con el mismo título: confirma si es esta."
@@ -233,7 +287,7 @@ object IdentityScorer {
             candidates.any { it.conflict } -> "El título coincide, pero hay datos que no cuadran (${candidates.first().reasons.filter { it.startsWith("Autores") || it.startsWith("Otro") }.joinToString(", ").ifEmpty { "otra candidata" }})."
             else -> "El título se parece, pero no es igual: confírmalo tú."
         }
-        return IdVerdict(IdConfidence.MEDIUM, candidates.first(), candidates, why)
+        return IdVerdict(IdConfidence.MEDIUM, candidates.first(), candidates, why, multiple = clean.size > 1, discarded = discarded)
     }
 
     private fun key(lang: String) = if (lang.startsWith("zh")) "zh" else lang.substringBefore('-')
@@ -256,17 +310,111 @@ data class MalIdentifyEntity(
     val checkedAt: Long,
     /** Números de MyAnimeList que el usuario rechazó para esta obra (separados por «|»). */
     val rejected: String = "",
+    /**
+     * M4.1: versión del motor que lo guardó. Lo guardado por el de M4 (0) no vale como «no encontrada»: aquel
+     * podía dar por buscada una obra sin haber probado todos sus títulos (se vuelve a buscar).
+     */
+    @androidx.room.ColumnInfo(defaultValue = "0") val engine: Int = 0,
+    /** M4.1: consultas ya hechas («servicio:texto», separadas por «\n»): una búsqueda incompleta sigue por las demás. */
+    @androidx.room.ColumnInfo(defaultValue = "''") val queried: String = "",
+    /** M4.1: el diagnóstico de la última búsqueda (JSON de [IdDiagnostic]; sin datos de la cuenta). */
+    @androidx.room.ColumnInfo(defaultValue = "''") val diagnostic: String = "",
 ) {
-    val statusOf: IdStatus get() = IdStatus.entries.firstOrNull { it.name == status } ?: IdStatus.NOT_FOUND
+    val statusOf: IdStatus get() = IdStatus.entries.firstOrNull { it.name == status } ?: IdStatus.ERROR
     val candidateIds: List<Int> get() = candidates.split('|').mapNotNull { it.toIntOrNull() }
     val rejectedIds: Set<Int> get() = rejected.split('|').mapNotNull { it.toIntOrNull() }.toSet()
+    val queriedKeys: Set<String> get() = queried.split('\n').filter { it.isNotBlank() }.toSet()
+    val diagnosis: IdDiagnostic? get() = IdDiagnostic.parse(diagnostic)
 }
 
+/**
+ * M4.1: el resultado de identificar una obra. Una búsqueda que no pudo terminar (sin conexión, límite del servicio,
+ * consultas pendientes) nunca se da por «sin coincidencias».
+ */
 enum class IdStatus(val label: String) {
     LINKED("Vinculada"),
-    TO_CONFIRM("Pendiente de confirmar"),
-    NOT_FOUND("No encontrada"),
-    ERROR("Error al buscar"),
+    TO_CONFIRM("Coincidencia probable"),
+    MULTIPLE("Varias candidatas"),
+    NOT_FOUND("Sin coincidencias"),
+    INCOMPLETE("Búsqueda incompleta"),
+    INSUFFICIENT("Información insuficiente"),
+    CONNECTION("Error de conexión"),
+    RATE_LIMITED("Límite temporal del servicio"),
+    ERROR("Error al identificar"),
+    CONFLICT("Conflicto de vinculación"),
+    ;
+
+    /** Hay candidatas y hace falta que elijas. */
+    val needsChoice: Boolean get() = this == TO_CONFIRM || this == MULTIPLE
+
+    /** La búsqueda no terminó: se puede reanudar (no es un resultado). */
+    val unfinished: Boolean get() = this == INCOMPLETE || this == CONNECTION || this == RATE_LIMITED || this == ERROR
+}
+
+/** M4.1: diagnóstico de una identificación, para saber por qué una obra no se vinculó (se puede copiar). */
+@kotlinx.serialization.Serializable
+data class IdDiagnostic(
+    val at: Long = 0,
+    /** Títulos conocidos y de dónde salieron. */
+    val titles: List<Item> = emptyList(),
+    /** Consultas hechas (servicio, texto, resultado, si fue de la caché). */
+    val queries: List<Query> = emptyList(),
+    /** Títulos que quedaron por consultar. */
+    val pending: List<String> = emptyList(),
+    val candidates: List<Candidate> = emptyList(),
+    val notes: List<String> = emptyList(),
+    val requests: Int = 0,
+    val result: String = "",
+) {
+    @kotlinx.serialization.Serializable
+    data class Item(val text: String, val from: String)
+
+    @kotlinx.serialization.Serializable
+    data class Query(val service: String, val text: String, val outcome: String, val cached: Boolean = false)
+
+    @kotlinx.serialization.Serializable
+    data class Candidate(val malId: Int, val title: String, val verdict: String)
+
+    fun encode(): String = JSON.encodeToString(serializer(), this)
+
+    /** El diagnóstico en texto, para copiarlo (sin datos de la cuenta, tokens ni correos). */
+    fun toText(workTitle: String, status: IdStatus?): String = buildString {
+        appendLine("Diagnóstico de identificación en MyAnimeList — $workTitle")
+        status?.let { appendLine("Resultado: ${it.label}") }
+        if (result.isNotBlank()) appendLine("Motivo: $result")
+        if (at > 0) appendLine("Fecha: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(java.util.Date(at))}")
+        appendLine("Peticiones: $requests")
+        appendLine()
+        appendLine("Títulos conocidos (${titles.size}):")
+        titles.forEach { appendLine("  • ${it.text} — ${it.from}") }
+        if (queries.isNotEmpty()) {
+            appendLine()
+            appendLine("Consultas (${queries.size}):")
+            queries.forEach { appendLine("  • ${it.service}: «${it.text}» → ${it.outcome}${if (it.cached) " (caché)" else ""}") }
+        }
+        if (pending.isNotEmpty()) {
+            appendLine()
+            appendLine("Pendientes de consultar (${pending.size}):")
+            pending.forEach { appendLine("  • $it") }
+        }
+        if (candidates.isNotEmpty()) {
+            appendLine()
+            appendLine("Candidatas:")
+            candidates.forEach { appendLine("  • ${it.malId} «${it.title}» → ${it.verdict}") }
+        }
+        if (notes.isNotEmpty()) {
+            appendLine()
+            appendLine("Notas:")
+            notes.forEach { appendLine("  • $it") }
+        }
+    }.trimEnd()
+
+    companion object {
+        private val JSON = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = false }
+
+        fun parse(raw: String?): IdDiagnostic? =
+            raw?.takeIf { it.isNotBlank() }?.let { runCatching { JSON.decodeFromString(serializer(), it) }.getOrNull() }
+    }
 }
 
 @Dao

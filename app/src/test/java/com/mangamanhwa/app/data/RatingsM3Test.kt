@@ -406,9 +406,9 @@ class RatingsM3Test {
             }
             close()
         }
-        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26).build()
+        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27).build()
         try {
-            assertEquals(26, migrated.openHelper.readableDatabase.version) // la versión actual (M4: colecciones, 25→26)
+            assertEquals(27, migrated.openHelper.readableDatabase.version) // la versión actual (M4.1: columnas del motor de identificación, 26→27)
             assertTrue(migrated.progressDao().get("c1")!!.completed)
             assertEquals("nota", migrated.bookmarkDao().all().single().note)
             assertTrue(migrated.ratingDao().all().isEmpty())

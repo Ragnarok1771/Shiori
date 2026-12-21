@@ -494,9 +494,9 @@ class ReviewsRemovalM3Test {
             }
             close()
         }
-        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26).build()
+        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27).build()
         try {
-            assertEquals(26, migrated.openHelper.readableDatabase.version) // la versión actual (M4: colecciones, 25→26)
+            assertEquals(27, migrated.openHelper.readableDatabase.version) // la versión actual (M4.1: columnas del motor de identificación, 26→27)
             val link = migrated.malLinkDao().get("w:1")!!
             assertEquals(42, link.malId)
             assertEquals(8, link.malScore)

@@ -37,6 +37,9 @@ interface ReadingProviders {
      */
     suspend fun mangaDexTitles(query: String): List<MdLookup> = emptyList()
 
+    /** M4.1: como [mangaDexTitles], pero un fallo de MangaDex se avisa (la identificación queda incompleta, no «sin coincidencias»). */
+    suspend fun mangaDexTitlesOrFail(query: String): List<MdLookup> = mangaDexTitles(query)
+
     /** Fuentes de las extensiones, primero las más usadas (sin las +18 si no están permitidas). */
     suspend fun extensionSources(): List<SourceInfo>
 
@@ -62,6 +65,8 @@ class RepositoryProviders(private val repository: MangaRepository) : ReadingProv
     override suspend fun mangaDexLookup(titles: List<String>): MdLookup? = quiet { repository.findOnMangaDexByTitle(titles) }
 
     override suspend fun mangaDexTitles(query: String): List<MdLookup> = quiet { repository.lookupOnMangaDex(query) }.orEmpty()
+
+    override suspend fun mangaDexTitlesOrFail(query: String): List<MdLookup> = repository.lookupOnMangaDex(query, limit = 10)
 
     override suspend fun extensionSources(): List<SourceInfo> = quiet { repository.extensionSourcesByUse() }.orEmpty()
 

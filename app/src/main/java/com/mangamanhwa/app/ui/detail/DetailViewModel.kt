@@ -655,18 +655,22 @@ class DetailViewModel(
             remote.update { it.copy(malSearching = true, malError = null, malNotice = null) }
             runCatching { sync.identifyNow(mangaId) }
                 .onSuccess { r ->
+                    val failed = r.status.unfinished && r.status != com.mangamanhwa.app.data.mal.IdStatus.INCOMPLETE
                     val notice = when (r.status) {
                         com.mangamanhwa.app.data.mal.IdStatus.LINKED -> if (r.alreadyLinked) "La obra ya estaba vinculada." else "Coincidencia encontrada y vinculada: ${r.message}"
-                        com.mangamanhwa.app.data.mal.IdStatus.TO_CONFIRM -> "Varias coincidencias posibles: elige la correcta de la lista (${r.message})"
+                        com.mangamanhwa.app.data.mal.IdStatus.TO_CONFIRM -> "Coincidencia probable: confírmala o elige otra de la lista (${r.message})"
+                        com.mangamanhwa.app.data.mal.IdStatus.MULTIPLE -> "Varias coincidencias posibles: elige la correcta de la lista (${r.message})"
                         com.mangamanhwa.app.data.mal.IdStatus.NOT_FOUND -> "Sin coincidencias con ningún título conocido. ${r.message} Puede que aún no esté en MyAnimeList: se volverá a mirar más adelante. También puedes buscar a mano por título, número o enlace."
-                        com.mangamanhwa.app.data.mal.IdStatus.ERROR -> null
+                        com.mangamanhwa.app.data.mal.IdStatus.INCOMPLETE -> "${r.message} Vuelve a tocar «Volver a buscar coincidencias» para seguir."
+                        com.mangamanhwa.app.data.mal.IdStatus.INSUFFICIENT, com.mangamanhwa.app.data.mal.IdStatus.CONFLICT -> r.message
+                        else -> null
                     }
                     remote.update {
                         it.copy(
                             malSearching = false,
-                            malResults = r.candidates.takeIf { r.status == com.mangamanhwa.app.data.mal.IdStatus.TO_CONFIRM },
+                            malResults = r.candidates.takeIf { r.status.needsChoice },
                             malNotice = notice,
-                            malError = r.message.takeIf { r.status == com.mangamanhwa.app.data.mal.IdStatus.ERROR },
+                            malError = r.message.takeIf { failed },
                         )
                     }
                 }
@@ -678,13 +682,18 @@ class DetailViewModel(
     fun malLink(entry: MalEntry, alias: String? = null) {
         val sync = mal ?: return
         remote.update { it.copy(malResults = null) }
-        viewModelScope.launch { runCatching { sync.link(mangaId, entry, alias) } }
+        viewModelScope.launch {
+            // M4.1: un conflicto (ese número ya es de otra obra de la Biblioteca) se explica, no se pierde en silencio.
+            runCatching { sync.link(mangaId, entry, alias) }.onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; remote.update { it.copy(malError = e.toUserMessage()) } }
+        }
     }
 
     /** La entrada propuesta (coincidencia dudosa) es la buena: se vincula y se añade a la lista. */
     fun confirmMalProposal() {
         val sync = mal ?: return
-        viewModelScope.launch { runCatching { sync.confirmProposal(mangaId) } }
+        viewModelScope.launch {
+            runCatching { sync.confirmProposal(mangaId) }.onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; remote.update { it.copy(malError = e.toUserMessage()) } }
+        }
     }
 
     /** La entrada propuesta no es esta obra: no se vuelve a proponer. */

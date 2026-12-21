@@ -106,7 +106,10 @@ class MalSync(
     private val works get() = repository.works
 
     /** M4: identifica las obras en el catálogo de MyAnimeList con todos sus títulos (ver [MalIdentifier]). */
-    val identifier = MalIdentifier(db, repository, search = { client.search(it) }, byId = { client.byId(it) }, spacingMs = spacingMs)
+    val identifier = MalIdentifier(
+        db, repository, search = { client.search(it) }, byId = { client.byId(it) }, spacingMs = spacingMs,
+        mangaDex = { providers.mangaDexTitlesOrFail(it) },
+    )
 
     /** Vínculo de la obra [id] (identidad o referencia). */
     fun observeLink(id: String): Flow<MalLinkEntity?> = works.observeWorkId(id).flatMapLatest { workId ->
@@ -194,10 +197,16 @@ class MalSync(
     suspend fun link(id: String, entry: MalEntry, alias: String? = null) {
         val account = account()
         val workId = works.ensure(id, entry.title)
+        // Elegida a mano: pasa a ser su número de MyAnimeList preferido. M4.1: antes se ignoraba si ese número ya era
+        // de otra obra (quedaba un vínculo sin identidad). Si la otra ya no está en la Biblioteca, lo eliges tú: pasa
+        // a esta; si está, no se cambia nada y se explica el conflicto.
+        if (!works.attach(workId, MalIds.of(entry.id), prefer = true)) {
+            val other = works.workIdOf(MalIds.of(entry.id))
+            if (other != null && db.libraryDao().get(other) != null) throw IllegalStateException(identifier.conflictMessage(entry))
+            works.reassign(workId, MalIds.of(entry.id))
+        }
         // El vínculo anterior (si lo había) se sustituye; lo leído en Shiori se envía a la cuenta (dirty).
         dao.upsert(MalLinkEntity(workId, entry.id, entry.title, entry.chaptersRead, System.currentTimeMillis(), dirty = true, account = account))
-        // Elegida a mano: pasa a ser su número de MyAnimeList preferido.
-        works.attach(workId, MalIds.of(entry.id), prefer = true)
         val now = System.currentTimeMillis()
         val titles = (listOf(entry.title) + entry.altTitles).filter { it.isNotBlank() }
             .map { WorkTitleEntity(workId, TitleQueries.norm(it), it, WorkTitleEntity.MAL, now) }
@@ -265,6 +274,15 @@ class MalSync(
             return listOfNotNull(client.byId(byNumber)).map { MalCandidate(it, "Por su número en MyAnimeList ($byNumber)") }
         }
         val workId = id?.let { works.workIdOf(it) }
+        // M4.1: una obra de la Biblioteca se busca con el mismo motor que la identificación automática y la revisión
+        // (todos sus títulos, la ficha completa de la fuente, MangaDex y MangaUpdates), empezando por lo escrito.
+        if (workId != null && db.libraryDao().get(workId) != null) {
+            val (best, rest) = identifier.candidates(workId, text, knownTitles)
+            // Sin el +18 activado no se proponen obras que MyAnimeList marca como +18 (si lo indica).
+            val allowed = { e: MalEntry -> nsfw || e.nsfw == null || e.nsfw == "white" }
+            return best.filter { allowed(it.entry) }.map { MalCandidate(it.entry, it.reasons.joinToString(" · ")) } +
+                rest.filter(allowed).map { MalCandidate(it, "") }
+        }
         // Los títulos guardados (alias, de MyAnimeList) y los que da la fuente de la obra: no hace falta MangaDex.
         val saved = (workId?.let { db.workTitleDao().of(it) }.orEmpty().map { it.title } + knownTitles)
             .map { it.trim() }.filter { it.isNotEmpty() }.distinctBy(TitleQueries::norm)
@@ -1149,7 +1167,7 @@ class MalSync(
         val withMal = malRefs.mapTo(HashSet()) { it.workId }
         val account = client.knownAccountId
         val mine = links.filter { it.account == account }.associateBy { it.mangaId }
-        val doubtful = identified.filter { it.statusOf == IdStatus.TO_CONFIRM }.mapTo(HashSet()) { it.workId }
+        val doubtful = identified.filter { it.statusOf.needsChoice }.mapTo(HashSet()) { it.workId }
         val linked = ids.count { it in withMal || (mine[it]?.malId ?: 0) > 0 }
         val toConfirm = ids.count { id ->
             id !in withMal && (mine[id]?.malId ?: 0) <= 0 && (id in doubtful || (mine[id]?.proposedMalId ?: 0) > 0)
@@ -1207,13 +1225,16 @@ class MalSync(
                     _linkReview.update { s ->
                         when (outcome.status) {
                             IdStatus.LINKED -> s.copy(done = s.done + 1, linked = s.linked + item)
-                            IdStatus.TO_CONFIRM -> s.copy(done = s.done + 1, toConfirm = s.toConfirm + item)
+                            IdStatus.TO_CONFIRM, IdStatus.MULTIPLE -> s.copy(done = s.done + 1, toConfirm = s.toConfirm + item)
                             IdStatus.NOT_FOUND -> s.copy(done = s.done + 1, notFound = s.notFound + item)
-                            IdStatus.ERROR -> s.copy(done = s.done + 1, errors = s.errors + item)
+                            IdStatus.INCOMPLETE, IdStatus.RATE_LIMITED -> s.copy(done = s.done + 1, incomplete = s.incomplete + item)
+                            IdStatus.INSUFFICIENT -> s.copy(done = s.done + 1, insufficient = s.insufficient + item)
+                            IdStatus.CONFLICT -> s.copy(done = s.done + 1, conflicts = s.conflicts + item)
+                            IdStatus.ERROR, IdStatus.CONNECTION -> s.copy(done = s.done + 1, errors = s.errors + item)
                         }
                     }
-                    // MyAnimeList pide esperar: se para (sin insistir) y se puede reanudar más tarde.
-                    if (outcome.status == IdStatus.ERROR && "esperar" in outcome.message) {
+                    // MyAnimeList pide esperar: se para (sin insistir) y se puede reanudar más tarde por donde iba.
+                    if (outcome.status == IdStatus.RATE_LIMITED) {
                         _linkReview.update { it.copy(stopped = "MyAnimeList pide esperar: revisión detenida. Reanúdala en unos minutos.") }
                         break
                     }
@@ -1393,7 +1414,8 @@ class MalSync(
         }
         // M4: identificación con todos los títulos conocidos, verificación y niveles de confianza (MalIdentifier).
         val outcome = identifier.identify(entry.mangaId)
-        if (outcome.status == IdStatus.ERROR) return null
+        // Una búsqueda que no terminó no es «no encontrada»: no se guarda un vínculo vacío.
+        if (outcome.status.unfinished) return null
         return linkFromIdentity(entry.mangaId, entry.title, account)
     }
 
@@ -1409,7 +1431,7 @@ class MalSync(
         // malId = 0 y se perdían los capítulos sin enviar, el estado sincronizado y «quitada de tu lista».
         val existing = dao.get(workId)
         if (existing != null && existing.malId > 0) return existing
-        if (existing != null && db.malIdentifyDao().get(workId)?.statusOf == IdStatus.ERROR) return existing
+        if (existing != null && db.malIdentifyDao().get(workId)?.statusOf?.unfinished == true) return existing
         works.malRef(workId)?.let { id ->
             val known = dao.get(workId)?.takeIf { it.malId == id && it.account == account }
             return known ?: MalLinkEntity(workId, id, db.malIdentifyDao().get(workId)?.malTitle?.ifBlank { null } ?: title, 0, now, account = account)
@@ -1417,7 +1439,7 @@ class MalSync(
         }
         val record = db.malIdentifyDao().get(workId)
         val rejected = dao.get(workId)?.proposedMalId?.takeIf { it < 0 }
-        val proposal = record?.takeIf { it.statusOf == IdStatus.TO_CONFIRM && it.malId > 0 && -it.malId != rejected }
+        val proposal = record?.takeIf { it.statusOf.needsChoice && it.malId > 0 && -it.malId != rejected }
         val link = MalLinkEntity(
             workId, 0, proposal?.malTitle.orEmpty(), 0, now, account = account,
             proposedMalId = proposal?.malId ?: rejected ?: 0,
@@ -1552,6 +1574,12 @@ data class LinkReviewState(
     val toConfirm: List<ReviewItem> = emptyList(),
     val notFound: List<ReviewItem> = emptyList(),
     val errors: List<ReviewItem> = emptyList(),
+    /** M4.1: búsquedas que no terminaron (quedan títulos por consultar o MyAnimeList pidió esperar). */
+    val incomplete: List<ReviewItem> = emptyList(),
+    /** M4.1: solo se conocen títulos en español y ningún catálogo da el original. */
+    val insufficient: List<ReviewItem> = emptyList(),
+    /** M4.1: la coincidencia ya está vinculada a otra obra (no se cambió nada). */
+    val conflicts: List<ReviewItem> = emptyList(),
     val finished: Boolean = false,
     /** Por qué se detuvo antes de terminar (cancelada, sin conexión, otra cuenta…). */
     val stopped: String? = null,

@@ -218,16 +218,52 @@ class BackupM4Test {
             }
             close()
         }
-        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_25_26).build()
+        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27).build()
         try {
             assertEquals(DATABASE_VERSION, migrated.openHelper.readableDatabase.version)
-            assertEquals(26, DATABASE_VERSION)
+            // M4.1 añade la v27 (solo columnas en mal_identify): la cadena 25 → 26 → 27 sigue sin tocar datos.
+            assertEquals(27, DATABASE_VERSION)
             assertEquals("https://example.org/c.jpg", migrated.libraryDao().get("w:1")!!.coverUrl)
             assertTrue(migrated.progressDao().get("c1")!!.completed)
             assertTrue(migrated.collectionDao().all().isEmpty())
             assertTrue(migrated.coverDao().manual().isEmpty())
             val id = CollectionStore(migrated).create("Prueba", CollectionKind.MANUAL)
             assertEquals(1, CollectionStore(migrated).addWorks(id, listOf("w:1")))
+        } finally {
+            migrated.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    // ---- Migración 26 → 27 (M4.1): solo añade columnas a mal_identify; lo de M4 queda como «motor 0» ----
+
+    @Test fun migration26To27OnlyAddsColumns() = runBlocking {
+        val name = "migration-v27-test.db"
+        context.deleteDatabase(name)
+        Room.databaseBuilder(context, AppDatabase::class.java, name).build().apply {
+            libraryDao().upsert(LibraryEntity("w:1", "Obra Uno", null, "ko", ReadingStatus.READING.name, 1, 1))
+            openHelper.writableDatabase.apply {
+                // La tabla tal como la creó la v26.
+                execSQL("DROP TABLE mal_identify")
+                execSQL(
+                    "CREATE TABLE IF NOT EXISTS `mal_identify` (`workId` TEXT NOT NULL, `status` TEXT NOT NULL, `malId` INTEGER NOT NULL, " +
+                        "`malTitle` TEXT NOT NULL, `candidates` TEXT NOT NULL, `reason` TEXT NOT NULL, `titlesKey` TEXT NOT NULL, " +
+                        "`checkedAt` INTEGER NOT NULL, `rejected` TEXT NOT NULL, PRIMARY KEY(`workId`))",
+                )
+                execSQL("INSERT INTO mal_identify VALUES ('w:1', 'NOT_FOUND', 0, '', '', 'Sin coincidencias', 'k', 5, '77')")
+                version = 26
+            }
+            close()
+        }
+        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_26_27).build()
+        try {
+            assertEquals(27, migrated.openHelper.readableDatabase.version)
+            val old = migrated.malIdentifyDao().get("w:1")!!
+            assertEquals("NOT_FOUND", old.status)
+            assertEquals("77", old.rejected)
+            assertEquals(0, old.engine)
+            assertEquals("", old.queried)
+            assertEquals("Obra Uno", migrated.libraryDao().get("w:1")!!.title)
         } finally {
             migrated.close()
             context.deleteDatabase(name)

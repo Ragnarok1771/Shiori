@@ -763,6 +763,9 @@ class MangaRepository(
         else -> mangaCache[id]
     }
 
+    /** M4.1: como [cachedManga], pero solo una ficha completa (un resultado de búsqueda de extensión no trae la descripción). */
+    fun cachedDetails(id: String): Manga? = if (ExtIds.isExt(id)) extensions.cachedDetails(id) else cachedManga(id)
+
     /**
      * Lo que se guardó de una obra (en la biblioteca o, si se quitó, en su identidad), por si la fuente
      * no lo devuelve. Su id es la referencia pedida, su fuente activa o, sin fuente, su identidad.

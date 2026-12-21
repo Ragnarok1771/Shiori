@@ -1,0 +1,439 @@
+package com.mangamanhwa.app.data
+
+import android.content.Context
+import androidx.room.Room
+import com.mangamanhwa.app.data.extensions.ExtensionCatalog
+import com.mangamanhwa.app.data.extensions.ExtensionManager
+import com.mangamanhwa.app.data.extensions.ExtensionRepoClient
+import com.mangamanhwa.app.data.local.AppDatabase
+import com.mangamanhwa.app.data.local.LibraryEntity
+import com.mangamanhwa.app.data.mal.AltTitleParser
+import com.mangamanhwa.app.data.mal.IdStatus
+import com.mangamanhwa.app.data.mal.MalClient
+import com.mangamanhwa.app.data.mal.MalIdentifier
+import com.mangamanhwa.app.data.mal.MalIdentifyEntity
+import com.mangamanhwa.app.data.mal.MalSync
+import com.mangamanhwa.app.data.meta.MangaUpdatesApi
+import com.mangamanhwa.app.data.remote.MangaDexApi
+import com.mangamanhwa.app.data.works.TitleQueries
+import com.mangamanhwa.app.data.works.WorkTitleEntity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.util.Collections
+
+/**
+ * M4.1 §2 y §13 (1–12): el motor nuevo de identificación con MyAnimeList, de principio a fin (obra de la Biblioteca →
+ * títulos reunidos → puentes MangaDex/MangaUpdates → MyAnimeList → estado guardado). MyAnimeList, MangaDex y
+ * MangaUpdates están simulados (sin red); la base de datos es real (en memoria). El caso de la revisión en el teléfono
+ * aparece solo como datos de ejemplo: la app no tiene ninguna excepción por título.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class MalIdentifyM41Test {
+    private val context: Context = RuntimeEnvironment.getApplication()
+    private val json = Json { ignoreUnknownKeys = true }
+    private lateinit var db: AppDatabase
+
+    /** Lo que se intentó cambiar en la lista de MyAnimeList (debe quedar vacío). */
+    private val patches = Collections.synchronizedList(mutableListOf<String>())
+    private val searches = Collections.synchronizedList(mutableListOf<String>())
+    private val searchByQuery = HashMap<String, String>()
+    private val byId = HashMap<Int, String>()
+    private var onSearch: (() -> Unit)? = null
+    private var searchCode = 200
+    private val mdByTitle = HashMap<String, String>()
+    private val mdById = HashMap<String, String>()
+    private val mdQueries = Collections.synchronizedList(mutableListOf<String>())
+    private var mdDown = false
+    private val muByTitle = HashMap<String, String>()
+    private val muSeries = HashMap<Long, String>()
+    private val muQueries = Collections.synchronizedList(mutableListOf<String>())
+
+    private fun respond(request: okhttp3.Request, code: Int, body: String = "") = Response.Builder().request(request)
+        .protocol(Protocol.HTTP_1_1).code(code).message(if (code == 200) "OK" else "No")
+        .body(body.toResponseBody("application/json".toMediaType())).build()
+
+    private val http = OkHttpClient.Builder().addInterceptor { chain ->
+        val request = chain.request()
+        val url = request.url
+        val path = url.encodedPath
+        if (url.host == "mu.test") {
+            return@addInterceptor when {
+                path.endsWith("/series/search") -> {
+                    val buffer = okio.Buffer().also { request.body!!.writeTo(it) }
+                    val q = json.parseToJsonElement(buffer.readUtf8()).let { (it as kotlinx.serialization.json.JsonObject)["search"].toString().trim('"') }
+                    muQueries += q
+                    respond(request, 200, muByTitle[q] ?: """{"results":[]}""")
+                }
+                else -> muSeries[path.substringAfterLast('/').toLong()]?.let { respond(request, 200, it) } ?: respond(request, 404)
+            }
+        }
+        val body = when {
+            request.method != "GET" -> {
+                patches += "${request.method} $path"
+                "{}"
+            }
+            path.endsWith("/users/@me/mangalist") -> """{"data":[]}"""
+            path.endsWith("/users/@me") -> """{"id":1,"name":"lector"}"""
+            path == "/manga" && url.queryParameter("title") != null -> {
+                val t = url.queryParameter("title")!!
+                mdQueries += t
+                if (mdDown) return@addInterceptor respond(request, 503)
+                mdByTitle[t] ?: """{"result":"ok","data":[],"total":0}"""
+            }
+            // La ficha de la fuente (MangaDex): la que dé la prueba o, si no, una mínima sin otros títulos.
+            path.startsWith("/manga/") -> path.removePrefix("/manga/").let { id ->
+                mdById[id] ?: "{\"result\":\"ok\",\"data\":${mdManga(id, "La ficha de la obra $id", emptyList())}}"
+            }
+            path.endsWith("/v2/manga") && searchCode != 200 -> return@addInterceptor respond(request, searchCode)
+            path.endsWith("/v2/manga") -> {
+                val q = url.queryParameter("q").orEmpty()
+                searches += q
+                onSearch?.invoke()
+                searchByQuery[q] ?: """{"data":[]}"""
+            }
+            Regex(".*/v2/manga/(\\d+)$").matches(path) -> byId[url.pathSegments.last().toInt()] ?: return@addInterceptor respond(request, 404, "{}")
+            else -> return@addInterceptor respond(request, 503)
+        }
+        respond(request, 200, body)
+    }.build()
+
+    private lateinit var repository: MangaRepository
+    private lateinit var mal: MalClient
+    private lateinit var sync: MalSync
+
+    @Before fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        context.getSharedPreferences(MalClient.PREFS, Context.MODE_PRIVATE).edit()
+            .putString("access", "a").putString("refresh", "r").putString("user", "lector")
+            .putLong("expires", System.currentTimeMillis() + 3_600_000).commit()
+        val manager = ExtensionManager(context, ExtensionRepoClient(http, json), http).also { it.start() }
+        runBlocking { withTimeout(20_000) { manager.ready.first { it } } }
+        repository = MangaRepository(MangaDexApi(http, json), db, ExtensionCatalog(manager))
+        repository.isOnline = { true }
+        mal = MalClient(context, http, FakeTokenCipher())
+        sync = MalSync(context, mal, db, repository, CoroutineScope(Dispatchers.Unconfined), spacingMs = 0)
+    }
+
+    @After fun tearDown() {
+        db.close()
+        context.getSharedPreferences(MalClient.PREFS, Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    // ---- ayudas ----
+
+    private fun node(id: Int, title: String, type: String = "manhwa", en: String? = null, ja: String? = null, synonyms: List<String> = emptyList()): String {
+        val alt = "{\"synonyms\":[${synonyms.joinToString(",") { "\"$it\"" }}]" + (en?.let { ",\"en\":\"$it\"" } ?: "") + (ja?.let { ",\"ja\":\"$it\"" } ?: "") + "}"
+        return "{\"id\":$id,\"title\":\"$title\",\"media_type\":\"$type\",\"alternative_titles\":$alt,\"authors\":[]}"
+    }
+
+    private fun page(vararg nodes: String) = "{\"data\":[${nodes.joinToString(",") { "{\"node\":$it}" }}]}"
+
+    /** Una ficha de MangaDex (la fuente de lectura de la obra): título, otros títulos y, si se da, su número de MyAnimeList. */
+    private fun mdManga(id: String, title: String, alts: List<Pair<String, String>>, lang: String = "ko", malId: Int? = null) =
+        "{\"id\":\"$id\",\"type\":\"manga\",\"attributes\":{\"title\":{\"en\":\"$title\"}," +
+            "\"altTitles\":[${alts.joinToString(",") { (l, t) -> "{\"$l\":\"$t\"}" }}],\"originalLanguage\":\"$lang\"" +
+            (malId?.let { ",\"links\":{\"mal\":\"$it\"}" } ?: "") + "},\"relationships\":[]}"
+
+    private suspend fun add(ref: String, title: String, lang: String = "ko"): String {
+        val workId = repository.works.ensure(ref, title)
+        db.libraryDao().upsert(LibraryEntity(workId, title, null, lang, ReadingStatus.READING.name, 1, 1, sourceId = ref))
+        return workId
+    }
+
+    private suspend fun titles(workId: String, vararg t: String) =
+        db.workTitleDao().upsertAll(t.map { WorkTitleEntity(workId, TitleQueries.norm(it), it, WorkTitleEntity.PROVIDER, 1) })
+
+    private suspend fun malOf(workId: String) = repository.works.malRef(workId)
+
+    private suspend fun awaitReview() = withTimeout(60_000) {
+        while (!sync.linkReview.value.finished) delay(20)
+        sync.linkReview.value
+    }
+
+    private val hero = "El héroe de nivel legendario prodigio de la academia"
+    private val heroEn = "The Legendary Hero Is an Academy Honors Student"
+
+    // ---- 1. Español → inglés (el caso de la revisión en el teléfono, como datos de ejemplo) ----
+
+    /** Solo la ficha completa de la fuente trae el nombre en inglés; MyAnimeList no conoce el título en español. */
+    @Test fun t01_spanishTitleIsBridgedByTheFullSourceSheet() = runBlocking {
+        val w = add("md-h1", hero)
+        mdById["md-h1"] = "{\"result\":\"ok\",\"data\":${mdManga("md-h1", hero, listOf("en" to heroEn, "ko" to "전설급 영웅은 아카데미 우등생"))}}"
+        searchByQuery[heroEn] = page(node(177451, "Densetsu-kyuu Eiyuu wa Academy Yuutousei", en = heroEn))
+        val out = sync.identifier.identify(w)
+        assertEquals(out.message, IdStatus.LINKED, out.status)
+        assertEquals(177451, malOf(w))
+        // El inglés se consulta antes que el español (MyAnimeList casi nunca tiene los títulos traducidos).
+        assertEquals(heroEn, searches.first())
+        assertFalse(searches.contains(hero))
+        // El diagnóstico dice de dónde salió cada título y qué se consultó (sin datos de la cuenta).
+        val text = out.diagnostic!!.toText(hero, out.status)
+        assertTrue(text, text.contains(heroEn) && text.contains("MyAnimeList"))
+        assertFalse(text, text.contains("access") || text.contains("lector"))
+    }
+
+    /** Sin ficha de la fuente: MangaDex, buscando en español, da su número de MyAnimeList. */
+    @Test fun t01b_spanishTitleIsBridgedByMangaDexNumber() = runBlocking {
+        val w = add("md-h2", hero)
+        mdByTitle[hero] = "{\"result\":\"ok\",\"data\":[${mdManga("md-x", heroEn, listOf("es-la" to hero), malId = 177451)}],\"total\":1}"
+        byId[177451] = node(177451, "Densetsu-kyuu Eiyuu wa Academy Yuutousei", en = heroEn)
+        val out = sync.identifier.identify(w)
+        assertEquals(out.message, IdStatus.LINKED, out.status)
+        assertEquals(177451, malOf(w))
+        assertTrue(searches.isEmpty())
+    }
+
+    // ---- 2–5. Coreano, japonés, chino y romanizado (como otro título de la obra) ----
+
+    private suspend fun linksBy(ref: String, alt: String, id: Int, lang: String) {
+        val w = add(ref, "Título traducido de la obra $ref", lang)
+        titles(w, alt)
+        searchByQuery[alt] = page(node(id, "Main $id", type = if (lang == "ja") "manga" else if (lang == "zh") "manhua" else "manhwa", ja = alt))
+        val out = sync.identifier.identify(w)
+        assertEquals("$alt: ${out.message}", IdStatus.LINKED, out.status)
+        assertEquals(id, malOf(w))
+    }
+
+    @Test fun t02_korean() = runBlocking { linksBy("k2", "전설급 영웅", 9002, "ko") }
+
+    @Test fun t03_japanese() = runBlocking { linksBy("k3", "転生した英雄", 9003, "ja") }
+
+    @Test fun t04_chinese() = runBlocking { linksBy("k4", "传说级英雄", 9004, "zh") }
+
+    @Test fun t05_romanized() = runBlocking {
+        val w = add("k5", "La espada del rey caído")
+        titles(w, "Ochita Ou no Ken")
+        searchByQuery["Ochita Ou no Ken"] = page(node(9005, "Ochita Ou no Ken"))
+        assertEquals(IdStatus.LINKED, sync.identifier.identify(w).status)
+        assertEquals(9005, malOf(w))
+        assertEquals("Ochita Ou no Ken", searches.first())
+    }
+
+    // ---- 6. La coincidencia está en el quinto título (M4 solo probaba 4) ----
+
+    @Test fun t06_matchAfterTheFourthTitle() = runBlocking {
+        val w = add("k6", "Cuarto Intento de Prueba")
+        titles(w, "Alpha Wrong", "Beta Wrong", "Gamma Wrong", "Delta Wrong", "Epsilon Right")
+        searchByQuery["Epsilon Right"] = page(node(9006, "Epsilon Right"))
+        val out = sync.identifier.identify(w)
+        assertEquals(out.message, IdStatus.LINKED, out.status)
+        assertEquals(9006, malOf(w))
+        assertTrue(searches.indexOf("Epsilon Right") >= 4)
+    }
+
+    // ---- 7. Un resultado de búsqueda en caché no es la ficha completa ----
+
+    @Test fun t07_searchStubIsNotTheFullSheet() = runBlocking {
+        val ref = "ext:123:/obra/1"
+        val stub = Manga(id = ref, title = hero, coverUrl = null, description = "", status = null, year = null, originalLanguage = "ko", genres = emptyList(), authors = emptyList(), sourceName = "Fuente de prueba")
+        val catalog = repository.extensions
+        val cacheField = ExtensionCatalog::class.java.getDeclaredField("mangaCache").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (cacheField.get(catalog) as MutableMap<String, Manga>)[ref] = stub
+        // Un resultado de búsqueda no cuenta como ficha (no trae la descripción con los nombres alternativos)…
+        assertEquals(stub, repository.cachedManga(ref))
+        assertNull(repository.cachedDetails(ref))
+        // …así que la identificación intenta leer la ficha completa; si la fuente no puede, la búsqueda queda
+        // incompleta (se vuelve a intentar), nunca «sin coincidencias» durante una semana.
+        val w = add(ref, hero)
+        val out = sync.identifier.identify(w)
+        assertEquals(out.message, IdStatus.INCOMPLETE, out.status)
+        assertTrue(out.diagnostic!!.notes.any { it.startsWith("No se pudo leer la ficha completa") })
+        // Con la ficha completa en caché sí cuenta.
+        val loaded = ExtensionCatalog::class.java.getDeclaredField("detailsLoaded").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (loaded.get(catalog) as MutableMap<String, Boolean>)[ref] = true
+        assertEquals(stub, repository.cachedDetails(ref))
+    }
+
+    /** Los nombres alternativos de la descripción (formato de las webs en español), sin partir títulos con coma. */
+    @Test fun t07b_altTitlesFromDescriptions() {
+        val desc = "Sinopsis de la obra.\n\nNombres alternativos: 전설급 영웅은 아카데미 우등생, $heroEn, 転生した英雄はアカデミーの優等生"
+        assertEquals(listOf("전설급 영웅은 아카데미 우등생", heroEn, "転生した英雄はアカデミーの優等生"), AltTitleParser.fromDescription(desc))
+        // Una coma que forma parte del título no lo parte.
+        assertEquals(listOf("Love, Death and Robots"), AltTitleParser.fromDescription("Nombres alternativos: Love, Death and Robots"))
+        // La etiqueta sola en su línea y los nombres debajo.
+        assertEquals(listOf("Ochita Ou no Ken", "落ちた王の剣"), AltTitleParser.fromDescription("Títulos alternativos:\nOchita Ou no Ken\n落ちた王の剣\n\nOtra cosa"))
+    }
+
+    // ---- 8. Búsqueda parcial y error de red: sigue por donde iba ----
+
+    @Test fun t08_partialSearchThenNetworkErrorResumes() = runBlocking {
+        val w = add("k8", "Obra Con Muchos Nombres")
+        titles(w, "Name One", "Name Two", "Name Three", "Name Four")
+        onSearch = { if (searches.size == 2) searchCode = 503 }
+        val first = sync.identifier.identify(w)
+        assertEquals(first.message, IdStatus.ERROR, first.status)
+        val saved = db.malIdentifyDao().get(w)!!
+        assertEquals(IdStatus.ERROR, saved.statusOf)
+        assertEquals(2, saved.queriedKeys.count { it.startsWith("mal:") })
+        // Se recupera la conexión: el siguiente intento no repite las dos primeras consultas.
+        searchCode = 200
+        onSearch = null
+        // Los títulos guardados se consultan por orden alfabético: «Name Two» es el último.
+        searchByQuery["Name Two"] = page(node(9008, "Name Two"))
+        val done = searches.toList()
+        val second = sync.identifier.identify(w, force = true)
+        assertEquals("$searches ${second.message}", IdStatus.LINKED, second.status)
+        assertTrue(searches.drop(done.size).none { it in done })
+        assertEquals(9008, malOf(w))
+    }
+
+    @Test fun t08b_rateLimitIsItsOwnStatus() = runBlocking {
+        val w = add("k8b", "Obra Limitada")
+        searchCode = 429
+        val out = sync.identifier.identify(w)
+        assertEquals(IdStatus.RATE_LIMITED, out.status)
+        assertEquals(IdStatus.RATE_LIMITED, db.malIdentifyDao().get(w)!!.statusOf)
+    }
+
+    // ---- 9. Ausente (búsqueda completa) frente a incompleta ----
+
+    @Test fun t09_absentVersusIncomplete() = runBlocking {
+        // Todos los títulos consultados sin resultado: «sin coincidencias» (búsqueda completa).
+        val a = add("k9a", "Nothing Here")
+        assertEquals(IdStatus.NOT_FOUND, sync.identifier.identify(a).status)
+        assertTrue(db.malIdentifyDao().get(a)!!.diagnosis!!.pending.isEmpty())
+        // Más títulos de los que caben en un intento automático: «incompleta», con lo que falta.
+        val b = add("k9b", "Many Names Zero")
+        titles(b, *(1..9).map { "Many Names $it" }.toTypedArray())
+        val out = sync.identifier.identify(b)
+        assertEquals(out.message, IdStatus.INCOMPLETE, out.status)
+        assertTrue(out.diagnostic!!.pending.isNotEmpty())
+        // El siguiente intento (pedido por ti) sigue por los pendientes y termina.
+        assertEquals(IdStatus.NOT_FOUND, sync.identifier.identify(b, force = true).status)
+        assertEquals(10, searches.count { it.startsWith("Many Names") })
+    }
+
+    /** Lo guardado por el motor de M4 como «no encontrada» no se respeta: pudo no probar todos los títulos. */
+    @Test fun t09b_oldNegativesAreInvalidated() = runBlocking {
+        val w = add("k9c", "Old Negative")
+        searchByQuery["Old Negative"] = page(node(9009, "Old Negative"))
+        db.malIdentifyDao().upsert(MalIdentifyEntity(w, IdStatus.NOT_FOUND.name, checkedAt = System.currentTimeMillis(), engine = 0))
+        val out = sync.identifier.identify(w)
+        assertFalse(out.cached)
+        assertEquals(IdStatus.LINKED, out.status)
+    }
+
+    @Test fun t09c_mangaDexDownLeavesItIncomplete() = runBlocking {
+        val w = add("k9d", hero)
+        mdDown = true
+        val out = sync.identifier.identify(w)
+        assertEquals(out.message, IdStatus.INCOMPLETE, out.status)
+    }
+
+    /** MangaUpdates da los nombres en otros idiomas cuando MangaDex no la conoce. */
+    @Test fun t09d_mangaUpdatesBridge() = runBlocking {
+        repository.mangaUpdates = MangaUpdatesApi(http, json, "https://mu.test/v1")
+        val w = add("k9e", hero)
+        muByTitle[hero] = """{"results":[{"hit_title":"$hero","record":{"series_id":77,"title":"$heroEn","type":"Manhwa","year":"2023"}}]}"""
+        muSeries[77] = """{"series_id":77,"title":"$heroEn","type":"Manhwa","associated":[{"title":"$hero"},{"title":"전설급 영웅은 아카데미 우등생"}],"authors":[]}"""
+        searchByQuery[heroEn] = page(node(177451, "Densetsu-kyuu Eiyuu wa Academy Yuutousei", en = heroEn))
+        val out = sync.identifier.identify(w)
+        assertEquals(out.message, IdStatus.LINKED, out.status)
+        assertEquals(177451, malOf(w))
+        assertEquals(listOf(hero), muQueries.toList())
+    }
+
+    /** Solo títulos en español y ningún catálogo los relaciona: «información insuficiente», no «sin coincidencias». */
+    @Test fun t09e_insufficient() = runBlocking {
+        val w = add("k9f", "La espada del rey caído en la niebla")
+        val out = sync.identifier.identify(w)
+        assertEquals(out.message, IdStatus.INSUFFICIENT, out.status)
+    }
+
+    // ---- 10. Conflicto de números ----
+
+    @Test fun t10_conflictChangesNothing() = runBlocking {
+        val a = add("k10a", "Tower Conflict")
+        repository.works.attach(a, MalIds.of(9010), prefer = true)
+        val b = add("k10b", "Tower Conflict Again")
+        titles(b, "Tower Conflict")
+        searchByQuery["Tower Conflict"] = page(node(9010, "Tower Conflict"))
+        val out = sync.identifier.identify(b)
+        assertEquals(out.message, IdStatus.CONFLICT, out.status)
+        assertTrue(out.message, out.message.contains("Tower Conflict") && out.message.contains("9010"))
+        assertEquals(9010, malOf(a))
+        assertNull(malOf(b))
+        assertTrue(db.workTitleDao().of(b).none { it.kind == WorkTitleEntity.MAL })
+        // Vincular a mano ese número también avisa sin cambiar nada (la otra obra sigue en la Biblioteca).
+        try {
+            sync.link("k10b", com.mangamanhwa.app.data.mal.MalEntry(9010, "Tower Conflict", emptyList(), null, 0))
+            fail("Debía avisar del conflicto")
+        } catch (e: IllegalStateException) {
+            assertTrue(e.message!!.contains("9010"))
+        }
+        assertEquals(9010, malOf(a))
+        assertNull(db.malLinkDao().get(b)?.takeIf { it.malId == 9010 })
+        // Si la otra obra ya no está en la Biblioteca, elegirlo a mano lo pasa a esta.
+        db.libraryDao().delete(a)
+        sync.link("k10b", com.mangamanhwa.app.data.mal.MalEntry(9010, "Tower Conflict", emptyList(), null, 0))
+        assertEquals(9010, malOf(b))
+    }
+
+    // ---- 11. Vinculaciones manuales conservadas ----
+
+    @Test fun t11_manualLinksAreKept() = runBlocking {
+        val w = add("k11", "Manual Pick")
+        sync.link("k11", com.mangamanhwa.app.data.mal.MalEntry(9011, "Manual Pick (elegida)", emptyList(), null, 0))
+        searchByQuery["Manual Pick"] = page(node(9999, "Manual Pick"))
+        val out = sync.identifier.identify(w, force = true)
+        assertTrue(out.alreadyLinked)
+        assertEquals(9011, malOf(w))
+        assertTrue(searches.isEmpty())
+    }
+
+    // ---- 12. Revisión global: 155 obras, 41 sin vincular (datos ficticios) ----
+
+    @Test fun t12_globalReview155With41Unlinked() = runBlocking {
+        repeat(114) { i ->
+            val w = add("ok$i", "Linked Work $i")
+            repository.works.attach(w, MalIds.of(20_000 + i), prefer = true)
+        }
+        // 41 sin vincular: 25 con el nombre en inglés en su ficha, 10 solo en español, 6 que MyAnimeList no tiene.
+        repeat(25) { i ->
+            val w = add("en$i", "Obra de la biblioteca número $i")
+            titles(w, "English Name $i")
+            searchByQuery["English Name $i"] = page(node(30_000 + i, "English Name $i"))
+        }
+        repeat(10) { i -> add("es$i", "La obra solo en español de la casa $i") }
+        repeat(6) { i -> add("no$i", "Unknown Work $i") }
+        assertTrue(sync.startReview())
+        val r = awaitReview()
+        assertNull(r.stopped)
+        assertEquals(155, r.libraryTotal)
+        assertEquals(41, r.total)
+        assertEquals(41, r.done)
+        assertEquals(25, r.linked.size)
+        assertEquals(10, r.insufficient.size)
+        assertEquals(6, r.notFound.size)
+        assertTrue(r.errors.isEmpty() && r.incomplete.isEmpty() && r.conflicts.isEmpty())
+        // Las 114 ya vinculadas no se tocan; nada se envía a la lista de MyAnimeList.
+        assertEquals(20_000, malOf(repository.works.workIdOf("ok0")!!))
+        assertTrue(patches.toString(), patches.isEmpty())
+        assertEquals(MalIdentifier.ENGINE, db.malIdentifyDao().get(repository.works.workIdOf("no0")!!)!!.engine)
+    }
+}

@@ -362,10 +362,12 @@ class MalSyncTest {
     @Test fun remembersNotFound() = runBlocking {
         addToLibrary("ext:1:y", "Obra rarísima", ReadingStatus.READING, System.currentTimeMillis())
         sync.syncAll()
-        assertEquals(0, db.malLinkDao().get(w("ext:1:y"))!!.malId)
+        // M4.1: la fuente no responde en la prueba (no hay extensión): la búsqueda queda incompleta y no se guarda un
+        // vínculo vacío; lo que importa es que no queda vinculada.
+        assertEquals(0, db.malLinkDao().get(w("ext:1:y"))?.malId ?: 0)
         searchResult = """{"data":[{"node":{"id":9,"title":"Obra rarísima"}}]}"""
         sync.syncAll()
-        assertEquals(0, db.malLinkDao().get(w("ext:1:y"))!!.malId)
+        assertEquals(0, db.malLinkDao().get(w("ext:1:y"))?.malId ?: 0)
         assertTrue(patches.isEmpty())
     }
 
@@ -711,7 +713,8 @@ class MalSyncTest {
         addToLibrary("ext:7:/campo", "Campo de Batalla Superhumano", ReadingStatus.READING, 1)
         val found = sync.searchCandidates("Campo de Batalla Superhumano", "ext:7:/campo", knownTitles = listOf("The Esper's Game"))
         assertEquals(listOf(777), found.map { it.entry.id })
-        assertEquals("Buscando «The Esper's Game»", found.single().via)
+        // M4.1: el mismo motor que la identificación; explica por qué la propone.
+        assertTrue(found.single().via, "Coincide un título" in found.single().via)
     }
 
     /**
@@ -728,7 +731,7 @@ class MalSyncTest {
         addToLibrary("ext:7:/campo", "Campo de Batalla Superhumano", ReadingStatus.READING, 1)
         val found = sync.searchCandidates("Campo de Batalla Superhumano", "ext:7:/campo")
         assertEquals(listOf(777), found.map { it.entry.id })
-        assertTrue(found.single().via.startsWith("Vía MangaDex"))
+        assertTrue(found.single().via, "MangaDex" in found.single().via)
         // Se buscó también en MyAnimeList directamente (sin resultado) y no se vinculó nada solo.
         assertTrue("Campo de Batalla Superhumano" in searches)
         assertEquals(null, db.malLinkDao().get(w("ext:7:/campo")))

@@ -130,6 +130,9 @@ class ExtensionCatalog(private val manager: ExtensionManager) {
 
     fun cached(id: String): Manga? = mangaCache[id]
 
+    /** M4.1: la ficha completa en caché (con descripción y nombres alternativos), no un resultado de búsqueda. */
+    fun cachedDetails(id: String): Manga? = if (detailsLoaded.containsKey(id)) mangaCache[id] else null
+
     /** Fuentes en español de las extensiones activadas (si dos se llaman igual, se añade el idioma). */
     val sources: Flow<List<SourceInfo>> = combine(
         manager.installed, manager.variants, manager.repos, ContentPrefs.adult, manager.health.records,

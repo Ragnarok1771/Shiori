@@ -69,7 +69,8 @@ class MalIdentifyM4Test {
     private val searchByQuery = HashMap<String, String>()
     private val byId = HashMap<Int, String>()
     private var onSearch: (() -> Unit)? = null
-    /** Búsquedas de MangaDex por título → respuesta JSON (lo que no esté, 503). */
+    /** Búsquedas de MangaDex por título → respuesta JSON (lo que no esté, sin resultados). */
+    private var mdDown = false
     private val mdByTitle = HashMap<String, String>()
     private val mdQueries = Collections.synchronizedList(mutableListOf<String>())
     /** Código con el que responde la búsqueda de MyAnimeList (503 = servicio caído). */
@@ -88,8 +89,14 @@ class MalIdentifyM4Test {
             url.encodedPath == "/manga" && url.queryParameter("title") != null -> {
                 val t = url.queryParameter("title")!!
                 mdQueries += t
-                mdByTitle[t] ?: return@addInterceptor Response.Builder().request(request)
+                // M4.1: lo que no esté es «sin resultados» (un MangaDex caído deja la búsqueda incompleta: mdDown).
+                if (mdDown) return@addInterceptor Response.Builder().request(request)
                     .protocol(Protocol.HTTP_1_1).code(503).message("No").body("".toResponseBody()).build()
+                mdByTitle[t] ?: """{"result":"ok","data":[],"total":0}"""
+            }
+            // M4.1: la ficha de la fuente (MangaDex) responde; sin otros títulos (los de cada prueba van en work_titles).
+            url.encodedPath.startsWith("/manga/") -> url.encodedPath.removePrefix("/manga/").let { id ->
+                "{\"result\":\"ok\",\"data\":{\"id\":\"$id\",\"type\":\"manga\",\"attributes\":{\"title\":{\"es\":\"La ficha de la obra $id\"},\"altTitles\":[]},\"relationships\":[]}}"
             }
             url.encodedPath.endsWith("/v2/manga") && searchCode != 200 -> return@addInterceptor Response.Builder().request(request)
                 .protocol(Protocol.HTTP_1_1).code(searchCode).message("No").body("".toResponseBody()).build()
@@ -224,7 +231,8 @@ class MalIdentifyM4Test {
         val w = add("m7", "Horizon")
         searchByQuery["Horizon"] = page(node(104, "Horizon"), node(105, "Horizon"))
         val out = sync.identifier.identify(w)
-        assertEquals(IdStatus.TO_CONFIRM, out.status)
+        // M4.1 §2.6: dos obras con el mismo título y nada que las distinga es «varias coincidencias» (antes «por confirmar»).
+        assertEquals(IdStatus.MULTIPLE, out.status)
         assertNull(malOf(w))
         assertEquals(listOf(104, 105), db.malIdentifyDao().get(w)!!.candidateIds)
     }
@@ -340,7 +348,8 @@ class MalIdentifyM4Test {
         titles(w, "Dos Largo", "Tres Largo", "Cuatro Largo", "Cinco Largo", "Seis Largo", "uno-largo")
         sync.identifier.identify(w)
         val first = searches.size
-        assertTrue("búsquedas $first", first <= 4)
+        // M4.1: un intento automático tiene su límite de consultas (antes 4; ahora 6, y si no basta sigue en el siguiente).
+        assertTrue("búsquedas $first", first <= com.mangamanhwa.app.data.mal.MalIdentifier.AUTOMATIC.mal)
         // Sin repetir títulos equivalentes («Uno Largo» = «uno-largo»).
         assertEquals(searches.map { TitleKeys.exact(it) }.distinct().size, searches.size)
         // Otra vez enseguida: se usa lo guardado (no encontrada, 7 días), sin consultar.
@@ -361,15 +370,16 @@ class MalIdentifyM4Test {
     @Test fun c19_offline() = runBlocking {
         val w = add("m19", "Horizon")
         searchByQuery["Horizon"] = page(node(104, "Horizon"), node(105, "Horizon"))
-        assertEquals(IdStatus.TO_CONFIRM, sync.identifier.identify(w).status)
+        assertEquals(IdStatus.MULTIPLE, sync.identifier.identify(w).status)
         online = false
         val before = searches.size
         val out = sync.identifier.identify(w, force = true)
-        assertEquals(IdStatus.ERROR, out.status)
-        assertTrue(out.message, out.message!!.startsWith("Error de conexión"))
+        // M4.1: sin conexión es su propio estado (no «sin coincidencias» ni un error genérico).
+        assertEquals(IdStatus.CONNECTION, out.status)
+        assertTrue(out.message, out.message.startsWith("Sin conexión"))
         assertEquals(before, searches.size)
-        // Sin conexión no se pierde la candidata por confirmar.
-        assertEquals(IdStatus.TO_CONFIRM, db.malIdentifyDao().get(w)!!.statusOf)
+        // Sin conexión no se pierden las candidatas por elegir.
+        assertEquals(IdStatus.MULTIPLE, db.malIdentifyDao().get(w)!!.statusOf)
     }
 
     @Test fun c20_noUnauthorizedRemoteChanges() = runBlocking {
@@ -427,7 +437,9 @@ class MalIdentifyM4Test {
         searchByQuery["Romaji Taitoru"] = page(node(550, "Romaji Taitoru"))
         val r = sync.identifyNow("r5")
         assertEquals(IdStatus.LINKED, r.status)
-        assertTrue(searches.containsAll(listOf("Título En Español", "English Title Here", "Romaji Taitoru")))
+        // M4.1: los títulos en inglés o romanizados van antes que el traducido al español (MyAnimeList casi nunca lo
+        // tiene); al encontrarla por el romanizado, el español ya no hace falta.
+        assertEquals(listOf("English Title Here", "Romaji Taitoru"), searches.toList())
         assertEquals(550, malOf(w))
     }
 
@@ -532,7 +544,7 @@ class MalIdentifyM4Test {
         searchCode = 503
         val out = sync.identifyNow("m21")
         assertEquals(IdStatus.ERROR, out.status)
-        assertTrue(out.message, out.message.startsWith("Servicio temporalmente no disponible"))
+        assertTrue(out.message, "503" in out.message && "más tarde" in out.message)
         // Queda como consulta fallida (se reintenta en una hora), no como «sin coincidencias» (una semana).
         assertEquals(IdStatus.ERROR, db.malIdentifyDao().get(w)!!.statusOf)
         searchCode = 200
