@@ -1234,7 +1234,7 @@ class MangaRepository(
     /** Fuentes de las extensiones, primero las que más se usan en la biblioteca. */
     suspend fun extensionSourcesByUse(): List<com.mangamanhwa.app.data.extensions.SourceInfo> {
         // Las suspendidas por fallos temporales seguidos no se consultan en búsquedas en muchas fuentes.
-        val all = extensions.sources.first().filter { (!it.adult || ContentPrefs.adult.value) && !extensions.isSuspended(it.id) }
+        val all = (extensions.testSourceList ?: extensions.sources.first()).filter { (!it.adult || ContentPrefs.adult.value) && !extensions.isSuspended(it.id) }
         val use = db.libraryDao().getAll().mapNotNull { e -> e.sourceId?.let { ExtIds.sourceId(it) } }.groupingBy { it }.eachCount()
         return all.sortedByDescending { use[it.id] ?: 0 }
     }

@@ -128,6 +128,9 @@ class ExtensionCatalog(private val manager: ExtensionManager) {
     /** Solo para las pruebas: fuentes falsas en lugar de las de las extensiones. */
     internal var testSources: ((Long) -> CatalogueSource?)? = null
 
+    /** Para las pruebas: la lista de fuentes instaladas (sin instalar extensiones de verdad). */
+    internal var testSourceList: List<SourceInfo>? = null
+
     fun cached(id: String): Manga? = mangaCache[id]
 
     /** M4.1: la ficha completa en caché (con descripción y nombres alternativos), no un resultado de búsqueda. */

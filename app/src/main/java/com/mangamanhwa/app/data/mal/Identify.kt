@@ -472,7 +472,8 @@ object IdentityScorer {
             return IdVerdict(
                 IdConfidence.NONE, null, emptyList(),
                 when {
-                    novelsOnly -> "En MyAnimeList solo aparece una novela con ese título (no es la obra que lees)."
+                    // M4.3 §9: «solo una novela» únicamente si no hubo otros descartes (si no, se dan todos los motivos).
+                    novelsOnly && discarded.all { it.second.startsWith("Es ") } -> "En MyAnimeList solo aparece una novela con ese título (no es la obra que lees)."
                     // M4.2: distinguir «no hay nada» de «hay resultados, pero ninguno es esta obra».
                     // M4.3 §13: todas las que devolvió las habías rechazado tú (no es que no tengan sus títulos).
                     discarded.isNotEmpty() && discarded.all { it.second.startsWith("La rechazaste") } ->

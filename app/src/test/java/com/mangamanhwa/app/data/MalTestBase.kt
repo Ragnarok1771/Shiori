@@ -56,6 +56,7 @@ abstract class MalTestBase {
     protected val patches = Collections.synchronizedList(mutableListOf<String>())
     protected val searches = Collections.synchronizedList(mutableListOf<String>())
     protected val searchByQuery = HashMap<String, String>()
+    protected val pagesAsked = Collections.synchronizedList(mutableListOf<String>())
     protected val byId = HashMap<Int, String>()
     protected var onSearch: (() -> Unit)? = null
     protected var searchCode = 200
@@ -109,9 +110,11 @@ abstract class MalTestBase {
             path.endsWith("/v2/manga") && searchCode != 200 -> return@addInterceptor respond(request, searchCode)
             path.endsWith("/v2/manga") -> {
                 val q = url.queryParameter("q").orEmpty()
-                searches += q
+                val offset = url.queryParameter("offset")
+                // M4.3: las páginas siguientes se piden con «offset» (clave «texto@50»).
+                if (offset == null) searches += q else pagesAsked += "$q@$offset"
                 onSearch?.invoke()
-                searchByQuery[q] ?: """{"data":[]}"""
+                searchByQuery[offset?.let { "$q@$it" } ?: q] ?: """{"data":[]}"""
             }
             Regex(".*/v2/manga/(\\d+)$").matches(path) -> byId[url.pathSegments.last().toInt()] ?: return@addInterceptor respond(request, 404, "{}")
             else -> return@addInterceptor respond(request, 503)
@@ -143,10 +146,18 @@ abstract class MalTestBase {
 
     // ---- ayudas ----
 
-    protected fun node(id: Int, title: String, type: String = "manhwa", en: String? = null, ja: String? = null, synonyms: List<String> = emptyList()): String {
+    protected fun node(
+        id: Int, title: String, type: String = "manhwa", en: String? = null, ja: String? = null, synonyms: List<String> = emptyList(),
+        authors: List<Pair<String, String>> = emptyList(),
+    ): String {
         val alt = "{\"synonyms\":[${synonyms.joinToString(",") { "\"$it\"" }}]" + (en?.let { ",\"en\":\"$it\"" } ?: "") + (ja?.let { ",\"ja\":\"$it\"" } ?: "") + "}"
-        return "{\"id\":$id,\"title\":\"$title\",\"media_type\":\"$type\",\"alternative_titles\":$alt,\"authors\":[]}"
+        val people = authors.joinToString(",") { (first, last) -> "{\"node\":{\"first_name\":\"$first\",\"last_name\":\"$last\"},\"role\":\"Story\"}" }
+        return "{\"id\":$id,\"title\":\"$title\",\"media_type\":\"$type\",\"alternative_titles\":$alt,\"authors\":[$people]}"
     }
+
+    /** M4.3: una página llena de MyAnimeList que dice que hay más. */
+    protected fun pageWithMore(vararg nodes: String) =
+        "{\"data\":[${nodes.joinToString(",") { "{\"node\":$it}" }}],\"paging\":{\"next\":\"https://api.myanimelist.net/v2/manga?offset=50\"}}"
 
     protected fun page(vararg nodes: String) = "{\"data\":[${nodes.joinToString(",") { "{\"node\":$it}" }}]}"
 
