@@ -473,12 +473,14 @@ abstract class AppDatabase : RoomDatabase() {
          * v27 (solo añade columnas; M4.1): el motor nuevo de identificación con MyAnimeList guarda su versión, las
          * consultas ya hechas (una búsqueda incompleta sigue por las demás) y su diagnóstico. Lo guardado por el motor
          * de M4 queda con `engine` = 0 y se vuelve a buscar (no se da por «sin coincidencias»). No borra nada.
+         * `work_tracking.scheduleChange`: el último cambio o pérdida del ritmo de publicación (vacío al empezar).
          */
         val MIGRATION_26_27 = object : Migration(26, 27) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 addColumnIfMissing(db, "mal_identify", "engine", "INTEGER NOT NULL DEFAULT 0")
                 addColumnIfMissing(db, "mal_identify", "queried", "TEXT NOT NULL DEFAULT ''")
                 addColumnIfMissing(db, "mal_identify", "diagnostic", "TEXT NOT NULL DEFAULT ''")
+                addColumnIfMissing(db, "work_tracking", "scheduleChange", "TEXT")
             }
         }
 

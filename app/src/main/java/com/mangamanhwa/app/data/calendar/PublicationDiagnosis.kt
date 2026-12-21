@@ -86,6 +86,7 @@ object PublicationDiagnosis {
             }
             appendLine("Ritmo: $schedule (${w.kind.label}; ${w.scheduleOrigin.label}, confianza ${w.confidence.label.lowercase()}" + (t?.samples?.takeIf { it > 0 && !w.manualSchedule }?.let { ", $it publicaciones" } ?: "") + ")")
             appendLine("Motivo: ${w.scheduleReason}")
+            w.scheduleChange?.let { appendLine("Cambio de programación: $it") }
             if (t?.prevFrequency != null) {
                 appendLine(
                     "Día de la versión anterior: ${Frequency.from(t.prevFrequency).label} · " +

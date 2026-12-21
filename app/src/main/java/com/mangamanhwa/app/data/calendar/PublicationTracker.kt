@@ -43,6 +43,8 @@ data class TrackedWork(
     val kind: ScheduleKind = ScheduleKind.UNKNOWN,
     /** Si hubo desacuerdo entre catálogos sobre el estado, qué dijo cada uno. */
     val pubNote: String? = null,
+    /** El último cambio o pérdida del ritmo (ver [WorkTrackingEntity.scheduleChange]). */
+    val scheduleChange: String? = null,
 ) {
     val workId: String get() = entry.mangaId
 
@@ -164,6 +166,7 @@ data class TrackedWork(
                 checked = manual || usePrevious || tracking?.computedAt != null,
                 kind = kind,
                 pubNote = resolution.note,
+                scheduleChange = tracking?.scheduleChange,
             )
         }
     }
@@ -194,9 +197,12 @@ class PublicationTracker(
     /** Lo guardado de los catálogos públicos de una obra (MangaUpdates...). */
     fun observeCatalogs(workId: String) = db.externalMetaDao().observe(workId)
 
-    /** Cualquier cambio del seguimiento o de los catálogos guardados (el Calendario se rehace). */
+    /**
+     * Cualquier cambio del seguimiento, de los catálogos guardados o de la vinculación y ficha de MyAnimeList (M4.1 §5:
+     * tras una vinculación fiable el Calendario se rehace sin esperar a la siguiente revisión).
+     */
     fun observeChanges(): kotlinx.coroutines.flow.Flow<Any> =
-        kotlinx.coroutines.flow.combine(dao.observeAll(), db.externalMetaDao().observeAll()) { a, b -> a to b }
+        kotlinx.coroutines.flow.combine(dao.observeAll(), db.externalMetaDao().observeAll(), db.workDao().observeMalStatuses()) { a, b, c -> Triple(a, b, c) }
 
     /**
      * Apunta las publicaciones de [chapters] (lista de la fuente activa) que aún no estaban. [baseline]:
@@ -410,8 +416,12 @@ class PublicationTracker(
         now: Instant = Instant.now(),
         zone: ZoneId = ZoneId.systemDefault(),
     ): PatternResult {
-        val pattern = PublicationPattern.estimate(PublicationPattern.observations(dao.releases(workId)), now, zone)
         val current = dao.get(workId) ?: WorkTrackingEntity(workId)
+        val stored = PatternResult(
+            Frequency.from(current.frequency), DayBits.days(current.days), Confidence.from(current.confidence), Origin.from(current.scheduleOrigin),
+            current.samples, current.scheduleReason ?: "", current.lastRelease?.let(Instant::ofEpochMilli),
+        )
+        val pattern = PublicationPattern.keepProven(stored, PublicationPattern.estimate(PublicationPattern.observations(dao.releases(workId)), now, zone), now)
         val (translation, detail) = if (chapters != null) {
             TranslationCheck.of(pub, Coverage.of(chapters), malChapters)
         } else {
@@ -431,6 +441,7 @@ class PublicationTracker(
                     zone = zone.id,
                     translation = translation.name,
                     translationDetail = detail,
+                    scheduleChange = PublicationPattern.change(stored, pattern, now, zone) ?: current.scheduleChange,
                 ),
             ),
         )
@@ -496,7 +507,7 @@ class PublicationTracker(
 
     /**
      * De MyAnimeList cuenta la primera referencia de la obra (como en [malMeta]); lo demás, igual que en
-     * [pubStatus].
+     * [pubStatus], salvo que una obra terminada solo según la extensión queda «por confirmar» (etiquetas y filtros).
      */
     internal fun pubStatuses(
         tracking: List<WorkTrackingEntity>,
@@ -511,9 +522,11 @@ class PublicationTracker(
         return (byWork.keys + malByWork.keys + claims.keys).associateWith { workId ->
             val t = byWork[workId]
             val malClaim = PubStatus.fromMal(malByWork[workId]?.status)?.let { StatusClaim(Origin.MAL, it, Confidence.HIGH) }
-            PubStatusResolver.resolveAll(
+            val r = PubStatusResolver.resolveAll(
                 t?.manualStatus, listOfNotNull(malClaim) + claims[workId].orEmpty(), t?.sourceStatus, Origin.from(t?.sourceOrigin),
-            ).status
+            )
+            // M4.1 §5: «terminada» sin un origen que lo confirme sale como en el Calendario y la ficha (por confirmar).
+            if (r.status.ended && !TrackingPolicy.endConfirmed(r.origin)) PubStatus.UNKNOWN else r.status
         }
     }
 

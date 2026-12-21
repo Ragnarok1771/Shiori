@@ -52,14 +52,17 @@ fun publicationSummary(work: TrackedWork): String = when {
         "${work.pub.label} · se buscan capítulos traducidos"
     !work.inclusion.included && work.pub.ended -> work.pub.label
     !work.inclusion.included -> "No se sigue"
-    work.inclusion.review -> "Estado por confirmar"
+    // Como en el Calendario: estado desconocido pero con ritmo real de capítulos se queda en su día (M4.1 §5: misma etiqueta).
+    work.inclusion.review && !(work.pub == PubStatus.UNKNOWN && work.next != null) -> "Estado por confirmar"
     work.pub.paused -> work.pub.label
     work.next != null && work.frequency.hasDays && work.days.isNotEmpty() ->
-        work.frequency.label + " · " + work.days.sorted().joinToString(", ") { PublicationPattern.dayName(it) } + kindSuffix(work)
-    work.next != null -> "${work.frequency.label} · ${PublicationDiagnosis.date(work.next)}" + kindSuffix(work)
+        work.frequency.label + " · " + work.days.sorted().joinToString(", ") { PublicationPattern.dayName(it) } + kindSuffix(work) + confirmSuffix(work)
+    work.next != null -> "${work.frequency.label} · ${PublicationDiagnosis.date(work.next)}" + kindSuffix(work) + confirmSuffix(work)
     work.frequency == Frequency.IRREGULAR -> "Sin día fijo"
     else -> "Sin fecha prevista"
 }
+
+private fun confirmSuffix(work: TrackedWork): String = if (work.inclusion.review) " · estado por confirmar" else ""
 
 /** «(provisional)», «(estimada)»... según de dónde sale la fecha; nada si es habitual, manual u oficial. */
 private fun kindSuffix(work: TrackedWork): String = when (work.kind) {
@@ -110,7 +113,12 @@ internal fun PublicationSection(
             }
             AnimatedVisibility(open) {
                 Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Line("Estado original", "${work.pub.label} · ${work.pubOrigin.label}")
+                    // M4.1 §5: qué catálogo decide y cuándo se comprobó.
+                    Line(
+                        "Estado original",
+                        "${work.pub.label} · decide ${work.pubOrigin.label}" +
+                            (work.pubCheckedAt?.takeIf { it > 0 }?.let { " · comprobado " + PublicationDiagnosis.date(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate()) } ?: ""),
+                    )
                     work.pubNote?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -134,6 +142,14 @@ internal fun PublicationSection(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    work.scheduleChange?.let {
+                        Text(
+                            "Cambio de programación: $it",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("publication_schedule_change"),
+                        )
+                    }
                     work.altSource?.let { source ->
                         Text(
                             "Encontrado en otra fuente vinculada: capítulo ${work.altChapter?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "?"} en $source (la fuente activa no cambia).",

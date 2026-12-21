@@ -233,6 +233,8 @@ data class WorkTrackingEntity(
     @ColumnInfo(defaultValue = "0") val historyAttempts: Int = 0,
     val historyRetryAt: Long? = null,
     val extendedAt: Long? = null,
+    /** M4.1 §5: el último cambio o pérdida de un ritmo con días (cuándo, de qué a qué y por qué), para la ficha. */
+    val scheduleChange: String? = null,
 )
 
 /** El día civil de la fecha si no tiene hora (o no tiene zona confirmada): no se convierte de zona. */
@@ -469,6 +471,41 @@ object PublicationPattern {
     }
 
     private const val RETRO_SLACK_MS = 24L * 3_600_000
+
+    /**
+     * M4.1 §5.2: un ritmo demostrado (con días y confianza media o alta) no se pierde porque una revisión dé menos
+     * datos (fallo temporal, respuesta incompleta, fechas que salen de la ventana): se conserva mientras se comprueba.
+     * Lo sustituye un cálculo con tantas publicaciones o más, o deja de valer si lleva demasiado sin salir nada
+     * (más de 4 periodos y al menos 45 días), para no inventar fechas de una obra parada.
+     */
+    fun keepProven(previous: PatternResult, fresh: PatternResult, now: Instant): PatternResult {
+        val proven = (previous.frequency.hasDays || previous.frequency == Frequency.MONTHLY) &&
+            (previous.confidence == Confidence.HIGH || previous.confidence == Confidence.MEDIUM)
+        if (!proven || fresh.samples >= previous.samples) return fresh
+        val weaker = fresh.frequency != previous.frequency || fresh.days != previous.days || fresh.confidence.ordinal > previous.confidence.ordinal
+        if (!weaker) return fresh
+        val last = listOfNotNull(previous.lastRelease, fresh.lastRelease).maxOrNull() ?: return fresh
+        val period = when (previous.frequency) {
+            Frequency.BIWEEKLY -> 14L
+            Frequency.MONTHLY -> 30L
+            else -> 7L
+        }
+        if (Duration.between(last, now).toDays() > maxOf(4 * period, 45L)) return fresh
+        return previous.copy(
+            lastRelease = last,
+            reason = "Ritmo demostrado con ${previous.samples} publicaciones: se conserva mientras se comprueba lo nuevo (${fresh.reason.trimEnd('.')}).",
+        )
+    }
+
+    /** Texto del cambio si un ritmo con días (o mensual) pasa a otro distinto o se pierde; null si no cambia. */
+    fun change(before: PatternResult, after: PatternResult, now: Instant, zone: ZoneId): String? {
+        val regular = before.frequency.hasDays || before.frequency == Frequency.MONTHLY
+        if (!regular || (after.frequency == before.frequency && after.days == before.days)) return null
+        fun label(p: PatternResult) = p.frequency.label + if (p.days.isEmpty()) "" else " · " + p.days.sorted().joinToString(", ") { dayName(it) }
+        val day = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format(now.atZone(zone))
+        val verb = if (after.frequency.hasDays || after.frequency == Frequency.MONTHLY) "cambió" else "se perdió"
+        return "El $day $verb: antes «${label(before)}», ahora «${label(after)}» (${after.reason.trimEnd('.')})."
+    }
 
     fun estimate(observations: List<Observation>, now: Instant, zone: ZoneId): PatternResult {
         val usable = observations.filter { !it.at.isAfter(now.plus(Duration.ofHours(1))) && Duration.between(it.at, now).toDays() <= WINDOW_DAYS }
@@ -711,7 +748,10 @@ object TrackingPolicy {
      * confirmada (MyAnimeList, MangaUpdates…) o MangaDex (su estado es el de la obra original). Una extensión sola
      * no basta: muchas marcan «terminada» cuando acaba su traducción.
      */
-    fun endConfirmed(origin: Origin): Boolean = origin != Origin.SOURCE
+    fun endConfirmed(origin: Origin): Boolean = origin in END_ORIGINS
+
+    /** M4.1 §5.3: solo orígenes válidos explícitos; ausente, desconocido, contradictorio o una extensión no confirman. */
+    private val END_ORIGINS = setOf(Origin.MANUAL, Origin.MAL, Origin.MANGAUPDATES, Origin.ANILIST, Origin.MANGADEX)
 
     /**
      * Cada cuánto se comprueba (en horas) según el nivel y si hoy es el día previsto; null = nunca
