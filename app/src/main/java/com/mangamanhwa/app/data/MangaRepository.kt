@@ -608,6 +608,15 @@ class MangaRepository(
             return out.distinctBy { it.url }
         }
 
+        override suspend fun refresh(workId: String) {
+            val ref = db.libraryDao().get(workId)?.sourceId ?: works.readRef(workId) ?: return
+            if (ExtIds.isExt(ref)) {
+                if (ExtIds.sourceId(ref)?.let { extensions.sourceName(it) } != null) extensions.details(ref, hint = libraryHint(ref), refresh = true)
+            } else {
+                mangaCache[ref] = api.getManga(ref)
+            }
+        }
+
         override suspend fun identityNote(workId: String): String? {
             if (confirmedMal(workId) != null) return null
             val status = runCatching { db.malIdentifyDao().get(workId) }.getOrNull()?.statusOf ?: return null

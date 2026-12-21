@@ -1487,7 +1487,14 @@ internal fun coverNotice(identified: Boolean, found: com.mangamanhwa.app.data.co
     !identified -> "No se pudo identificar la obra."
     found == null -> "La búsqueda no se completó. Prueba «Volver a buscar portadas»."
     found.problems.isEmpty() && found.candidates.isEmpty() -> "No hay portadas compatibles en las fuentes consultadas."
-    found.problems.isEmpty() -> null
+    // M4.2 §8: buscó en todo y solo está la que ya tiene (no es lo mismo que «ninguna»).
+    found.problems.isEmpty() && found.candidates.all { it.url == found.current } ->
+        "No hay otras portadas compatibles: solo la actual." + keptNote(found)
+    found.problems.isEmpty() -> keptNote(found).trim().ifEmpty { null }
     else -> (if (found.candidates.isEmpty()) "No se encontró ninguna portada, pero no se pudo buscar en todo:\n" else "") +
-        found.problems.joinToString("\n") { "· $it" }
+        found.problems.joinToString("\n") { "· $it" } + keptNote(found)
 }
+
+/** M4.2 §8: la portada elegida a mano nunca se cambia sola. */
+private fun keptNote(found: com.mangamanhwa.app.data.covers.CoverSearch): String =
+    if (found.manual) "\nLa portada que elegiste se conserva hasta que elijas otra." else ""

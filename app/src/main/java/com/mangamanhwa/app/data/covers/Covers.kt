@@ -260,6 +260,12 @@ interface CoverSources {
     /** «Volver a buscar portadas» (M4.1 §6): más títulos y más resultados que la búsqueda normal. Por defecto, la normal. */
     suspend fun mangaDexWide(workId: String): List<CoverCandidate> = mangaDex(workId, broad = true)
 
+    /**
+     * M4.2 §8: antes de «Volver a buscar portadas», vuelve a pedir la ficha de la fuente de lectura sin caché (trae su
+     * portada actual y los títulos alternativos de su descripción, aunque la ficha no se haya abierto). Por defecto, nada.
+     */
+    suspend fun refresh(workId: String) {}
+
     /** M4.1 §6: por qué no se ofrece la portada de MyAnimeList (p. ej. identidad por confirmar); null = nada que decir. */
     suspend fun identityNote(workId: String): String? = null
 }
@@ -268,7 +274,13 @@ interface CoverSources {
  * M4.1 §6: lo encontrado al buscar portadas para elegir a mano y lo que no se pudo consultar (error de conexión,
  * catálogo inaccesible, búsqueda sin terminar, identidad por confirmar), para que el selector diga cada cosa.
  */
-data class CoverSearch(val candidates: List<CoverCandidate>, val problems: List<String>)
+data class CoverSearch(
+    val candidates: List<CoverCandidate>,
+    val problems: List<String>,
+    /** M4.2 §8: la portada que se ve ahora (va primera en [candidates]) y si la eligió el usuario. */
+    val current: String? = null,
+    val manual: Boolean = false,
+)
 
 /** Cómo terminó una búsqueda automática de portada. */
 enum class CoverOutcome { KEPT_MANUAL, KEPT, CHANGED, NONE, OFFLINE }
@@ -478,10 +490,20 @@ class CoverResolver(
         val out = LinkedHashMap<String, CoverCandidate>()
         val problems = ArrayList<String>()
         val row = dao.get(workId)
-        shown(workId)?.takeIf { CoverUrls.usable(it) }?.let { url ->
-            out[url] = CoverCandidate(url, row?.originKind ?: CoverOrigin.STORED, row?.originRef)
+        val current = shown(workId)?.takeIf { CoverUrls.usable(it) }
+        current?.let { url -> out[url] = CoverCandidate(url, row?.originKind ?: CoverOrigin.STORED, row?.originRef) }
+        val manual = row?.manual == true
+        if (!online()) return CoverSearch(out.values.toList(), listOf("Sin conexión: no se pudo buscar en las fuentes."), current, manual)
+        if (wider) {
+            lookups++
+            try {
+                withTimeoutOrNull(STEP_TIMEOUT_MS) { sources.refresh(workId) } ?: problems.add("Ficha de la fuente de lectura: no se pudo recargar a tiempo.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                problems += "Ficha de la fuente de lectura: " + if (CoverErrors.connection(e)) "error de conexión." else "no se pudo recargar."
+            }
         }
-        if (!online()) return CoverSearch(out.values.toList(), listOf("Sin conexión: no se pudo buscar en las fuentes."))
         runCatching { sources.identityNote(workId) }.getOrNull()?.let(problems::add)
         val steps: List<Pair<String, suspend () -> List<CoverCandidate>>> = listOf(
             "Fuente de lectura" to { listOfNotNull(sources.active(workId)) },
@@ -505,7 +527,7 @@ class CoverResolver(
             }
             list.filter { CoverUrls.usable(it.url) }.forEach { c -> out.putIfAbsent(c.url, c) }
         }
-        return CoverSearch(out.values.toList(), problems)
+        return CoverSearch(out.values.toList(), problems, current, manual)
     }
 
     /** El usuario elige [candidate]: queda como suya y nada automático la cambia (M4 §5). */

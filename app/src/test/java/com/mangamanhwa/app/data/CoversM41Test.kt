@@ -169,4 +169,45 @@ class CoversM41Test {
         assertTrue(resolver.isManual(id))
         assertEquals(1, mdCalls)
     }
+
+    /**
+     * M4.2 §8: «Volver a buscar portadas» recarga de verdad la ficha de la fuente (la normal no), con lo nuevo que traiga;
+     * distingue «solo la actual» de «ninguna» y de «no se pudo recargar»; la elegida a mano no cambia.
+     */
+    @Test fun m42_widerSearchReloadsTheSourceAndKeepsTheManualCover() = runBlocking {
+        val id = work("Obra con portada propia")
+        var refreshed = 0
+        var fresh: String? = null
+        var refreshFails = false
+        val sources = object : CoverSources {
+            override suspend fun active(workId: String) = fresh?.let { CoverCandidate(it, CoverOrigin.READ, "ext:99:x") }
+            override suspend fun mal(workId: String): CoverCandidate? = null
+            override suspend fun linked(workId: String) = emptyList<CoverCandidate>()
+            override suspend fun mangaDex(workId: String, broad: Boolean) = emptyList<CoverCandidate>()
+            override suspend fun refresh(workId: String) {
+                refreshed++
+                if (refreshFails) throw java.net.SocketTimeoutException("sin respuesta")
+                fresh = "https://example.org/nueva.jpg"
+            }
+        }
+        val resolver = CoverResolver(db, sources, { CoverCheck.VALID })
+        resolver.choose(id, CoverCandidate("https://example.org/mia.jpg", CoverOrigin.READ))
+        // La búsqueda normal no recarga nada: solo está la elegida.
+        val normal = resolver.candidates(id)
+        assertEquals(0, refreshed)
+        assertEquals(listOf("https://example.org/mia.jpg"), normal.candidates.map { it.url })
+        assertTrue(coverNotice(true, normal)!!, coverNotice(true, normal)!!.startsWith("No hay otras portadas compatibles: solo la actual."))
+        assertTrue(coverNotice(true, normal)!!.contains("se conserva"))
+        // La amplia recarga la ficha una vez y ofrece la portada nueva, sin cambiar la elegida.
+        val wide = resolver.candidates(id, wider = true)
+        assertEquals(1, refreshed)
+        assertTrue(wide.candidates.any { it.url == "https://example.org/nueva.jpg" })
+        assertEquals("https://example.org/mia.jpg", db.coverDao().get(id)!!.url)
+        assertTrue(db.coverDao().get(id)!!.manual)
+        // Si no se pudo recargar, se dice (no es «no hay portadas»).
+        refreshFails = true
+        val failed = resolver.candidates(id, wider = true)
+        assertTrue(failed.problems.any { it.startsWith("Ficha de la fuente de lectura") })
+        assertTrue(coverNotice(true, failed)!!.contains("Ficha de la fuente de lectura"))
+    }
 }
