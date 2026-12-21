@@ -318,7 +318,8 @@ object Tutorials {
                 "Cada condición es una tarjeta. Contraída dice su resumen (por ejemplo, «Formato · Manga») y «Incluir» o «Excluir»: tócalo para cambiarlo. Toca el resumen para desplegarla y cambiar lo elegido, invertirla («Las obras NO deben cumplirla») o quitarla (papelera). Al contraerla se conserva lo elegido.",
                 "«Vista previa», al final, enseña qué obras entrarían antes de guardar. Puedes guardarla aunque ahora no entre ninguna: se llenará sola.",
             )
-            p("Ya no se pueden añadir condiciones de autor o artista (se retiró la búsqueda por autor). Una colección que ya tenía una la sigue aplicando igual, para no cambiar su contenido sin avisar; puedes quitarla si quieres.")
+            image("coleccion-editor", "El editor: la primera condición desplegada y la segunda contraída (obras de ejemplo).")
+            p("Ya no se pueden añadir condiciones de autor o artista (se retiró la búsqueda por autor). Una colección que ya tenía una la sigue aplicando igual, sin poder invertirla, para no cambiar su contenido sin avisar; puedes quitarla si quieres.")
             p("Las obras sin un dato no cumplen esa condición ni su contraria: sin nota no es un 0, sin datos de capítulos no es «al día», y si no se sabe el estado de publicación solo entra si eliges «Estado por confirmar». Los capítulos pendientes cuentan solo capítulos de la historia.")
             p("Si sacas a mano una obra que cumple las condiciones («Excluir»), queda en «Obras excluidas» de esa colección y no vuelve sola. «Recuperar» la devuelve.")
         }

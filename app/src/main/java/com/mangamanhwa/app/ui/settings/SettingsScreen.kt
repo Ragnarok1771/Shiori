@@ -765,6 +765,10 @@ private fun BackupPage(settings: Settings, repo: SettingsRepository, manager: Ba
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag(PRE_MIGRATION_FAILURE_TAG),
         )
+        TextButton(
+            onClick = { com.mangamanhwa.app.data.local.PreMigrationCopy.clearFailure(context); refresh++ },
+            modifier = Modifier.padding(horizontal = 8.dp),
+        ) { Text("Ocultar este aviso") }
     }
     when {
         backups == null -> CircularProgressIndicator(Modifier.padding(16.dp))

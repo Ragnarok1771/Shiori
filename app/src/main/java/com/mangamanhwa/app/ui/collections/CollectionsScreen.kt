@@ -1101,6 +1101,8 @@ private fun ConditionCard(
     onRemove: () -> Unit,
 ) {
     val field = condition.fieldOf ?: return
+    // La condición de autor retirada solo se lee o se quita: invertirla cambiaría su contenido sin avisar.
+    val retired = field == RuleField.PERSON
     val statText = stat?.let {
         "${worksCount(it.matching)} la cumplen" + if (it.unknown > 0) " · ${it.unknown} sin saberse (${CollectionRules.unknownText(field)})" else ""
     }
@@ -1116,7 +1118,7 @@ private fun ConditionCard(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        CollectionRules.summary(condition),
+                        if (retired) CollectionRules.describe(condition) else CollectionRules.summary(condition),
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = if (expanded) Int.MAX_VALUE else 2,
                         overflow = TextOverflow.Ellipsis,
@@ -1127,7 +1129,7 @@ private fun ConditionCard(
                 }
                 if (expanded) {
                     IconButton(onClick = onRemove) { Icon(Icons.Outlined.Delete, contentDescription = "Quitar condición ${field.label}") }
-                } else {
+                } else if (!retired) {
                     FilterChip(
                         selected = condition.exclude,
                         onClick = { onChange(condition.copy(exclude = !condition.exclude)) },
@@ -1172,7 +1174,7 @@ private fun ConditionCard(
                 RuleField.PERSON -> RetiredPersonRule(condition)
             }
             hintFor(field)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!retired) Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Invertir (excluir)", style = MaterialTheme.typography.bodyMedium)
                     Text("Las obras NO deben cumplirla", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

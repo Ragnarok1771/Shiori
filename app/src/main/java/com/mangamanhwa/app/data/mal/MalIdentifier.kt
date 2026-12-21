@@ -72,15 +72,7 @@ class MalIdentifier(
     private val gate = Mutex()
     private val queryCache = LinkedHashMap<String, Pair<Long, List<MalEntry>>>()
 
-    /** Peticiones de búsqueda hechas a MyAnimeList desde que se creó (para pruebas y medidas). */
-    @Volatile var searches = 0
-        private set
-
     fun observe(workId: String) = dao.observe(workId)
-
-    /** Todos los títulos conocidos de la obra (sin repetir los equivalentes), el de la Biblioteca primero. */
-    suspend fun knownTitles(workId: String, fetchDetails: Boolean = false): List<String> =
-        gather(workId, fetchDetails, mutableListOf())?.titles?.map { it.text }.orEmpty()
 
     /** Lo reunido de la obra antes de buscar. */
     private class Gathered(
@@ -171,7 +163,7 @@ class MalIdentifier(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                notes += "$DETAILS_FAILED de $what (${e.message ?: "error de la fuente"}): faltan sus nombres alternativos."
+                notes += "$DETAILS_FAILED de $what (${safe(e, "error de la fuente")}): faltan sus nombres alternativos."
             }
         }
         return repository.cachedManga(ref)?.also { notes += "De $what solo se tenía el resultado de búsqueda (sin nombres alternativos)." }
@@ -226,7 +218,9 @@ class MalIdentifier(
             return@withLock Outcome(current.statusOf, cached = true, message = current.reason, diagnostic = current.diagnosis)
         }
         // Una búsqueda que no terminó sigue por lo que faltaba (no repite las mismas primeras consultas).
-        val resume = current?.takeIf { it.statusOf.unfinished }?.queriedKeys.orEmpty()
+        // Solo se saltan las consultas a MyAnimeList: los puentes (MangaDex, MangaUpdates) se repiten porque lo que
+        // aprendieron (títulos y número de MyAnimeList) no se guarda.
+        val resume = current?.takeIf { it.statusOf.unfinished }?.queriedKeys.orEmpty().filterTo(LinkedHashSet()) { it.startsWith("mal:") }
         val run = Run(if (force) MANUAL else AUTOMATIC, resume, force)
         run.notes += gatherNotes
         if (g.missingDetails) run.bridgeFailed = true
@@ -322,7 +316,7 @@ class MalIdentifier(
                 } catch (e: Exception) {
                     run.bridgeFailed = true
                     run.md++
-                    run.queries += IdDiagnostic.Query("MangaDex", t, "error: ${e.message ?: "sin respuesta"}")
+                    run.queries += IdDiagnostic.Query("MangaDex", t, "error: ${safe(e, "sin respuesta")}")
                     continue
                 }
                 run.queried += k
@@ -376,7 +370,7 @@ class MalIdentifier(
             } catch (e: Exception) {
                 run.bridgeFailed = true
                 run.mu++
-                run.queries += IdDiagnostic.Query("MangaUpdates", t, "error: ${e.message ?: "sin respuesta"}")
+                run.queries += IdDiagnostic.Query("MangaUpdates", t, "error: ${safe(e, "sin respuesta")}")
             }
         }
         // Con los nombres nuevos, otra vuelta por MangaDex (puede dar el número de MyAnimeList).
@@ -417,7 +411,7 @@ class MalIdentifier(
                 throw e
             } catch (e: Exception) {
                 // Un número que MyAnimeList ya no tiene (borrado o fusionado) no impide buscar por títulos.
-                run.queries += IdDiagnostic.Query("MyAnimeList (número)", id.toString(), "error: ${e.message ?: "sin respuesta"}")
+                run.queries += IdDiagnostic.Query("MyAnimeList (número)", id.toString(), "error: ${safe(e, "sin respuesta")}")
             }
             run.requests++
             delay(spacingMs)
@@ -436,7 +430,6 @@ class MalIdentifier(
             val cached = if (run.force) null else cachedSearch(q)
             val found = cached ?: try {
                 search(q).also {
-                    searches++
                     run.requests++
                     run.mal++
                     remember(q, it)
@@ -491,13 +484,17 @@ class MalIdentifier(
         }
     }
 
+    /** El mensaje de un error, sin direcciones con parámetros, cookies, claves ni correos (va al diagnóstico que se copia). */
+    private fun safe(e: Throwable, fallback: String): String =
+        e.message?.let { com.mangamanhwa.app.data.extensions.ExtensionHealth.sanitize(it).take(200) } ?: fallback
+
     /** Qué tipo de fallo es (nunca es «sin coincidencias»). */
     private fun classify(e: Exception): Pair<IdStatus, String> = when {
         e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.SocketTimeoutException ->
             IdStatus.CONNECTION to "No se pudo llegar a MyAnimeList (conexión). Se intentará más tarde."
         e.message?.contains("esperar") == true || e.message?.contains("429") == true ->
             IdStatus.RATE_LIMITED to "MyAnimeList pide esperar un poco: se continuará más tarde por donde iba."
-        else -> IdStatus.ERROR to "MyAnimeList no respondió bien (${e.message ?: "error"}). Se intentará más tarde."
+        else -> IdStatus.ERROR to "MyAnimeList no respondió bien (${safe(e, "error")}). Se intentará más tarde."
     }
 
     private suspend fun fail(
@@ -580,15 +577,6 @@ class MalIdentifier(
             (otherTitle?.let { " («$it», $where)" } ?: "") + ". No se ha cambiado nada: revisa cuál es la correcta y desvincula la otra."
     }
 
-    /** El usuario confirma que [entry] es la obra (en la revisión o en la ficha). Error si ese número es de otra. */
-    suspend fun confirm(workId: String, entry: MalEntry) = gate.withLock {
-        link(workId, entry, prefer = true)?.let { throw IllegalStateException(it) }
-        val previous = dao.get(workId)
-        dao.upsert(
-            MalIdentifyEntity(workId, IdStatus.LINKED.name, entry.id, entry.title, entry.id.toString(), "Confirmada por ti.", previous?.titlesKey.orEmpty(), now(), previous?.rejected.orEmpty(), ENGINE, previous?.queried.orEmpty(), previous?.diagnostic.orEmpty()),
-        )
-    }
-
     /** M4: los autores de MyAnimeList (con su papel), para identificar y distinguir obras con el mismo título. */
     private suspend fun rememberPeople(workId: String, entry: MalEntry) {
         val credits = entry.credits.ifEmpty { entry.authors.map { com.mangamanhwa.app.data.people.Credit(it) } }
@@ -663,8 +651,6 @@ class MalIdentifier(
         /** Consultas por intento pedido por ti («Volver a buscar coincidencias», revisión de vinculaciones). */
         val MANUAL = Budget(mal = 10, mangaDex = 5, mangaUpdates = 3)
 
-        /** M4: las búsquedas de texto de un intento automático (se conserva el nombre para las pruebas antiguas). */
-        val MAX_QUERIES get() = AUTOMATIC.mal
         private const val MAX_LINKED_DETAILS = 2
         private const val MAX_CANDIDATES = 5
         private const val MAX_DISCARDED = 8

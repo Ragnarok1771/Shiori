@@ -56,6 +56,9 @@
   completarse. Los autores y artistas salen de lo que dicen las fuentes, MyAnimeList y MangaUpdates: si
   ninguna lo dice, la ficha no los muestra. La búsqueda y el filtro por autor o dibujante se retiraron en
   M4.1.
+- **Portadas sin MyAnimeList (M4.1).** Para completar una portada que falta sin MyAnimeList se acepta otra ficha
+  con exactamente uno de los títulos de la obra y el mismo idioma original (nunca novelas ni títulos distintos). Si
+  dos obras distintas comparten título e idioma, la portada podría ser la de la otra: elígela a mano y se queda.
 - **Estado de publicación (M4).** Depende de lo que digan las fuentes y MangaUpdates; si no hay datos o no
   coinciden, sale «Estado por confirmar» y la obra no sale del Calendario por ese motivo.
 - **Identificación con MyAnimeList (M4).** Una obra sin títulos en común con su entrada de MyAnimeList

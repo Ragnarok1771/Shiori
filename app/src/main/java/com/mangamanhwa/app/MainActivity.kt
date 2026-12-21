@@ -103,8 +103,6 @@ import kotlinx.serialization.Serializable
 @Serializable object ExtensionsRoute
 @Serializable object DownloadsRoute
 /** [downloaded]: se abre desde Descargas (empieza mostrando solo los capítulos descargados). */
-/** M4: obras de un autor o artista ([personId]: su número en una fuente, si se conoce). */
-/** [artOnly]: solo donde dibuja; [auto]: buscar fuera al abrir (nombre escrito en Explorar). */
 @Serializable data class DetailRoute(val mangaId: String, val downloaded: Boolean = false)
 
 /** M4.1 §8: las listas desde las que la ficha se abre como una hoja que sube (Colecciones e Historial van en la Biblioteca). */

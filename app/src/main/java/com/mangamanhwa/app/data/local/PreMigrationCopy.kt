@@ -36,10 +36,10 @@ object PreMigrationCopy {
     fun copy(context: Context, name: String, target: Int): Outcome {
         val file = context.getDatabasePath(name)
         if (!file.exists()) return Outcome.NotNeeded
-        // Camino rápido sin abrir nada: la versión está en la cabecera del archivo (si no queda nada en el registro).
-        val wal = File(file.path + "-wal")
+        // Camino rápido sin abrir nada: la versión está en la cabecera del archivo. Solo sube, así que lo que
+        // quede en el registro (-wal) nunca es una versión anterior.
         val header = headerVersion(file)
-        if (header != null && header >= target && (!wal.exists() || wal.length() == 0L)) return Outcome.NotNeeded
+        if (header != null && header >= target) return Outcome.NotNeeded
         val dir = File(context.filesDir, FOLDER)
         var partial: File? = null
         val outcome = try {
@@ -72,6 +72,11 @@ object PreMigrationCopy {
             Outcome.NotNeeded -> Unit
         }
         return outcome
+    }
+
+    /** Quita el aviso del último fallo (lo pide el usuario desde Ajustes). */
+    fun clearFailure(context: Context) {
+        File(File(context.filesDir, FOLDER), FAILURE_FILE).delete()
     }
 
     /** El último fallo guardado: (cuándo, motivo), o null si no hay. */

@@ -187,10 +187,11 @@ Se instala y se usa. Shiori no trae ni recomienda repositorios de extensiones: d
 
 <img src="docs/img/capturas/colecciones.webp" width="160" alt="Colecciones">
 <img src="docs/img/capturas/coleccion-inteligente.webp" width="160" alt="Una colección inteligente">
+<img src="docs/img/capturas/coleccion-editor.webp" width="160" alt="El editor de condiciones de una colección inteligente">
 <img src="docs/img/capturas/ficha-portadas.webp" width="160" alt="Elegir la portada">
 <img src="docs/img/capturas/biblioteca-filtros.webp" width="160" alt="Más filtros de la Biblioteca">
 
-<sub>Colecciones · Colección inteligente · Elegir la portada · Más filtros</sub>
+<sub>Colecciones · Colección inteligente · Editor de condiciones · Elegir la portada · Más filtros</sub>
 
 </div>
 

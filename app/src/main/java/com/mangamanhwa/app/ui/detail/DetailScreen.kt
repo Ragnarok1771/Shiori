@@ -95,7 +95,6 @@ fun DetailScreen(
     viewModel: DetailViewModel,
     onBack: () -> Unit,
     onRead: (chapterId: String) -> Unit,
-    /** M4: abre las obras de un autor o artista (nombre y su número en una fuente, si se conoce). */
     /** Abre otra obra en lugar de esta (tras cambiarla de fuente). */
     onReplace: (mangaId: String) -> Unit = {},
     /** Abre un capítulo de una fuente en una página y altura (marcadores y notas, M2 §13-14). */

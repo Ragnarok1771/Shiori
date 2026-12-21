@@ -67,6 +67,8 @@ class MalIdentifyM41Test {
     private val mdById = HashMap<String, String>()
     private val mdQueries = Collections.synchronizedList(mutableListOf<String>())
     private var mdDown = false
+    /** Si no es null, MangaDex falla con este mensaje (como hacen las fuentes con direcciones y cabeceras). */
+    private var mdError: String? = null
     private val muByTitle = HashMap<String, String>()
     private val muSeries = HashMap<Long, String>()
     private val muQueries = Collections.synchronizedList(mutableListOf<String>())
@@ -101,6 +103,7 @@ class MalIdentifyM41Test {
                 val t = url.queryParameter("title")!!
                 mdQueries += t
                 if (mdDown) return@addInterceptor respond(request, 503)
+                mdError?.let { throw java.io.IOException(it) }
                 mdByTitle[t] ?: """{"result":"ok","data":[],"total":0}"""
             }
             // La ficha de la fuente (MangaDex): la que dé la prueba o, si no, una mínima sin otros títulos.
@@ -453,5 +456,31 @@ class MalIdentifyM41Test {
         for (text in listOf(one, all)) {
             assertFalse(text, text.contains("lector") || text.contains("access") || text.contains("refresh") || text.contains("@"))
         }
+    }
+
+    /** Revisión de código M4.1: un error con dirección, cookie o correo no llega al diagnóstico que se copia. */
+    @Test fun t13b_errorMessagesAreCleanedInTheDiagnosis() = runBlocking {
+        val w = add("k13d", hero)
+        mdError = "GET https://md.test/manga?title=x&user=yo Cookie: cf_clearance=SECRETO123 de lector@correo.test"
+        sync.identifier.identify(w)
+        for (text in listOf(sync.diagnosis("k13d"), sync.globalDiagnosis())) {
+            assertFalse(text, text.contains("SECRETO123") || text.contains("user=yo") || text.contains("@correo"))
+        }
+        assertTrue(sync.diagnosis("k13d"), sync.diagnosis("k13d").contains("MangaDex"))
+    }
+
+    /** Revisión de código M4.1: al reanudar una búsqueda, lo que dio MangaDex (número de MyAnimeList) no se pierde. */
+    @Test fun t08c_resumeKeepsWhatMangaDexGave() = runBlocking {
+        val w = add("k8c", hero)
+        mdByTitle[hero] = "{\"result\":\"ok\",\"data\":[${mdManga("md-y", heroEn, listOf("es-la" to hero), malId = 177452)}],\"total\":1}"
+        searchCode = 429
+        val first = sync.identifier.identify(w)
+        assertTrue(first.message, first.status.unfinished)
+        assertEquals(null, malOf(w))
+        searchCode = 200
+        byId[177452] = node(177452, "Densetsu-kyuu Eiyuu", en = heroEn)
+        val second = sync.identifier.identify(w, force = true)
+        assertEquals(second.message, IdStatus.LINKED, second.status)
+        assertEquals(177452, malOf(w))
     }
 }

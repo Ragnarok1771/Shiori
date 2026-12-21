@@ -1,5 +1,6 @@
 package com.mangamanhwa.app.data.mal
 
+import androidx.core.content.edit
 import com.mangamanhwa.app.data.works.ChapterClassifier
 import com.mangamanhwa.app.data.works.Coverage
 import com.mangamanhwa.app.data.works.CoverageState
@@ -1246,7 +1247,7 @@ class MalSync(
                 _linkReview.update { it.copy(running = false, finished = true, current = null) }
                 // M4.1 §3: la última revisión se recuerda (el panel la enseña aunque se cierre la app).
                 val r = _linkReview.value
-                prefs.edit().putLong(KEY_LAST_REVIEW_AT, System.currentTimeMillis()).putString(KEY_LAST_REVIEW, reviewLine(r)).apply()
+                prefs.edit { putLong(KEY_LAST_REVIEW_AT, System.currentTimeMillis()); putString(KEY_LAST_REVIEW, reviewLine(r)) }
                 withContext(NonCancellable) { runCatching { refreshQueue() } }
             }
         }
@@ -1284,18 +1285,22 @@ class MalSync(
         }
         val record = db.malIdentifyDao().get(workId)
             ?: return "Diagnóstico de identificación en MyAnimeList — $title\nAún no se ha buscado en MyAnimeList."
-        return record.diagnosis?.toText(title, record.statusOf)
-            ?: "Diagnóstico de identificación en MyAnimeList — $title\nResultado: ${record.statusOf.label}\nMotivo: ${record.reason}\n" +
-            "(Buscada con una versión anterior: no hay detalle de las consultas. Vuelve a buscar para obtenerlo.)"
+        // Saneado también aquí: lo guardado antes de M4.1 pudo incluir mensajes de error sin limpiar.
+        return com.mangamanhwa.app.data.extensions.ExtensionHealth.sanitize(
+            record.diagnosis?.toText(title, record.statusOf)
+                ?: ("Diagnóstico de identificación en MyAnimeList — $title\nResultado: ${record.statusOf.label}\nMotivo: ${record.reason}\n" +
+                    "(Buscada con una versión anterior: no hay detalle de las consultas. Vuelve a buscar para obtenerlo.)"),
+        )
     }
 
     /** M4.1 §4: diagnóstico global (toda la Biblioteca): cuántas obras hay en cada estado y la última revisión. */
     suspend fun globalDiagnosis(): String {
         val library = db.libraryDao().getAll()
         val records = db.malIdentifyDao().all().associateBy { it.workId }
+        val linked = library.filterTo(HashSet()) { works.malRef(it.mangaId) != null }
         val byStatus = library.groupBy { e ->
             when {
-                works.malRef(e.mangaId) != null -> "Vinculadas"
+                e in linked -> "Vinculadas"
                 else -> records[e.mangaId]?.let { r -> if (r.engine < MalIdentifier.ENGINE) "Buscadas con la versión anterior (se volverán a buscar)" else r.statusOf.label } ?: "Sin buscar todavía"
             }
         }
@@ -1310,12 +1315,12 @@ class MalSync(
                 appendLine("Última revisión: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(java.util.Date(at))}")
                 appendLine("  $line")
             }
-            val open = library.filter { works.malRef(it.mangaId) == null }.mapNotNull { e -> records[e.mangaId]?.let { e to it } }
+            val open = library.filter { it !in linked }.mapNotNull { e -> records[e.mangaId]?.let { e to it } }
                 .filter { (_, r) -> r.statusOf != IdStatus.LINKED }.sortedBy { it.first.title.lowercase() }
             if (open.isNotEmpty()) {
                 appendLine()
                 appendLine("Sin vincular (${open.size}):")
-                open.forEach { (e, r) -> appendLine("  • ${e.title} — ${r.statusOf.label}: ${r.reason}") }
+                open.forEach { (e, r) -> appendLine("  • ${e.title} — ${r.statusOf.label}: ${com.mangamanhwa.app.data.extensions.ExtensionHealth.sanitize(r.reason)}") }
             }
         }.trimEnd()
     }

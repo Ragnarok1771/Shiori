@@ -37,6 +37,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.onNodeWithContentDescription
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -73,6 +74,28 @@ class CollectionsEditorM41Test {
     @After fun tearDown() {
         scope.cancel()
         db.close()
+    }
+
+    // ---- 26 (en el editor): la condición de autor retirada no se puede invertir, solo leer o quitar ----
+
+    @Test fun t26b_retiredAuthorConditionCannotBeInverted() {
+        val store = CollectionStore(db)
+        val id = runBlocking {
+            store.create(
+                "De una autora", CollectionKind.SMART,
+                rules = SmartRules(true, listOf(RuleCondition(RuleField.PERSON.name, listOf("p1|Autora Inventada"), scope = "ANY"))),
+            )
+        }
+        val collection = runBlocking { db.collectionDao().get(id)!! }
+        val model = CollectionsModel(store, SettingsRepository(context), flowOf(library), scope)
+        rule.setContent { MangaTheme { SmartRulesEditor(model, collection, emptySet(), onDismiss = {}, onSave = {}) } }
+        rule.waitForIdle()
+        assertTrue(rule.onAllNodesWithTag(RULE_INCLUDE_TAG).fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag(RULE_HEADER_TAG).performClick()
+        rule.waitForIdle()
+        assertTrue(rule.onAllNodesWithTag("rule-exclude").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag(RETIRED_RULE_TAG).assertExists()
+        rule.onNodeWithContentDescription("Quitar condición", substring = true).assertExists()
     }
 
     // ---- 21: condiciones desplegables ----
