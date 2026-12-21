@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -218,6 +219,39 @@ class MalSync(
         identifier.markLinked(workId, entry)
         runCatching { lock.withLock { push(workId, add = true) } }.onFailure { e -> failed(workId, e) }
         refreshQueue()
+    }
+
+    /**
+     * M4.2 §1.7: el número que encontró la identificación de [id] ya es de otra obra (de la Biblioteca o quitada antes).
+     * Null si no hay conflicto (o si ya se resolvió).
+     */
+    suspend fun conflict(id: String): MalConflict? {
+        val workId = works.workIdOf(id) ?: id
+        if (works.malRef(workId) != null) return null
+        val record = db.malIdentifyDao().get(workId)?.takeIf { it.statusOf == IdStatus.CONFLICT && it.malId > 0 } ?: return null
+        val other = works.workIdOf(MalIds.of(record.malId))?.takeIf { it != workId } ?: return null
+        val inLibrary = db.libraryDao().get(other)
+        return MalConflict(
+            record.malId, record.malTitle, other, inLibrary?.title ?: db.workDao().work(other)?.title ?: other,
+            otherInLibrary = inLibrary != null, otherRef = works.readRef(other),
+        )
+    }
+
+    /**
+     * M4.2 §1.7: pasa el número de MyAnimeList de la otra obra a [id] (solo cuando lo confirmas). La otra obra conserva
+     * todo lo demás (progreso, historial, descargas…); solo deja de tener ese número. No envía nada a MyAnimeList.
+     */
+    suspend fun moveLink(id: String): Boolean {
+        val c = conflict(id) ?: return false
+        val workId = works.workIdOf(id) ?: id
+        val account = account()
+        val entry = client.byId(c.malId) ?: return false
+        works.reassign(workId, MalIds.of(c.malId))
+        dao.get(c.otherWorkId)?.takeIf { it.malId == c.malId }?.let { dao.upsert(it.copy(malId = 0, malTitle = "", dirty = false)) }
+        dao.upsert(MalLinkEntity(workId, entry.id, entry.title, entry.chaptersRead, System.currentTimeMillis(), dirty = false, account = account))
+        identifier.markLinked(workId, entry)
+        refreshQueue()
+        return true
     }
 
     /**
@@ -1169,11 +1203,33 @@ class MalSync(
         val account = client.knownAccountId
         val mine = links.filter { it.account == account }.associateBy { it.mangaId }
         val doubtful = identified.filter { it.statusOf.needsChoice }.mapTo(HashSet()) { it.workId }
-        val linked = ids.count { it in withMal || (mine[it]?.malId ?: 0) > 0 }
+        val linked = ids.count { effectivelyLinked(it, withMal, mine) }
         val toConfirm = ids.count { id ->
-            id !in withMal && (mine[id]?.malId ?: 0) <= 0 && (id in doubtful || (mine[id]?.proposedMalId ?: 0) > 0)
+            !effectivelyLinked(id, withMal, mine) && (id in doubtful || (mine[id]?.proposedMalId ?: 0) > 0)
         }
         MalLinkCounts(total = ids.size, linked = linked, unlinked = ids.size - linked, toConfirm = toConfirm)
+    }
+
+    /**
+     * M4.2 §1.6: el único criterio de «vinculada» (botón de Biblioteca, revisión, diagnóstico global): la obra tiene
+     * su número de MyAnimeList como referencia, o el vínculo de la cuenta conectada lo tiene.
+     */
+    private fun effectivelyLinked(id: String, withMal: Set<String>, mine: Map<String, MalLinkEntity>): Boolean =
+        id in withMal || (mine[id]?.malId ?: 0) > 0
+
+    /**
+     * M4.2 §1.6: repara lo inequívoco: un vínculo de la cuenta con número cuya obra no tiene esa referencia (y nadie
+     * más la tiene) la recibe. Si otra obra tiene ese número no se toca (es un conflicto que decides tú).
+     * Devuelve cuántas se repararon.
+     */
+    private suspend fun repairLinks(account: Int, library: Collection<String>): Int {
+        var fixed = 0
+        for (link in dao.all()) {
+            if (link.account != account || link.malId <= 0 || link.mangaId !in library) continue
+            if (works.malRef(link.mangaId) != null) continue
+            if (works.attach(link.mangaId, MalIds.of(link.malId), prefer = false)) fixed++
+        }
+        return fixed
     }
 
     private val _linkReview = MutableStateFlow(LinkReviewState())
@@ -1205,9 +1261,12 @@ class MalSync(
             }
             try {
                 val library = db.libraryDao().getAll().sortedBy { it.title.lowercase() }
-                // Todas las obras sin vinculación válida, sin mirar los filtros de la Biblioteca.
-                val pending = library.filter { works.malRef(it.mangaId) == null && (dao.get(it.mangaId)?.takeIf { l -> l.account == account }?.malId ?: 0) <= 0 }
-                _linkReview.update { it.copy(total = pending.size, libraryTotal = library.size) }
+                val repaired = repairLinks(account, library.mapTo(HashSet()) { it.mangaId })
+                // Todas las obras sin vinculación válida, sin mirar los filtros de la Biblioteca (el mismo criterio que el botón).
+                val withMal = db.workDao().observeMalStatuses().first().mapTo(HashSet()) { it.workId }
+                val mine = dao.all().filter { it.account == account }.associateBy { it.mangaId }
+                val pending = library.filter { !effectivelyLinked(it.mangaId, withMal, mine) }
+                _linkReview.update { it.copy(total = pending.size, libraryTotal = library.size, repaired = repaired) }
                 for (entry in pending) {
                     val stop = when {
                         !client.connected -> "Se desconectó MyAnimeList: revisión detenida. Se conservan los resultados."
@@ -1297,7 +1356,12 @@ class MalSync(
     suspend fun globalDiagnosis(): String {
         val library = db.libraryDao().getAll()
         val records = db.malIdentifyDao().all().associateBy { it.workId }
-        val linked = library.filterTo(HashSet()) { works.malRef(it.mangaId) != null }
+        // M4.2 §1.6: el mismo criterio que el botón de Biblioteca (antes solo contaba la referencia de la obra: las
+        // vinculadas por la cuenta salían como «sin buscar todavía»).
+        val withMal = db.workDao().observeMalStatuses().first().mapTo(HashSet()) { it.workId }
+        val account = client.knownAccountId
+        val mine = dao.all().filter { it.account == account }.associateBy { it.mangaId }
+        val linked = library.filterTo(HashSet()) { effectivelyLinked(it.mangaId, withMal, mine) }
         val byStatus = library.groupBy { e ->
             when {
                 e in linked -> "Vinculadas"
@@ -1310,6 +1374,7 @@ class MalSync(
             appendLine("Versión del motor de identificación: ${MalIdentifier.ENGINE}")
             appendLine("Obras en la Biblioteca: ${library.size}")
             byStatus.entries.sortedByDescending { it.value.size }.forEach { (k, v) -> appendLine("  • $k: ${v.size}") }
+            appendLine("  (Suma: ${byStatus.values.sumOf { it.size }} de ${library.size})")
             lastReview()?.let { (at, line) ->
                 appendLine()
                 appendLine("Última revisión: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(java.util.Date(at))}")
@@ -1340,6 +1405,7 @@ class MalSync(
 
         /** Una línea con el resultado de una revisión (cifras que suman lo revisado). */
         fun reviewLine(r: LinkReviewState): String =
+            (if (r.repaired > 0) "${r.repaired} vinculadas reparadas sin buscar. " else "") +
             "${r.done} de ${r.total} revisadas: ${r.linked.size} vinculadas, ${r.toConfirm.size} por elegir, ${r.notFound.size} sin coincidencias, " +
                 "${r.incomplete.size} incompletas, ${r.insufficient.size} con información insuficiente, ${r.conflicts.size} en conflicto, ${r.errors.size} con errores" +
                 (r.stopped?.let { ". $it" } ?: "")
@@ -1627,6 +1693,17 @@ sealed interface TitleMatch {
 }
 
 /** Totales de vinculación de toda la Biblioteca (sin filtros). */
+/** M4.2 §1.7: un conflicto de vinculación: el número [malId] ya es de otra obra. */
+data class MalConflict(
+    val malId: Int,
+    val malTitle: String,
+    val otherWorkId: String,
+    val otherTitle: String,
+    val otherInLibrary: Boolean,
+    /** Para abrir la ficha de la otra obra (su fuente de lectura). */
+    val otherRef: String?,
+)
+
 data class MalLinkCounts(val total: Int = 0, val linked: Int = 0, val unlinked: Int = 0, val toConfirm: Int = 0)
 
 data class ReviewItem(val workId: String, val title: String, val detail: String)
@@ -1637,6 +1714,8 @@ data class LinkReviewState(
     /** Obras sin vinculación válida que se revisan. */
     val total: Int = 0,
     val libraryTotal: Int = 0,
+    /** M4.2: vínculos de la cuenta con número a los que les faltaba la referencia en la obra (reparados sin buscar). */
+    val repaired: Int = 0,
     val done: Int = 0,
     /** La obra que se está comprobando. */
     val current: String? = null,

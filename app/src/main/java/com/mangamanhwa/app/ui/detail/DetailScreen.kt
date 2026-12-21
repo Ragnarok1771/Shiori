@@ -591,8 +591,13 @@ fun DetailScreen(
             onResearch = viewModel::malResearch.takeIf { (state.malLink?.malId ?: 0) <= 0 && state.identity?.malId == null && state.library != null },
             notice = state.malNotice,
             onDiagnosis = viewModel::malDiagnosis.takeIf { state.library != null },
+            conflict = state.malConflict,
+            onOpenOther = state.malConflict?.otherRef?.let { ref -> { malDialog = false; viewModel.malDismiss(); onReplace(ref) } },
+            onMoveHere = viewModel::malMoveLink.takeIf { state.malConflict != null && state.malConnected },
         )
     }
+    // M4.2 §1.7: al abrir el diálogo, si la identificación encontró un número que ya es de otra obra.
+    LaunchedEffect(malDialog) { if (malDialog) viewModel.loadMalConflict() }
     state.malDiagnosis?.let { text -> DiagnosisDialog(text, onDismiss = viewModel::closeMalDiagnosis, title = "Diagnóstico de MyAnimeList") }
     relink?.let { (current, entry, alias) ->
         MalRelinkDialog(

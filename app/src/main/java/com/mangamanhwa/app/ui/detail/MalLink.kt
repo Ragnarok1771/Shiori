@@ -117,6 +117,9 @@ internal const val MAL_PROPOSAL_TAG = "mal-proposal"
 internal const val MAL_RESEARCH_TAG = "mal-research"
 internal const val MAL_NOTICE_TAG = "mal-notice"
 internal const val MAL_DIAGNOSIS_TAG = "mal-diagnosis"
+internal const val MAL_CONFLICT_TAG = "mal-conflict"
+internal const val MAL_MOVE_TAG = "mal-move"
+internal const val MAL_MOVE_CONFIRM_TAG = "mal-move-confirm"
 internal const val MAL_RELINK_TAG = "mal-relink"
 
 /** Cambiar una vinculación que ya existe: siempre se pregunta antes. */
@@ -152,7 +155,26 @@ internal fun MalLinkDialog(
     notice: String? = null,
     /** M4.1 §4: ver y copiar el diagnóstico de la búsqueda de esta obra. */
     onDiagnosis: (() -> Unit)? = null,
+    /** M4.2 §1.7: el número encontrado ya es de otra obra: qué hacer (nada cambia sin que lo elijas). */
+    conflict: com.mangamanhwa.app.data.mal.MalConflict? = null,
+    onOpenOther: (() -> Unit)? = null,
+    onMoveHere: (() -> Unit)? = null,
 ) {
+    var confirmMove by rememberSaveable { mutableStateOf(false) }
+    if (confirmMove && conflict != null && onMoveHere != null) {
+        AlertDialog(
+            onDismissRequest = { confirmMove = false },
+            title = { Text("¿Pasar la vinculación a esta obra?") },
+            text = {
+                Text(
+                    "«${conflict.otherTitle}» dejará de estar vinculada con «${conflict.malTitle.ifBlank { "nº ${conflict.malId}" }}» y esta obra quedará vinculada. " +
+                        "La otra conserva su progreso, historial, descargas y todo lo demás. No se envía nada a MyAnimeList.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { confirmMove = false; onMoveHere() }, modifier = Modifier.testTag(MAL_MOVE_CONFIRM_TAG)) { Text("Pasar aquí") } },
+            dismissButton = { TextButton(onClick = { confirmMove = false }) { Text("Cancelar") } },
+        )
+    }
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     // Lo último que se buscó (lo que se guardaría como alias).
     var searched by rememberSaveable { mutableStateOf(initialQuery) }
@@ -169,6 +191,22 @@ internal fun MalLinkDialog(
         title = { Text("Vincular con MyAnimeList") },
         text = {
             Column {
+                if (conflict != null) {
+                    androidx.compose.material3.OutlinedCard(Modifier.fillMaxWidth().padding(bottom = 10.dp).testTag(MAL_CONFLICT_TAG)) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text("Conflicto de vinculación", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "La coincidencia encontrada, «${conflict.malTitle.ifBlank { "nº ${conflict.malId}" }}» (nº ${conflict.malId}), ya está vinculada a «${conflict.otherTitle}»" +
+                                    (if (conflict.otherInLibrary) ", que está en tu Biblioteca." else ", que quitaste de la Biblioteca.") +
+                                    " Revisa las dos fichas. Si la otra es la misma obra, puedes recuperarla (ábrela y añádela a la Biblioteca) o pasar la vinculación aquí; si no, deja esto como está.",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                            if (onOpenOther != null) TextButton(onClick = onOpenOther) { Text("Ver la ficha de «${conflict.otherTitle}»") }
+                            if (onMoveHere != null) TextButton(onClick = { confirmMove = true }, enabled = !searching, modifier = Modifier.testTag(MAL_MOVE_TAG)) { Text("Pasar la vinculación a esta obra") }
+                        }
+                    }
+                }
                 if (onResearch != null) {
                     androidx.compose.material3.FilledTonalButton(
                         onClick = onResearch,

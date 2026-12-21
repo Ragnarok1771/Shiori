@@ -82,6 +82,8 @@ data class DetailState(
     val malNotice: String? = null,
     /** M4.1 §4: diagnóstico de la identificación de esta obra, para leerlo y copiarlo (null = cerrado). */
     val malDiagnosis: String? = null,
+    /** M4.2 §1.7: el número encontrado ya es de otra obra (para resolverlo tú). */
+    val malConflict: com.mangamanhwa.app.data.mal.MalConflict? = null,
     /** "Buscar en otras fuentes": resultados de las extensiones (y de MangaDex). */
     val otherSources: List<SourceHit>? = null,
     val otherSearching: Boolean = false,
@@ -662,6 +664,7 @@ class DetailViewModel(
                         com.mangamanhwa.app.data.mal.IdStatus.INSUFFICIENT, com.mangamanhwa.app.data.mal.IdStatus.CONFLICT -> r.message
                         else -> null
                     }
+                    if (r.status == com.mangamanhwa.app.data.mal.IdStatus.CONFLICT) loadMalConflict()
                     remote.update {
                         it.copy(
                             malSearching = false,
@@ -1252,6 +1255,34 @@ class DetailViewModel(
     }
 
     fun closeMalDiagnosis() = remote.update { it.copy(malDiagnosis = null) }
+
+    /** M4.2 §1.7: si la identificación encontró un número que ya es de otra obra, cuál (para el diálogo). */
+    fun loadMalConflict() {
+        val sync = mal ?: return
+        viewModelScope.launch {
+            val c = runCatching { sync.conflict(mangaId) }.getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; null }
+            remote.update { it.copy(malConflict = c) }
+        }
+    }
+
+    /** M4.2 §1.7: pasar a esta obra el número de la otra (tras confirmarlo). */
+    fun malMoveLink() {
+        val sync = mal ?: return
+        viewModelScope.launch {
+            remote.update { it.copy(malSearching = true, malError = null) }
+            runCatching { sync.moveLink(mangaId) }
+                .onSuccess { ok ->
+                    remote.update {
+                        it.copy(
+                            malSearching = false, malConflict = if (ok) null else it.malConflict,
+                            malNotice = if (ok) "Vinculación pasada a esta obra. La otra conserva todo lo demás." else null,
+                            malError = if (ok) null else "No se pudo pasar la vinculación (comprueba la conexión).",
+                        )
+                    }
+                }
+                .onFailure { e -> remote.update { it.copy(malSearching = false, malError = e.toUserMessage()) } }
+        }
+    }
 
     fun malDismiss() = remote.update { it.copy(malResults = null, malError = null, malSearching = false, malNotice = null) }
 

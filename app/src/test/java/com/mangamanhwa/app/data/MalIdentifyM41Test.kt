@@ -488,4 +488,59 @@ class MalIdentifyM41Test {
         assertEquals(second.message, IdStatus.LINKED, second.status)
         assertEquals(177452, malOf(w))
     }
+
+    // ---- M4.2 §1.6 y §1.7: un solo criterio de «vinculada» y conflictos con obras quitadas ----
+
+    /** El botón, la revisión y el diagnóstico global cuentan igual; las cifras suman el total; lo inequívoco se repara. */
+    @Test fun m42_countsAgreeEverywhereAndRepairUnambiguous() = runBlocking {
+        val account = mal.accountId()
+        val a = add("q1", "Counted By Ref")
+        repository.works.attach(a, MalIds.of(4201), prefer = true)
+        val b = add("q2", "Counted By Account")
+        db.malLinkDao().upsert(com.mangamanhwa.app.data.mal.MalLinkEntity(b, 4202, "Counted By Account", 0, 1, account = account))
+        add("q3", "Never Searched")
+        val counts = sync.observeLinkCounts().first()
+        assertEquals(3, counts.total)
+        assertEquals(2, counts.linked)
+        assertEquals(1, counts.unlinked)
+        val global = sync.globalDiagnosis()
+        assertTrue(global, global.contains("Vinculadas: 2"))
+        assertTrue(global, global.contains("Sin buscar todavía: 1"))
+        assertTrue(global, global.contains("(Suma: 3 de 3)"))
+        // La revisión repara el vínculo sin referencia (nadie más tiene ese número) y solo revisa la que falta.
+        assertTrue(sync.startReview())
+        val r = awaitReview()
+        assertEquals(1, r.repaired)
+        assertEquals(1, r.total)
+        assertEquals(4202, malOf(b))
+        assertTrue(patches.isEmpty())
+    }
+
+    /** El número es de una obra quitada: nada cambia solo; pasar la vinculación pide confirmación y no toca MyAnimeList. */
+    @Test fun m42_conflictWithRemovedWorkIsResolvedOnlyWhenAsked() = runBlocking {
+        val old = add("q4", "Removed Holder")
+        repository.works.attach(old, MalIds.of(4204), prefer = true)
+        db.malLinkDao().upsert(com.mangamanhwa.app.data.mal.MalLinkEntity(old, 4204, "Removed Holder", 3, 1, account = mal.accountId()))
+        db.libraryDao().delete(old)
+        val now = add("q5", "Removed Holder Again")
+        titles(now, "Removed Holder")
+        searchByQuery["Removed Holder"] = page(node(4204, "Removed Holder"))
+        byId[4204] = node(4204, "Removed Holder")
+        val out = sync.identifier.identify(now)
+        assertEquals(out.message, IdStatus.CONFLICT, out.status)
+        assertTrue(out.message, out.message.contains("quitada"))
+        assertEquals(4204, malOf(old))
+        val c = sync.conflict(now)!!
+        assertEquals(old, c.otherWorkId)
+        assertFalse(c.otherInLibrary)
+        assertEquals("q4", c.otherRef)
+        // Lo confirmas: pasa a esta obra; la otra solo pierde ese número; nada se envía a MyAnimeList.
+        assertTrue(sync.moveLink(now))
+        assertEquals(4204, malOf(now))
+        assertNull(malOf(old))
+        assertEquals(0, db.malLinkDao().get(old)!!.malId)
+        assertEquals(4204, db.malLinkDao().get(now)!!.malId)
+        assertNull(sync.conflict(now))
+        assertTrue(patches.toString(), patches.isEmpty())
+    }
 }
