@@ -20,8 +20,14 @@ Documento técnico de M4 (v1.0.150 → v1.0.181). El resumen para el usuario est
 
 ## Base de datos v26
 
-`MIGRATION_25_26` (`data/local/Database.kt`) solo **crea** tablas; no toca las existentes. Antes de migrar,
-`PreMigrationCopy` guarda una copia de la base de datos en `filesDir/db-copias` (una vez por versión).
+`MIGRATION_25_26` (`data/local/Database.kt`) **crea seis tablas** (las de abajo) y **añade dos columnas** a
+`mal_meta`: `picture` (TEXT, la portada de MyAnimeList) y `pictureChecked` (INTEGER, 0 por defecto). No borra ni
+cambia datos existentes. *(Corregido en M4.1: antes decía que solo creaba tablas.)*
+
+Antes de migrar, `PreMigrationCopy` guarda una copia de la base de datos en `filesDir/db-copias` (una vez por
+versión). Desde M4.1 (§11) se hace al abrir la base de datos, fuera del hilo principal, vuelca antes el registro
+(WAL), comprueba la integridad de la copia y distingue «no hacía falta», «hecha» y «fallida» (esta última se
+avisa en Ajustes › Copias). Con M3 y M2 (22 a 25) no hubo copia previa (ver `DATABASE_VERSION`).
 
 | Tabla | Para qué |
 |---|---|

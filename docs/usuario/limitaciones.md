@@ -54,8 +54,8 @@
 - **Colecciones, portadas y autores (M4).** Las portadas que faltan se completan poco a poco (como mucho 60
   por sesión y solo con conexión), así que una biblioteca grande sin portadas tarda varios días en
   completarse. Los autores y artistas salen de lo que dicen las fuentes, MyAnimeList y MangaUpdates: si
-  ninguna lo dice, la obra no aparece al filtrar por persona. La búsqueda de una persona fuera de tu
-  Biblioteca nunca es la lista completa de su obra.
+  ninguna lo dice, la ficha no los muestra. La búsqueda y el filtro por autor o dibujante se retiraron en
+  M4.1.
 - **Estado de publicación (M4).** Depende de lo que digan las fuentes y MangaUpdates; si no hay datos o no
   coinciden, sale «Estado por confirmar» y la obra no sale del Calendario por ese motivo.
 - **Identificación con MyAnimeList (M4).** Una obra sin títulos en común con su entrada de MyAnimeList
@@ -64,3 +64,12 @@
 - **M4 sin comprobar en el teléfono.** Todo lo nuevo de M4 tiene pruebas automáticas y un recorrido en un
   emulador, pero no se ha comprobado aún en el teléfono (guía en
   [m4-checklist-telefono.md](../m4-checklist-telefono.md)).
+- **Corrección M4.1 sin comprobar en el teléfono.** Lo nuevo de M4.1 tiene pruebas automáticas (con datos
+  ficticios, sin consultar MyAnimeList de verdad) y recorridos en un emulador sin aceleración, cuyos tiempos
+  no son representativos. El gesto de volver atrás predictivo (la ficha siguiendo al dedo mientras se
+  arrastra) no se puede comprobar en las pruebas automáticas: solo el cierre al soltar.
+- **Copia previa a la actualización de la base de datos (M4.1).** Se hace al abrir la base de datos, fuera
+  del hilo principal, y se comprueba antes de darla por buena. Si falla (poco espacio, archivo dañado),
+  Ajustes › Copias de seguridad lo avisa y la actualización sigue dentro de una transacción. Si la base de
+  datos ya estaba dañada antes de actualizar, Shiori no la borra al hacer la copia, pero Android puede no
+  poder abrirla después: conviene tener copias normales recientes.

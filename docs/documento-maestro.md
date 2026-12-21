@@ -384,7 +384,7 @@ para el usuario: `docs/m3-novedades.md`.
 `docs/m4-rendimiento.md`; guía para el teléfono en `docs/m4-checklist-telefono.md`.
 
 - Colecciones manuales e inteligentes (condiciones, vista previa, exclusiones, orden, copias); base de datos v26
-  (solo añade tablas).
+  (añade seis tablas y dos columnas de `mal_meta`; corregido en M4.1).
 - Portadas que no se pierden, elegidas a mano o recuperadas sin cambiar la fuente de lectura.
 - Estado de publicación en tarjetas, filtros, colecciones y Calendario; pendientes solo con capítulos narrativos.
 - Complementos C1–C9: identificación multilingüe con MyAnimeList, «Revisar vinculaciones», «Volver a buscar
@@ -396,6 +396,29 @@ para el usuario: `docs/m3-novedades.md`.
 - Siguen **abiertas** hasta comprobarlas en el teléfono: las de M1–M3 y las de larga duración de M4 (Calendario con
   publicaciones reales, portadas que se completan con los días, sesiones largas de lectura).
 - **M5 no empieza sin autorización expresa**, después de la revisión en el teléfono y de la auditoría externa.
+
+## M4.1 — Actualización correctiva (auditoría externa de M4)
+
+**Estado:** implementado y probado automáticamente; **pendiente de verificar en el teléfono**. Autorizada con
+«Shiori — Auditoría externa de M4 y actualización correctiva M4.1». Base de datos v27 (`mal_identify` ampliada y
+`work_tracking.scheduleChange`; sin borrar nada).
+
+- Identificación con MyAnimeList por todos los títulos e idiomas, búsqueda progresiva, sin falsos negativos por
+  búsquedas incompletas, conflictos sin pisar otra obra; botón MyAnimeList en la Biblioteca solo con cuenta, con
+  panel de revisión y diagnóstico copiable (sin credenciales).
+- Calendario: se conserva el ritmo demostrado, «finalizada» solo si lo dice un catálogo o el usuario; cambio de
+  programación visible.
+- Portadas buscadas con todos los títulos (sin depender de MyAnimeList), «Volver a buscar portadas» y motivos
+  distinguidos en el selector.
+- Editor de condiciones con tarjetas desplegables y «Añadir condición» arriba; «Añadir obras» en las manuales.
+- Fichas que suben y bajan (240/200 ms) desde las listas.
+- **Retirada** la búsqueda por autor o dibujante (Explorar, Biblioteca, colecciones, «Obras de…»). Los datos de
+  autores se conservan; las colecciones con condición de autor la siguen aplicando. Candidata futura, **no en M5**.
+- Créditos de la ficha como dato secundario, por función y sin repetidos.
+- Copia previa a la migración al abrir la base de datos (fuera del hilo principal), con integridad comprobada y
+  fallo distinguido de «no hacía falta».
+- Tutoriales (140 temas) y documentación al día. La guía del teléfono y los informes de auditoría de M4.1 van solo
+  en el paquete privado de entrega.
 
 ## M10 — Bienvenida y centro de tutoriales (adelantado en la revisión de la v1.0.89)
 

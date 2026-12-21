@@ -668,6 +668,8 @@ private fun ExplorePage(
 }
 
 
+internal const val PRE_MIGRATION_FAILURE_TAG = "copia-previa-fallida"
+
 @Composable
 private fun BackupPage(settings: Settings, repo: SettingsRepository, manager: BackupManager) {
     val scope = rememberCoroutineScope()
@@ -750,6 +752,20 @@ private fun BackupPage(settings: Settings, repo: SettingsRepository, manager: Ba
     }
 
     Section("Copias guardadas")
+    // M4.1 §11: si la copia previa a la última actualización de la base de datos falló, se dice (no es lo mismo
+    // que «no hacía falta»).
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val copyFailure = remember(refresh) { com.mangamanhwa.app.data.local.PreMigrationCopy.lastFailure(context) }
+    copyFailure?.let { (at, reason) ->
+        Text(
+            "La copia protegida previa a la actualización de la base de datos del " +
+                java.text.DateFormat.getDateInstance().format(java.util.Date(at)) + " no se pudo hacer ($reason). " +
+                "Tus datos se actualizaron igualmente dentro de una transacción. Te recomendamos hacer ahora una copia normal.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag(PRE_MIGRATION_FAILURE_TAG),
+        )
+    }
     when {
         backups == null -> CircularProgressIndicator(Modifier.padding(16.dp))
         backups.orEmpty().isEmpty() -> Text(

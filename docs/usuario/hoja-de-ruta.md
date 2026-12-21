@@ -10,6 +10,7 @@ está en [docs/documento-maestro.md](../documento-maestro.md) y [docs/hoja-de-ru
 |---|---|
 | Biblioteca y lectura | Cinco estados, historial, lector de páginas y vertical, regreso exacto a la página, capítulos leídos fiables |
 | Colecciones y portadas (M4) | Colecciones manuales e inteligentes con condiciones, vista previa y exclusiones; portadas que no se pierden y elegidas a mano; estado de publicación en las tarjetas y en el Calendario; búsqueda y filtro por autor o dibujante (retirados en M4.1); identificación con MyAnimeList por todos los títulos; zoom solo con dos dedos; cierre rápido de las fichas |
+| Corrección M4.1 | MyAnimeList identifica en español, inglés, japonés, coreano, chino y romanizado, distingue «sin coincidencias» de «búsqueda incompleta» y no pisa otra obra en conflicto; botón MyAnimeList en la Biblioteca (solo con cuenta) con revisión y diagnóstico copiable; portadas buscadas con todos los títulos y «Volver a buscar portadas»; Calendario que conserva el ritmo demostrado y solo da por terminada una obra si lo dice un catálogo o tú; editor de condiciones más cómodo y «Añadir obras»; fichas que suben y bajan; créditos más discretos. Se retiró la búsqueda por autor |
 | Biblioteca avanzada (M3) | Pestañas Biblioteca, Historial, Descargas y Resumen; filtros combinables y orden en los dos sentidos; valoración rápida y avanzada con pesos; reseñas con spoilers ocultos; quitar de Shiori, de MyAnimeList o de los dos conservando tus datos; todo en las copias |
 | Lector avanzado (M2) | Modo automático explicado, doble página, ajuste de página, orientación, brillo, pantalla completa, zoom en vertical, tarjeta de fin, marcadores y notas; ajustes por obra, generales o solo ahora |
 | Fuentes | MangaDex y extensiones compatibles con Mihon (repositorios que añades tú), comparación de proveedores y cambio de fuente |
@@ -18,7 +19,7 @@ está en [docs/documento-maestro.md](../documento-maestro.md) y [docs/hoja-de-ru
 | MyAnimeList | Importar la lista y sincronizar estados y capítulos (opcional) |
 | Metadatos | MyAnimeList y MangaUpdates (sin cuenta) con su procedencia |
 | Copias de seguridad | Automáticas y manuales, restauración sin perder datos |
-| Ayuda | **Bienvenida** en la primera instalación y **centro de tutoriales** con 142 temas |
+| Ayuda | **Bienvenida** en la primera instalación y **centro de tutoriales** con 140 temas |
 
 ## Más adelante (sin empezar)
 
@@ -29,5 +30,6 @@ está en [docs/documento-maestro.md](../documento-maestro.md) y [docs/hoja-de-ru
 | Estadísticas y objetivos | Metas de lectura y estadísticas ampliadas |
 | Calendario avanzado | Avisos y vistas adicionales |
 | Personalización | Más opciones de apariencia |
+| Búsqueda por autor o dibujante | Se retiró en M4.1 (la búsqueda vuelve a ser por títulos). Podría volver más adelante, pero no forma parte de M5 |
 
 Los tutoriales y esta documentación se actualizan en cada versión junto con las funciones que cambian.

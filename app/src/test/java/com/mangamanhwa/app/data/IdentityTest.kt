@@ -343,9 +343,9 @@ class IdentityTest {
 
     /** Antes de migrar se guarda una copia exacta de la v8; con la v9 ya hecha (o sin base de datos), no. */
     @Test fun copiesTheDatabaseBeforeMigrating() {
-        assertNull(PreMigrationCopy.copyIfNeeded(context, "no-existe.db", 9))
+        assertEquals(PreMigrationCopy.Outcome.NotNeeded, PreMigrationCopy.copy(context, "no-existe.db", 9))
         createV8("copia.db")
-        val copy = PreMigrationCopy.copyIfNeeded(context, "copia.db", 9)!!
+        val copy = (PreMigrationCopy.copy(context, "copia.db", 9) as PreMigrationCopy.Outcome.Copied).file
         assertTrue(copy.name.startsWith("copia-v8-"))
         assertEquals(listOf(copy), PreMigrationCopy.list(context))
         SQLiteDatabase.openDatabase(copy.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
@@ -353,7 +353,7 @@ class IdentityTest {
             db.rawQuery("SELECT COUNT(*) FROM library", null).use { it.moveToFirst(); assertEquals(5, it.getInt(0)) }
         }
         openRoom("copia.db").apply { openHelper.writableDatabase; close() }
-        assertNull(PreMigrationCopy.copyIfNeeded(context, "copia.db", 9))
+        assertEquals(PreMigrationCopy.Outcome.NotNeeded, PreMigrationCopy.copy(context, "copia.db", 9))
         assertEquals(1, PreMigrationCopy.list(context).size)
     }
 
@@ -363,7 +363,7 @@ class IdentityTest {
      */
     @Test fun recoversDataFromAProtectedCopy() = runBlocking {
         createV8("vieja.db")
-        val copy = PreMigrationCopy.copyIfNeeded(context, "vieja.db", 14)!!
+        val copy = (PreMigrationCopy.copy(context, "vieja.db", 14) as PreMigrationCopy.Outcome.Copied).file
         val before = copy.readBytes().contentHashCode()
         val current = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         try {

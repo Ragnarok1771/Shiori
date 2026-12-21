@@ -134,6 +134,14 @@ implementa hasta que lo autorice el usuario.** Este documento no sustituye al do
     - Trabajo detenido aquí: **M5 no empieza sin autorización expresa** (después de la revisión en el teléfono
       y de la auditoría externa).
 
+15. **M4.1: actualización correctiva** (auditoría externa de M4): identificación con MyAnimeList multilingüe y sin
+    falsos negativos, botón MyAnimeList con revisión y diagnóstico, Calendario y estado editorial, portadas sin
+    depender de MyAnimeList, editor de condiciones, «Añadir obras», fichas que suben y bajan, créditos discretos,
+    copia previa a la migración fiable (base de datos v27). **Retirada** la búsqueda por autor o dibujante
+    (candidata futura, no en M5). Tutoriales (140 temas). Ver `docs/documento-maestro.md` (M4.1).
+    - **Pendiente de verificar en el teléfono:** todo M4.1 (guía en el paquete privado de entrega).
+    - Trabajo detenido aquí: **M5 no empieza sin autorización expresa**.
+
 ### Comprobaciones pendientes de la etapa C (no se borran)
 
 - MyAnimeList sin cuenta conectada contra el servicio real (la compilación publicada recibe el Client

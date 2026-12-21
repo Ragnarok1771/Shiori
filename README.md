@@ -123,12 +123,12 @@ Quita una obra de Shiori, de tu lista de MyAnimeList o de las dos, viendo antes 
 <td valign="top">
 
 **🗂️ Colecciones**<br>
-Manuales, con las obras y el orden que tú elijas, o inteligentes, que se llenan solas con las condiciones que pongas (estado, formato, géneros, publicación, nota, pendientes, autor…), con vista previa y exclusiones.
+Manuales, con las obras y el orden que tú elijas, o inteligentes, que se llenan solas con las condiciones que pongas (estado, formato, géneros, publicación, nota, pendientes…), con vista previa y exclusiones.
 
 </td>
 <td valign="top">
 
-**🖼️ Portadas y autores**<br>
+**🖼️ Portadas**<br>
 Las portadas no se pierden entre pantallas y puedes elegir otra sin cambiar de fuente.
 
 </td>
@@ -137,7 +137,7 @@ Las portadas no se pierden entre pantallas y puedes elegir otra sin cambiar de f
 <td valign="top">
 
 **🎓 Tutoriales completos**<br>
-142 temas en 12 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
+140 temas en 12 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
 
 </td>
 <td valign="top">

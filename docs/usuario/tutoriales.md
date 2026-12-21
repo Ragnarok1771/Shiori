@@ -193,7 +193,7 @@ de fuente sola para completar un capítulo.
 3. **Importar la Biblioteca** — Traer tu lista entera
 4. **Vincular obras** — Unir una obra con su ficha de MyAnimeList
 5. **Volver a buscar coincidencias** — Repetir la búsqueda de una obra
-6. **Revisar vinculaciones con MyAnimeList** — Buscar a la vez todas las obras sin vincular
+6. **Revisar vinculaciones con MyAnimeList** — El botón «MAL» de la Biblioteca
 7. **Sincronización** — Qué se envía y cuándo
 8. **Lectura sin conexión** — Lo pendiente se envía después
 9. **MangaUpdates y procedencia de los datos** — Datos complementarios

@@ -69,11 +69,13 @@ class AppContainer(context: Context) {
         @Volatile internal var testInterceptor: okhttp3.Interceptor? = null
     }
 
-    /** Copia del archivo de la base de datos hecha antes de migrarla (null si no hacía falta). */
-    val preMigrationCopy = PreMigrationCopy.copyIfNeeded(context, DB_NAME, com.mangamanhwa.app.data.local.DATABASE_VERSION)
-
+    /**
+     * La copia previa a una migración se hace al abrir la base de datos por primera vez (fuera del hilo principal,
+     * justo antes de migrar); si falla, queda anotado y se avisa en Ajustes › Copias.
+     */
     val database: AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, DB_NAME)
         .addMigrations(*AppDatabase.ALL_MIGRATIONS)
+        .openHelperFactory(PreMigrationCopy.OpenHelperFactory(context, com.mangamanhwa.app.data.local.DATABASE_VERSION))
         .build()
 
     val settings = SettingsRepository(context)

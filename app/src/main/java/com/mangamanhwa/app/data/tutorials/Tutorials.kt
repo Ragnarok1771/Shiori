@@ -884,10 +884,16 @@ object Tutorials {
             )
             p("Pedirlo tú pregunta de verdad a MyAnimeList, aunque hace poco no se encontrara. Un error de conexión no es «sin coincidencias». Sin pedirlo, Shiori vuelve a mirar una obra al añadirla, al abrir su ficha, al vincular otra fuente o al sincronizar con tu cuenta: tras un error, pasada una hora; sin coincidencias, pasados 7 días (antes si la obra tiene títulos nuevos), por si aparece más adelante en MyAnimeList. Nunca se descarta para siempre.")
         }
-        topic("revisar-vinculaciones", "Revisar vinculaciones con MyAnimeList", "Buscar a la vez todas las obras sin vincular") {
-            p("Con tu cuenta de MyAnimeList conectada, en la pestaña Biblioteca aparece «Revisar vinculaciones con MyAnimeList». Revisa todas tus obras sin vínculo, sin mirar los filtros, de una en una para no saturar MyAnimeList, con su progreso y «Cancelar».")
-            p("Vincula solas las coincidencias seguras; las dudosas quedan por confirmar (toca la obra en el resultado para elegir). No toca los vínculos hechos a mano ni las coincidencias que rechazaste, y no cambia tu lista de MyAnimeList, tu fuente, tu progreso ni tus colecciones.")
-            p("El resumen da cifras que cuadran: obras en la Biblioteca, las que ya estaban vinculadas y, de las revisadas, cuántas se vincularon, cuántas quedan por confirmar, cuántas no tienen coincidencias y cuántas fallaron por la conexión. Si cambias de cuenta, te desconectas o se va internet, se detiene y conserva lo hecho.")
+        topic(
+            "revisar-vinculaciones", "Revisar vinculaciones con MyAnimeList", "El botón «MAL» de la Biblioteca",
+            revision = 2,
+            changes = "La tarjeta grande pasa a ser el botón «MAL», arriba a la izquierda de la Biblioteca, con un panel y un diagnóstico para copiar.",
+        ) {
+            p("Con tu cuenta de MyAnimeList conectada, arriba a la izquierda de la pestaña Biblioteca aparece el botón «MAL» (sin cuenta no sale). Un número encima indica cuántas obras esperan a que elijas la coincidencia.")
+            p("Al tocarlo se abre un panel con las cifras de toda la Biblioteca (obras, vinculadas, sin vincular, por elegir) y la última revisión. «Revisar vinculaciones» busca todas tus obras sin vínculo, sin mirar los filtros, de una en una para no saturar MyAnimeList, con su progreso y «Detener la revisión».")
+            p("Vincula solas las coincidencias seguras; las dudosas quedan por confirmar (en «Ver resultados», toca la obra para elegir). No toca los vínculos hechos a mano ni las coincidencias que rechazaste, y no cambia tu lista de MyAnimeList, tu fuente, tu progreso ni tus colecciones.")
+            p("El resumen da cifras que cuadran: obras en la Biblioteca, las que ya estaban vinculadas y, de las revisadas, cuántas se vincularon, cuántas quedan por elegir, sin coincidencias, incompletas, con información insuficiente, en conflicto con otra obra o con errores de consulta. Si cambias de cuenta, te desconectas o se va internet, se detiene y conserva lo hecho.")
+            p("«Diagnóstico para copiar» da un texto con lo que se buscó y por qué no se vinculó cada obra, sin tu usuario, correo ni claves; en la ficha, «Vincular con MyAnimeList» › «Ver diagnóstico de la búsqueda» da el de esa obra.")
             go(LIBRARY)
         }
         topic(
