@@ -15,6 +15,7 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.SMangaUpdate
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -102,6 +103,32 @@ class MalIdentifyM43Test : MalTestBase() {
         // Con el analizador de 1.0.194 la lista se tomaba por una frase: solo se conocía el título en español.
         assertTrue(out.diagnostic!!.titles.any { it.text == enName })
         assertEquals(enName, searches.first())
+    }
+
+    /** §17: la obra que ahora se vincula (por su lista larga de nombres) toma el estado de publicación de MyAnimeList. */
+    @Test fun c26_aWorkLinkedNowTakesItsPublicationStatus() = runBlocking {
+        repository.malMeta.fetcher = { id -> com.mangamanhwa.app.data.mal.MalMetaEntity(id, enName, "", "manhwa", "", null, "", 120, "finished", System.currentTimeMillis()) }
+        val w = extWork("/obra/26", esName, longList)
+        searchByQuery[enName] = page(node(880026, "Byeolbit Gisadan-ui Mangnae", en = enName))
+        assertEquals(IdStatus.LINKED, sync.identifier.identify(w).status)
+        assertEquals(com.mangamanhwa.app.data.calendar.PubStatus.FINISHED, repository.observePubStatuses().first()[w])
+        // La lectura personal no cambia.
+        assertEquals(ReadingStatus.READING.name, db.libraryDao().get(w)!!.status)
+    }
+
+    /** §18: el vínculo nuevo descubre la portada de MyAnimeList como alternativa, sin cambiar la fuente de lectura. */
+    @Test fun c27_aNewLinkOffersItsCoverWithoutChangingTheSource() = runBlocking {
+        val pic = "https://cdn.example.test/880027.jpg"
+        repository.malMeta.fetcher = { id ->
+            com.mangamanhwa.app.data.mal.MalMetaEntity(id, enName, "", "manhwa", "", null, "", 0, "publishing", System.currentTimeMillis(), picture = pic, pictureChecked = true)
+        }
+        repository.coverVerifier = { url -> if (url == pic) com.mangamanhwa.app.data.covers.CoverCheck.VALID else com.mangamanhwa.app.data.covers.CoverCheck.INVALID }
+        val w = extWork("/obra/27", esName, longList)
+        val source = db.libraryDao().get(w)!!.sourceId
+        searchByQuery[enName] = page(node(880027, "Byeolbit Gisadan-ui Mangnae", en = enName))
+        assertEquals(IdStatus.LINKED, sync.identifier.identify(w).status)
+        assertTrue(repository.covers.candidates(w).candidates.any { it.url == pic })
+        assertEquals(source, db.libraryDao().get(w)!!.sourceId)
     }
 
     @Test fun c02_aFichaThatCannotBeConvertedDoesNotCountAsRead() = runBlocking {
