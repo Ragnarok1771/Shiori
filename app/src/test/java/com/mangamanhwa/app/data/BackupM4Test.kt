@@ -218,11 +218,12 @@ class BackupM4Test {
             }
             close()
         }
-        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27).build()
+        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28).build()
         try {
             assertEquals(DATABASE_VERSION, migrated.openHelper.readableDatabase.version)
             // M4.1 añade la v27 (solo columnas en mal_identify): la cadena 25 → 26 → 27 sigue sin tocar datos.
-            assertEquals(27, DATABASE_VERSION)
+            // M4.4: la versión actual es la 28 (cadena de migraciones completa hasta ella).
+            assertEquals(28, DATABASE_VERSION)
             assertEquals("https://example.org/c.jpg", migrated.libraryDao().get("w:1")!!.coverUrl)
             assertTrue(migrated.progressDao().get("c1")!!.completed)
             assertTrue(migrated.collectionDao().all().isEmpty())
@@ -255,15 +256,41 @@ class BackupM4Test {
             }
             close()
         }
-        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_26_27).build()
+        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28).build()
         try {
-            assertEquals(27, migrated.openHelper.readableDatabase.version)
+            assertEquals(28, migrated.openHelper.readableDatabase.version)
             val old = migrated.malIdentifyDao().get("w:1")!!
             assertEquals("NOT_FOUND", old.status)
             assertEquals("77", old.rejected)
             assertEquals(0, old.engine)
             assertEquals("", old.queried)
             assertEquals("Obra Uno", migrated.libraryDao().get("w:1")!!.title)
+        } finally {
+            migrated.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    // ---- Migración 27 → 28 (M4.4): solo añade la tabla de procedencia de los títulos ----
+
+    @Test fun migration27To28OnlyAddsProvenanceTable() = runBlocking {
+        val name = "migration-v28-test.db"
+        context.deleteDatabase(name)
+        Room.databaseBuilder(context, AppDatabase::class.java, name).build().apply {
+            libraryDao().upsert(LibraryEntity("w:1", "Obra Uno", null, "ko", ReadingStatus.READING.name, 1, 1))
+            workTitleDao().upsert(com.mangamanhwa.app.data.works.WorkTitleEntity("w:1", "obrauno", "Obra Uno EN", "MAL", 1))
+            openHelper.writableDatabase.apply {
+                execSQL("DROP TABLE work_title_refs")
+                version = 27
+            }
+            close()
+        }
+        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_27_28).build()
+        try {
+            assertEquals(28, migrated.openHelper.readableDatabase.version)
+            assertEquals("Obra Uno", migrated.libraryDao().get("w:1")!!.title)
+            assertEquals(listOf("Obra Uno EN"), migrated.workTitleDao().of("w:1").map { it.title })
+            assertTrue(migrated.workTitleRefDao().all().isEmpty())
         } finally {
             migrated.close()
             context.deleteDatabase(name)

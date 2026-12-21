@@ -199,6 +199,7 @@ class MalSync(
     suspend fun link(id: String, entry: MalEntry, alias: String? = null) {
         val account = account()
         val workId = works.ensure(id, entry.title)
+        val replaced = works.malRefs(workId).filter { it != entry.id }
         // Elegida a mano: pasa a ser su número de MyAnimeList preferido. M4.1: antes se ignoraba si ese número ya era
         // de otra obra (quedaba un vínculo sin identidad). Si la otra ya no está en la Biblioteca, lo eliges tú: pasa
         // a esta; si está, no se cambia nada y se explica el conflicto.
@@ -206,17 +207,16 @@ class MalSync(
             val other = works.workIdOf(MalIds.of(entry.id))
             if (other != null && db.libraryDao().get(other) != null) throw IllegalStateException(identifier.conflictMessage(entry))
             works.reassign(workId, MalIds.of(entry.id))
+            other?.let { identifier.forget(it, entry.id) }
         }
+        // M4.4 §3.2: la vinculación anterior se retira con lo que solo venía de ella (antes se quedaban sus nombres).
+        replaced.forEach { identifier.forget(workId, it) }
         // El vínculo anterior (si lo había) se sustituye; lo leído en Shiori se envía a la cuenta (dirty).
         dao.upsert(MalLinkEntity(workId, entry.id, entry.title, entry.chaptersRead, System.currentTimeMillis(), dirty = true, account = account))
-        val now = System.currentTimeMillis()
-        val titles = (listOf(entry.title) + entry.altTitles).filter { it.isNotBlank() }
-            .map { WorkTitleEntity(workId, TitleQueries.norm(it), it, WorkTitleEntity.MAL, now) }
-        val user = alias?.trim()?.takeIf { isAliasCandidate(it) }
-            ?.let { listOf(WorkTitleEntity(workId, TitleQueries.norm(it), it, WorkTitleEntity.USER, now)) }.orEmpty()
-        db.workTitleDao().upsertAll((titles + user).filter { it.norm.isNotEmpty() }.distinctBy { it.norm })
+        identifier.rememberTitles(workId, listOf(entry.title) + entry.altTitles, WorkTitleEntity.MAL, MalIds.of(entry.id))
+        alias?.trim()?.takeIf { isAliasCandidate(it) }?.let { saveAlias(workId, it) }
         // M4: queda como identificación confirmada por ti (la revisión no la vuelve a buscar ni la cambia).
-        identifier.markLinked(workId, entry)
+        identifier.markLinked(workId, entry, replaced = replaced)
         runCatching { lock.withLock { push(workId, add = true) } }.onFailure { e -> failed(workId, e) }
         refreshQueue()
     }
@@ -247,6 +247,9 @@ class MalSync(
         val account = account()
         val entry = client.byId(c.malId) ?: return false
         works.reassign(workId, MalIds.of(c.malId))
+        // M4.4 §3.2: la otra obra pierde también los nombres, autores y portada que solo venían de ese número.
+        identifier.forget(c.otherWorkId, c.malId)
+        identifier.rememberTitles(workId, listOf(entry.title) + entry.altTitles, WorkTitleEntity.MAL, MalIds.of(entry.id))
         dao.get(c.otherWorkId)?.takeIf { it.malId == c.malId }?.let { dao.upsert(it.copy(malId = 0, malTitle = "", dirty = false)) }
         // Con el estado local como ya sincronizado: la próxima sincronización no envía el estado de Shiori como si fuera
         // un cambio tuyo (si difiere, gana el de MyAnimeList, como en cualquier obra vinculada).
@@ -428,13 +431,20 @@ class MalSync(
     suspend fun addAlias(id: String, title: String, fallbackTitle: String) {
         val alias = title.trim()
         if (!isAliasCandidate(alias)) return
-        val workId = works.workIdOf(id) ?: works.ensure(id, fallbackTitle)
-        db.workTitleDao().upsert(WorkTitleEntity(workId, TitleQueries.norm(alias), alias, WorkTitleEntity.USER, System.currentTimeMillis()))
+        saveAlias(works.workIdOf(id) ?: works.ensure(id, fallbackTitle), alias)
+    }
+
+    /** Un alias tuyo: queda como tuyo aunque otra fuente o MyAnimeList tengan el mismo nombre (M4.4 §3.1). */
+    private suspend fun saveAlias(workId: String, alias: String) {
+        val now = System.currentTimeMillis()
+        db.workTitleDao().upsert(WorkTitleEntity(workId, TitleQueries.norm(alias), alias, WorkTitleEntity.USER, now))
+        db.workTitleRefDao().upsertAll(listOf(com.mangamanhwa.app.data.works.WorkTitleRefEntity(workId, TitleQueries.norm(alias), com.mangamanhwa.app.data.works.WorkTitleRefEntity.USER, now)))
     }
 
     suspend fun removeAlias(id: String, norm: String) {
         val workId = works.workIdOf(id) ?: return
         db.workTitleDao().delete(workId, norm)
+        db.workTitleRefDao().deleteTitle(workId, norm)
     }
 
     /** Aviso de las obras que no se volvieron a traer porque las quitaste de Shiori (M3 §21). */

@@ -130,6 +130,10 @@ interface WorkDao {
     @Query("SELECT COALESCE(MAX(priority), 0) FROM work_refs WHERE workId = :workId")
     suspend fun maxPriority(workId: String): Int
 
+    /** M4.4 §5: quita una referencia de seguimiento (MyAnimeList) de la obra; las de lectura no se quitan así. */
+    @Query("DELETE FROM work_refs WHERE workId = :workId AND ref = :ref AND kind = 'TRACK'")
+    suspend fun deleteTrackRef(workId: String, ref: String)
+
     /** Identificadores de las obras de la biblioteca y de todas sus referencias. */
     @Query("SELECT mangaId FROM library UNION SELECT r.ref FROM work_refs r JOIN library l ON l.mangaId = r.workId")
     fun observeLibraryIds(): Flow<List<String>>
@@ -215,6 +219,13 @@ class WorkStore(private val db: AppDatabase) {
     /** La fuente de lectura preferida de la obra (null = sin fuente). */
     suspend fun readRef(workId: String): String? =
         dao.refsOf(workId).firstOrNull { it.kind == RefKind.READ && it.confirmed }?.ref
+
+    /** M4.4 §5: [ref] (de MyAnimeList) deja de ser de la obra: no queda una referencia antigua que confunda a [malRef]. */
+    suspend fun detachTrack(workId: String, ref: String) = dao.deleteTrackRef(workId, ref)
+
+    /** Los números de MyAnimeList de la obra, el vigente primero (M4.4: puede quedar alguno antiguo de versiones anteriores). */
+    suspend fun malRefs(workId: String): List<Int> =
+        dao.refsOf(workId).mapNotNull { if (it.kind == RefKind.TRACK) MalIds.parse(it.ref) else null }
 
     /** Su número de MyAnimeList como referencia de la obra (no depende de ninguna cuenta). */
     suspend fun malRef(workId: String): Int? =

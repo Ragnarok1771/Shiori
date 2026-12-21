@@ -317,7 +317,7 @@ interface ProgressDao {
  * ([PreMigrationCopy]): hasta M4 la copia usaba un número propio que se quedó en 21, así que las migraciones de
  * M2 y M3 (22 a 25) se hicieron sin copia previa (siguieron protegidas por su transacción).
  */
-const val DATABASE_VERSION = 27
+const val DATABASE_VERSION = 28
 
 @Database(
     entities = [
@@ -355,6 +355,7 @@ const val DATABASE_VERSION = 27
         com.mangamanhwa.app.data.collections.CollectionExclusionEntity::class,
         com.mangamanhwa.app.data.mal.MalIdentifyEntity::class,
         com.mangamanhwa.app.data.people.WorkPersonEntity::class,
+        com.mangamanhwa.app.data.works.WorkTitleRefEntity::class,
     ],
     version = DATABASE_VERSION,
     exportSchema = false,
@@ -370,6 +371,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun extMetaDao(): com.mangamanhwa.app.data.extensions.ExtMetaDao
     abstract fun workDao(): com.mangamanhwa.app.data.works.WorkDao
     abstract fun workTitleDao(): com.mangamanhwa.app.data.works.WorkTitleDao
+    abstract fun workTitleRefDao(): com.mangamanhwa.app.data.works.WorkTitleRefDao
     abstract fun workPeopleDao(): com.mangamanhwa.app.data.people.WorkPeopleDao
     abstract fun sourceCheckDao(): com.mangamanhwa.app.data.works.SourceCheckDao
     abstract fun formatDao(): com.mangamanhwa.app.data.FormatDao
@@ -398,6 +400,7 @@ abstract class AppDatabase : RoomDatabase() {
                 MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22,
                 MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26,
                 MIGRATION_26_27,
+                MIGRATION_27_28,
             )
         }
 
@@ -481,6 +484,20 @@ abstract class AppDatabase : RoomDatabase() {
                 addColumnIfMissing(db, "mal_identify", "queried", "TEXT NOT NULL DEFAULT ''")
                 addColumnIfMissing(db, "mal_identify", "diagnostic", "TEXT NOT NULL DEFAULT ''")
                 addColumnIfMissing(db, "work_tracking", "scheduleChange", "TEXT")
+            }
+        }
+
+        /**
+         * v28 (solo añade una tabla; M4.4 §3.1): de qué referencia viene cada título de la obra, para retirar solo los
+         * de una vinculación de MyAnimeList equivocada. No cambia ningún dato (los títulos anteriores se reparan aparte).
+         */
+        val MIGRATION_27_28 = object : Migration(27, 28) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `work_title_refs` (`workId` TEXT NOT NULL, `norm` TEXT NOT NULL, `ref` TEXT NOT NULL, " +
+                        "`addedAt` INTEGER NOT NULL, PRIMARY KEY(`workId`, `norm`, `ref`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_title_refs_workId` ON `work_title_refs` (`workId`)")
             }
         }
 

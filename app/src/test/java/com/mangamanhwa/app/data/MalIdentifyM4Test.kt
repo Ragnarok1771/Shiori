@@ -247,7 +247,9 @@ class MalIdentifyM4Test {
 
     @Test fun c09_originalVersusRemake() {
         assertTrue(TitleKeys.markers("Tower Hero Remake") != TitleKeys.markers("Tower Hero"))
-        val original = IdentityScorer.evaluate(WorkFacts(listOf("Tower Hero")), listOf(entry(108, "Tower Hero"), entry(109, "Tower Hero Remake")))
+        // M4.4 §4.1: con el país de origen de la obra (lo tiene toda obra de la Biblioteca). Un título corto sin ningún otro
+        // dato ya no se vincula solo (ver MalConfidenceM44Test); lo que se prueba aquí es que el remake no la confunde.
+        val original = IdentityScorer.evaluate(WorkFacts(listOf("Tower Hero"), "ko"), listOf(entry(108, "Tower Hero"), entry(109, "Tower Hero Remake")))
         assertEquals(108, original.best!!.entry.id)
         assertEquals(IdConfidence.HIGH, original.confidence)
         val remake = IdentityScorer.evaluate(WorkFacts(listOf("Tower Hero Remake")), listOf(entry(108, "Tower Hero")))

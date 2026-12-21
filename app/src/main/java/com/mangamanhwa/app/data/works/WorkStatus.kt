@@ -23,7 +23,7 @@ data class WorkTitleEntity(
     val workId: String,
     val norm: String,
     val title: String,
-    /** USER (alias escrito por el usuario), MAL o PROVIDER. */
+    /** USER (alias escrito por el usuario), MAL, PROVIDER o FORMER. */
     val kind: String,
     val addedAt: Long,
 ) {
@@ -31,19 +31,65 @@ data class WorkTitleEntity(
         const val USER = "USER"
         const val MAL = "MAL"
         const val PROVIDER = "PROVIDER"
+        /**
+         * M4.4 §3: nombre que solo aportaba una vinculación de MyAnimeList que ya no es la de la obra. Se conserva
+         * (recuperable, va en las copias) pero no se usa para buscar, identificar ni filtrar.
+         */
+        const val FORMER = "FORMER"
+    }
+}
+
+/**
+ * M4.4 §3.1: qué referencia aporta cada título de [WorkTitleEntity]: «mal:154692», una fuente («ext:…», «md:…»), un
+ * catálogo («mangadex:…», «mangaupdates:…») o «user». Un título puede venir de varias a la vez: al quitar una
+ * vinculación equivocada solo se retiran los nombres que nadie más respalda.
+ */
+@Serializable
+@Entity(tableName = "work_title_refs", primaryKeys = ["workId", "norm", "ref"], indices = [Index("workId")])
+data class WorkTitleRefEntity(
+    val workId: String,
+    val norm: String,
+    val ref: String,
+    val addedAt: Long,
+) {
+    companion object {
+        const val USER = "user"
     }
 }
 
 @Dao
+interface WorkTitleRefDao {
+    @Query("SELECT * FROM work_title_refs WHERE workId = :workId")
+    suspend fun of(workId: String): List<WorkTitleRefEntity>
+
+    @Query("SELECT * FROM work_title_refs")
+    suspend fun all(): List<WorkTitleRefEntity>
+
+    @Upsert
+    suspend fun upsertAll(rows: List<WorkTitleRefEntity>)
+
+    @Query("DELETE FROM work_title_refs WHERE workId = :workId AND ref = :ref")
+    suspend fun deleteRef(workId: String, ref: String)
+
+    @Query("DELETE FROM work_title_refs WHERE workId = :workId AND norm = :norm")
+    suspend fun deleteTitle(workId: String, norm: String)
+}
+
+@Dao
 interface WorkTitleDao {
-    @Query("SELECT * FROM work_titles WHERE workId = :workId ORDER BY CASE kind WHEN 'USER' THEN 0 WHEN 'MAL' THEN 1 ELSE 2 END, addedAt")
+    /** Los títulos en uso (sin los [WorkTitleEntity.FORMER]). */
+    @Query("SELECT * FROM work_titles WHERE workId = :workId AND kind != 'FORMER' ORDER BY CASE kind WHEN 'USER' THEN 0 WHEN 'MAL' THEN 1 ELSE 2 END, addedAt")
     suspend fun of(workId: String): List<WorkTitleEntity>
+
+    /** Todos, también los retirados (para limpiar, reparar y las copias). */
+    @Query("SELECT * FROM work_titles WHERE workId = :workId")
+    suspend fun ofIncludingFormer(workId: String): List<WorkTitleEntity>
 
     @Query("SELECT * FROM work_titles")
     suspend fun all(): List<WorkTitleEntity>
 
     /** M3 §8: todos los títulos alternativos y alias, para buscar en la Biblioteca sin una consulta por obra. */
-    @Query("SELECT * FROM work_titles")
+    @Query("SELECT * FROM work_titles WHERE kind != 'FORMER'")
     fun observeAll(): kotlinx.coroutines.flow.Flow<List<WorkTitleEntity>>
 
     @Upsert
