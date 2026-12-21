@@ -297,10 +297,18 @@ class DetailViewModel(
     /** Se abrió desde Descargas: empieza mostrando solo lo descargado. */
     downloadedOnly: Boolean = false,
 ) : ViewModel() {
+    /** M4.3 §16: cómo se abre esta ficha en el móvil (por partes), para «Medición de apertura». */
+    /** La ficha empieza con lo que se mostró antes o con la tarjeta de la Biblioteca (no con lo de la fuente en memoria). */
+    private var previewPending = repository.cachedManga(mangaId) == null && repository.shownManga(mangaId) != null
+    val opening = FichaOpening.started(FichaOpening(again = repository.shownInSession(mangaId) != null))
+    private val chaptersInMemory = repository.cachedChapters(mangaId) != null
+
     private val remote = MutableStateFlow(
         DetailState(
-            manga = repository.cachedManga(mangaId),
-            loading = repository.cachedManga(mangaId) == null,
+            manga = repository.shownManga(mangaId),
+            loading = repository.shownManga(mangaId) == null,
+            // Lo de la Biblioteca o de antes en la sesión, no recién pedido a la fuente: se dice que se actualiza.
+            detailsRefreshing = previewPending,
             downloadedOnly = downloadedOnly,
         ),
     )
@@ -367,6 +375,22 @@ class DetailViewModel(
 
     init {
         load(refresh = false)
+        viewModelScope.launch {
+            remote.first { it.manga != null }
+            opening.data()
+        }
+        viewModelScope.launch {
+            val s = remote.first { !it.chaptersLoading && (it.chapters.isNotEmpty() || it.chaptersError != null) }
+            opening.chapters(
+                s.chapters.size,
+                when {
+                    s.chaptersError != null -> "no se pudieron cargar"
+                    s.chaptersSavedAt != null -> "lista guardada en el móvil"
+                    chaptersInMemory -> "de la memoria de la sesión"
+                    else -> "de la fuente"
+                },
+            )
+        }
         viewModelScope.launch {
             repository.works.observeWorkId(mangaId)
                 .combine(repository.observeLibraryEntry(mangaId)) { workId, entry -> workId to entry?.sourceId }
@@ -532,7 +556,8 @@ class DetailViewModel(
     fun load(refresh: Boolean = true) {
         // Lo guardado en el móvil (datos de la obra y última lista de capítulos) se ve al momento; lo de la
         // fuente lo sustituye al llegar. Nada de lo guardado se presenta como recién comprobado.
-        var saved: Manga? = null
+        var saved: Manga? = remote.value.manga.takeIf { previewPending }
+        previewPending = false
         val details = viewModelScope.launch {
             if (remote.value.manga != null) return@launch
             val local = runCatching { repository.localManga(mangaId) }.getOrNull() ?: return@launch
@@ -547,6 +572,7 @@ class DetailViewModel(
                     details.join()
                     // Sin internet, el repositorio devuelve lo guardado: no se presenta como recién actualizado.
                     val stale = saved != null && manga == saved
+                    repository.rememberShown(mangaId, manga)
                     remote.update {
                         it.copy(
                             manga = manga, loading = false, detailsRefreshing = false,
