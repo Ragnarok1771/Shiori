@@ -347,6 +347,8 @@ class ExtensionCatalog(private val manager: ExtensionManager) {
             // Otra consulta de la misma obra pudo traer la ficha mientras se esperaba.
             if (!refresh && detailsLoaded.containsKey(id)) mangaCache[id]?.let { return@withLock it }
             val known = mangaCache[id] ?: hint
+            // Una renovación que falla no deja la ficha anterior marcada como leída de nuevo.
+            if (refresh) detailsLoaded.remove(id)
             val converted = guarded(sourceId, ExtOp.DETAILS, "La fuente no pudo leer la ficha de esta obra") {
                 withContext(Dispatchers.IO) {
                     val update = src.getMangaUpdate(known.toSManga(url), emptyList(), fetchDetails = true, fetchChapters = false)

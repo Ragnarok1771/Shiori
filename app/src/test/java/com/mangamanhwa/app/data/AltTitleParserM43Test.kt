@@ -108,4 +108,10 @@ class AltTitleParserM43Test {
         listOf("Moonlit Smith"),
         p("Alt names: Moonlit Smith\nUn herrero forja espadas cada noche para la reina."),
     )
+
+    // Revisión independiente: una frase con separadores de lista o un encabezado de sinopsis no son nombres.
+    @Test fun sentenceWithListSeparatorsAfterNamesIsNotTaken() {
+        assertEquals(listOf("Moonlit Smith"), p("Alt names: Moonlit Smith\nUn herrero forja espadas; cada noche las vende a la reina."))
+        assertEquals(listOf("Moonlit Smith"), p("Alt names: Moonlit Smith\nSinopsis\nUn herrero · una reina"))
+    }
 }

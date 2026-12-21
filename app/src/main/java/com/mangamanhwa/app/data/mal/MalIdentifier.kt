@@ -157,6 +157,9 @@ class MalIdentifier(
         )
     }
 
+    /** Fichas incompletas ya renovadas en esta sesión (se renuevan una vez). */
+    private val renewed: MutableSet<String> = java.util.Collections.newSetFromMap(com.mangamanhwa.app.data.boundedCache(2000))
+
     /**
      * La ficha de [ref] con sus nombres alternativos. Un resultado de búsqueda guardado en caché no basta (no trae
      * la descripción, donde las webs ponen los demás nombres): si [fetch], se pide la ficha completa una vez.
@@ -165,7 +168,8 @@ class MalIdentifier(
         var refresh = false
         repository.cachedDetails(ref)?.let { m ->
             // M4.3: una ficha guardada sin descripción ni nombres (incompleta) se vuelve a pedir; si no, se usa la guardada.
-            if (!fetch || !online() || m.description.isNotBlank() || m.altTitles.isNotEmpty()) {
+            // Una vez por sesión: una fuente cuya ficha no trae descripción no se vuelve a pedir en cada apertura.
+            if (!fetch || !online() || m.description.isNotBlank() || m.altTitles.isNotEmpty() || !renewed.add(ref)) {
                 notes += fichaNote(what, m, "ya leída en esta sesión")
                 return m
             }
@@ -532,7 +536,9 @@ class MalIdentifier(
                         run.requests++
                         all += page
                         delay(spacingMs)
-                        more = next && page.isNotEmpty() && IdentityScorer.evaluate(facts, all).candidates.isEmpty()
+                        // Una candidata que no es la obra (mismo autor, pista, homónima con otros autores) no corta.
+                        more = next && page.isNotEmpty() && IdentityScorer.evaluate(facts, all).candidates
+                            .none { (it.exactTitle && !it.conflict) || it.byExternalId }
                     }
                     run.mal++
                     all.also { remember(q, it) }
@@ -607,7 +613,7 @@ class MalIdentifier(
         val extra = (listOf(KnownTitle(typed.trim(), "Lo que escribiste")) + shown.map { KnownTitle(it, "Ficha abierta") })
             .filter { it.text.isNotBlank() }.distinctBy { TitleKeys.exact(it.text) }
             .filter { t -> g.titles.none { TitleKeys.exact(it.text) == TitleKeys.exact(t.text) } }
-        val withTyped = Gathered(g.title, g.titles + extra, g.origin, g.authors, g.year, g.external, g.rejected)
+        val withTyped = Gathered(g.title, g.titles + extra, g.origin, g.authors, g.year, g.external, g.rejected, g.missingDetails, g.refs)
         // M4.2: lo pides tú: consulta de nuevo (sin las respuestas guardadas de los últimos 30 minutos).
         val run = Run(MANUAL, emptySet(), force = true, mode = "manual: «${typed.trim()}»")
         run.notes += notes

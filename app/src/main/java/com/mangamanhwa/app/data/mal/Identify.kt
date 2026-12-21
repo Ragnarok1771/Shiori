@@ -84,6 +84,8 @@ object AltTitleParser {
             "fecha|date|actualizaci[oó]n|updated?)\\b\\s*[^:：]{0,20}[:：]",
         RegexOption.IGNORE_CASE,
     )
+    /** Un encabezado de sección solo, sin «:» («Sinopsis»): lo que sigue ya no son nombres. */
+    private val SECTION = Regex("^[^\\p{L}\\p{N}]{0,4}(?:sinopsis|synopsis|descripci[oó]n|description|resumen|summary|rese[nñ]a)[^\\p{L}\\p{N}]*$", RegexOption.IGNORE_CASE)
     private val STRONG = Regex("\\s*(?:;|；|\\||｜|•|●|▪|、|，|／|\\s/\\s|\\s·\\s)\\s*")
     private val ONLY_LANGUAGE = Regex("^(?:$LANGS|$CODES)$", RegexOption.IGNORE_CASE)
     private val SLASH = Regex("(?<=\\S)/(?=\\S)")
@@ -149,12 +151,14 @@ object AltTitleParser {
                 if (seen == 0 && !afterInline) { j++; continue } else break
             }
             if (FIELD.containsMatchIn(line) && LANG_LINE.find(line) == null) break
+            if (SECTION.matches(line.trim())) break
             if (header(line) != null) break
             val lang = LANG_LINE.find(line) ?: CODE_LINE.find(line)
             val bullet = BULLET.containsMatchIn(line)
             when {
                 lang != null -> out += names(lang.groupValues[1])
-                isList(line) -> out += names(line)
+                // Una lista con punto final es una frase con «;» («Un herrero forja espadas; cada noche…»): no sigue.
+                isList(line) && !SENTENCE_END.containsMatchIn(line.trim()) -> out += names(line)
                 bullet || !afterInline -> if (looksLikeSentence(line)) break else out += names(line)
                 // Tras «Etiqueta: A», una línea suelta solo sigue la lista si no tiene forma de frase.
                 !looksLikeSentence(line) && !SENTENCE_END.containsMatchIn(line) -> out += names(line)

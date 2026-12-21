@@ -556,7 +556,8 @@ class DetailViewModel(
     fun load(refresh: Boolean = true) {
         // Lo guardado en el móvil (datos de la obra y última lista de capítulos) se ve al momento; lo de la
         // fuente lo sustituye al llegar. Nada de lo guardado se presenta como recién comprobado.
-        var saved: Manga? = remote.value.manga.takeIf { previewPending }
+        // Solo la tarjeta de la Biblioteca es «lo guardado»; lo mostrado en esta sesión ya vino de la fuente.
+        var saved: Manga? = remote.value.manga.takeIf { previewPending && repository.shownInSession(mangaId) == null }
         previewPending = false
         val details = viewModelScope.launch {
             if (remote.value.manga != null) return@launch

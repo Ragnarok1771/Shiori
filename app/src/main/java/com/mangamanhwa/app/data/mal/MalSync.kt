@@ -1315,7 +1315,7 @@ class MalSync(
                     val again = mutableListOf<Pair<String, String>>()
                     for ((workId, title) in queue) {
                         reviewStop(account)?.let { stop ->
-                            _linkReview.update { it.copy(stopped = stop) }
+                            _linkReview.update { it.stoppedWith(stop) }
                             return@launch
                         }
                         _linkReview.update { it.copy(current = title) }
@@ -1327,14 +1327,14 @@ class MalSync(
                             delay(REVIEW_WAIT_MS)
                             _linkReview.update { it.copy(waitUntil = null) }
                             reviewStop(account)?.let { stop ->
-                                _linkReview.update { it.copy(stopped = stop) }
+                                _linkReview.update { it.stoppedWith(stop) }
                                 return@launch
                             }
                             outcome = identifier.identify(workId, force = true)
                         }
                         // Sin contarla: al reanudar se vuelve a buscar esta misma obra.
                         if (outcome.status == IdStatus.RATE_LIMITED) {
-                            _linkReview.update { it.copy(stopped = "MyAnimeList sigue pidiendo esperar: revisión detenida. Reanúdala más tarde; seguirá por donde iba.") }
+                            _linkReview.update { it.stoppedWith("MyAnimeList sigue pidiendo esperar: revisión detenida. Reanúdala más tarde; seguirá por donde iba.") }
                             return@launch
                         }
                         lock.withLock { linkFromIdentity(workId, title, account) }
@@ -1346,7 +1346,7 @@ class MalSync(
                     round++
                 }
             } catch (e: CancellationException) {
-                _linkReview.update { it.copy(stopped = "Revisión detenida. Se conservan los resultados; puedes reanudarla.") }
+                _linkReview.update { it.stoppedWith("Revisión detenida. Se conservan los resultados; puedes reanudarla.") }
                 throw e
             } finally {
                 _linkReview.update { it.copy(running = false, finished = true, current = null, waitUntil = null) }
@@ -1358,6 +1358,11 @@ class MalSync(
         }
         return true
     }
+
+    /** Detiene la revisión con [why]; pasada la primera etapa ya no hay obras sin revisar, y no se promete reanudar. */
+    private fun LinkReviewState.stoppedWith(why: String) = copy(
+        stopped = if (done < total) why else "Revisión detenida en la etapa $round: todas las obras ya se revisaron una vez. Se conservan los resultados.",
+    )
 
     /** Por qué hay que parar la revisión ahora (null si puede seguir). */
     private fun reviewStop(account: Int): String? = when {

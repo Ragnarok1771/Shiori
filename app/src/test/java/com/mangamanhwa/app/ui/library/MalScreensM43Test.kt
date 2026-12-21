@@ -25,7 +25,8 @@ import java.io.File
 
 /**
  * M4.3 §21: captura del resumen de la revisión (grupos plegables) con obras **inventadas** (el buscador manual no
- * llega a reposo con los gráficos nativos de Robolectric, tampoco sin los cambios de M4.3). Con -Dscreenshots=/carpeta guarda las imágenes; sin él solo comprueba que se dibujan.
+ * llega a reposo con los gráficos nativos de Robolectric: su campo de texto dentro de un diálogo no se detiene).
+ * Con -Dscreenshots=/carpeta guarda las imágenes; sin él solo comprueba que se dibujan.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

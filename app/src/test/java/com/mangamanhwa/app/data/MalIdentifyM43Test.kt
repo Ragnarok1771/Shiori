@@ -166,6 +166,32 @@ class MalIdentifyM43Test : MalTestBase() {
         assertTrue(out.diagnostic!!.notes.toString(), out.diagnostic!!.notes.any { "estaba incompleta: se volvió a leer" in it })
     }
 
+    // Revisión independiente: la renovación de una ficha incompleta se hace una vez por sesión, y si falla no
+    // deja la ficha marcada como leída.
+    @Test fun c29_anIncompleteFichaIsRenewedOnceAndAFailedRenewalIsNotRead() = runBlocking {
+        val url = "/obra/29"
+        val w = extWork(url, esName, "")
+        repository.manga(ref(url))
+        var asked = 0
+        fichas[url] = { asked++; sManga(url, esName, "") }
+        sync.identifier.identify(w, force = true)
+        sync.identifier.identify(w, force = true)
+        assertEquals(1, asked)
+
+        val broken = "/obra/30"
+        val w2 = extWork(broken, esName, "")
+        repository.manga(ref(broken))
+        fichas[broken] = {
+            object : SManga by sManga(broken, esName) {
+                override var description: String?
+                    get() = error("campo roto")
+                    set(_) {}
+            }
+        }
+        sync.identifier.identify(w2, force = true)
+        assertNull(repository.cachedDetails(ref(broken)))
+    }
+
     @Test fun c04_theFichaNoteSaysWhatWasRead() = runBlocking {
         val w = extWork("/obra/4", esName, longList)
         val out = sync.identifier.identify(w, force = true)
@@ -227,6 +253,17 @@ class MalIdentifyM43Test : MalTestBase() {
         searchByQuery["Hero Academy"] = pageWithMore(*fifty("Other Hero"), node(880008, "Hero Academy"))
         assertEquals(IdStatus.LINKED, sync.identifier.identify(w, force = true).status)
         assertTrue(pagesAsked.isEmpty())
+    }
+
+    /** Revisión independiente: otra obra del mismo autor en la primera página no corta la paginación. */
+    @Test fun c28_anotherWorkByTheSameAuthorDoesNotStopThePages() = runBlocking {
+        val w = extWork("/obra/28", "Hero Academy", synopsis, author = "Hwang Minseo")
+        searchByQuery["Hero Academy"] = pageWithMore(*fifty("Other Hero").drop(1).toTypedArray(), node(880281, "Sword Diary", authors = listOf("Minseo" to "Hwang")))
+        searchByQuery["Hero Academy@50"] = page(node(880282, "Hero Academy", authors = listOf("Minseo" to "Hwang")))
+        val out = sync.identifier.identify(w, force = true)
+        assertTrue(pagesAsked.toList().toString(), "Hero Academy@50" in pagesAsked)
+        assertEquals(out.message, IdStatus.LINKED, out.status)
+        assertEquals(880282, malOf(w))
     }
 
     @Test fun c09_pagesAreLimitedPerQuery() = runBlocking {
@@ -319,6 +356,18 @@ class MalIdentifyM43Test : MalTestBase() {
         assertEquals(listOf("/otra/16"), otherFichaReads.toList())
         // Las pistas no se guardan como títulos de la obra.
         assertTrue(db.workTitleDao().of(w).none { it.title == enName })
+    }
+
+    // Revisión independiente: la búsqueda manual tampoco busca la obra en su propia fuente como «otra fuente».
+    @Test fun c30_manualSearchDoesNotAskTheWorksOwnSourceForHints() = runBlocking {
+        useSources(withOther = true)
+        val url = "/otra/30"
+        fichas[url] = { sManga(url, esName, synopsis) }
+        val w = add(ref(url, otherSrcId), esName)
+        otherSearch[esName] = listOf(sManga("/otra/30-copia", esName))
+        fichas["/otra/30-copia"] = { sManga("/otra/30-copia", esName, longList) }
+        sync.identifier.candidates(w, esName)
+        assertFalse(otherFichaReads.toList().toString(), "/otra/30-copia" in otherFichaReads)
     }
 
     @Test fun c17_languageIsShownAndAnUnknownOneIsNeverTakenForSpanish() = runBlocking {
@@ -418,6 +467,21 @@ class MalIdentifyM43Test : MalTestBase() {
         val all = r.linked + r.toConfirm + r.notFound + r.incomplete + r.insufficient + r.conflicts + r.errors
         assertEquals(ids.toSet(), all.map { it.workId }.toSet())
         assertEquals(3, all.size)
+    }
+
+    // Revisión independiente: detenida en la segunda etapa no hay nada que reanudar, y el mensaje no lo promete.
+    @Test fun c31_aStopAfterTheFirstRoundDoesNotPromiseToResume() = runBlocking {
+        val w = add("md-c31", "Obra con muchos nombres distintos")
+        titles(w, *(1..15).map { "Alt Name %02d".format(it) }.toTypedArray())
+        MalSync.REVIEW_WAIT_MS = 5
+        // En la segunda etapa MyAnimeList pide esperar una y otra vez.
+        onSearch = { if (sync.linkReview.value.round >= 2) searchCode = 429 }
+        sync.startReview()
+        val r = awaitReviewLong()
+        assertEquals(1, r.done)
+        assertTrue(r.toString(), r.stopped != null && r.round >= 2)
+        assertFalse(r.canResume)
+        assertFalse(r.stopped, Regex("rean[uú]d").containsMatchIn(r.stopped!!.lowercase()))
     }
 
     @Test fun c24_aLargeLibraryIsReviewedOnceWithoutLoops() = runBlocking {
