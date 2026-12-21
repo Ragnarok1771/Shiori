@@ -37,6 +37,17 @@ conocido y sin ritmo de capítulos, catálogos que se contradicen, o «terminada
 Se siguen comprobando y no se mezclan con las activas. Una obra sin estado conocido pero con un
 ritmo real de capítulos se queda en su día (el Calendario muestra cuándo llegan los capítulos).
 
+### Corrección M4.1
+
+- Una obra solo cuenta como **terminada o cancelada** si lo dice MyAnimeList (vinculada y
+  confirmada), MangaUpdates, AniList, MangaDex o tú. Si solo lo dice la fuente de lectura, queda en
+  «Estado por confirmar».
+- Un ritmo ya comprobado (días fijos o mensual, con confianza media o alta) se mantiene aunque una
+  revisión traiga menos datos (un fallo temporal, una respuesta incompleta). Deja de valer si pasa
+  mucho tiempo sin capítulos (más de cuatro periodos y al menos 45 días).
+- Si el ritmo cambia a otro distinto, la sección de publicación de la ficha (y su diagnóstico) lo
+  indica con «Cambio de programación».
+
 Mientras se revisa, el Calendario no se vacía: se mantiene lo último calculado.
 
 Al cambiar una obra de estado (por ejemplo, de Plan para leer a Leyendo) se revisa enseguida y aparece
