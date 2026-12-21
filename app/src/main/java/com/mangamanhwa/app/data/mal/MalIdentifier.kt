@@ -137,6 +137,8 @@ class MalIdentifier(
             if (authors.isEmpty()) authors += meta.authors.split('|')
             if (year == null) year = meta.year
         }
+        // M4.2: sin ficha a mano (la fuente no responde tras reiniciar), los autores que se guardaron de ella.
+        if (authors.isEmpty()) authors += repository.people.of(workId).map { it.name }
         val previous = dao.get(workId)
         val rejected = previous?.rejectedIds.orEmpty() +
             listOfNotNull(db.malLinkDao().get(workId)?.proposedMalId?.takeIf { it < 0 }?.let { -it })
@@ -234,6 +236,8 @@ class MalIdentifier(
             }
         }
         val run = Run(if (force) MANUAL else AUTOMATIC, resume, force)
+        // M4.2 §1.4: lo descartado en los intentos anteriores de esta misma búsqueda (no se repiten esas consultas).
+        val earlierDiscarded = if (resume.isEmpty()) emptyList() else current?.diagnosis?.candidates.orEmpty().filter { it.verdict.startsWith("descartada") }
         run.notes += gatherNotes
         if (g.missingDetails) run.bridgeFailed = true
         if (resume.isNotEmpty()) run.notes += "Se continúa una búsqueda anterior incompleta (${resume.size} consultas ya hechas)."
@@ -257,7 +261,8 @@ class MalIdentifier(
                 pending = pendingList,
                 candidates = verdict.candidates.take(MAX_CANDIDATES).map { c ->
                     IdDiagnostic.Candidate(c.entry.id, c.entry.title, "${c.score} puntos: ${c.reasons.joinToString(", ")}")
-                } + verdict.discarded.take(MAX_DISCARDED).map { (e, why) -> IdDiagnostic.Candidate(e.id, e.title, "descartada: $why") },
+                } + (verdict.discarded.map { (e, why) -> IdDiagnostic.Candidate(e.id, e.title, "descartada: $why") } + earlierDiscarded)
+                    .distinctBy { it.malId }.take(MAX_DISCARDED),
                 notes = run.notes,
                 requests = run.requests,
                 result = result,
@@ -302,11 +307,16 @@ class MalIdentifier(
                     "Vincúlala a mano buscando su título en inglés u original, o por su número o enlace de MyAnimeList."
                 MalIdentifyEntity(workId, IdStatus.INSUFFICIENT.name, 0, "", "", why, finalKey, at, rejected, ENGINE, queried, diagnosticBase(why, emptyList()).encode())
             }
-            else -> MalIdentifyEntity(
-                workId, IdStatus.NOT_FOUND.name, 0, "", "",
-                "${verdict.reason} Se consultaron todos sus títulos conocidos.", finalKey, at, rejected, ENGINE, queried,
-                diagnosticBase(verdict.reason, emptyList()).encode(),
-            )
+            else -> {
+                val reason = if (verdict.discarded.isEmpty() && earlierDiscarded.isNotEmpty()) {
+                    "En los intentos anteriores MyAnimeList devolvió ${if (earlierDiscarded.size == 1) "1 obra" else "${earlierDiscarded.size} obras"}, pero se descartaron (otro título, una novela u otro formato: ver diagnóstico)."
+                } else verdict.reason
+                MalIdentifyEntity(
+                    workId, IdStatus.NOT_FOUND.name, 0, "", "",
+                    "$reason Se consultaron todos sus títulos conocidos.", finalKey, at, rejected, ENGINE, queried,
+                    diagnosticBase(reason, emptyList()).encode(),
+                )
+            }
         }
         dao.upsert(record)
         Outcome(record.statusOf, verdict, message = record.reason, requests = run.requests, diagnostic = record.diagnosis)

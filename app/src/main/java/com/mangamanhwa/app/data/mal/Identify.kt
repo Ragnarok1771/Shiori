@@ -414,7 +414,7 @@ object IdentityScorer {
                 when {
                     novelsOnly -> "En MyAnimeList solo aparece una novela con ese título (no es la obra que lees)."
                     // M4.2: distinguir «no hay nada» de «hay resultados, pero ninguno es esta obra».
-                    discarded.isNotEmpty() -> "MyAnimeList devolvió ${discarded.size} obras, pero ninguna tiene uno de sus títulos: se descartaron (ver diagnóstico)."
+                    discarded.isNotEmpty() -> "MyAnimeList devolvió ${if (discarded.size == 1) "1 obra" else "${discarded.size} obras"}, pero ninguna tiene uno de sus títulos: se descartaron (ver diagnóstico)."
                     else -> "MyAnimeList no devolvió ninguna obra con sus títulos."
                 },
                 discarded = discarded,
@@ -430,8 +430,9 @@ object IdentityScorer {
         if (clean.size == 1 && otherExact == 0 && rejectedExact == 0) {
             return IdVerdict(IdConfidence.HIGH, clean.single(), candidates, "Coincide un título y nada lo contradice.", discarded = discarded)
         }
-        // 3. Varias con el mismo título: si solo una tiene además los mismos autores, es esa.
-        if (clean.size > 1) {
+        // 3. Varias con el mismo título: si solo una tiene además los mismos autores, es esa. M4.2: también si las
+        // demás con ese título tienen autores distintos (homónimos de otra gente).
+        if (clean.size > 1 || (clean.size == 1 && otherExact > 0 && rejectedExact == 0)) {
             clean.filter { "Mismos autores" in it.reasons }.singleOrNull()?.let {
                 return IdVerdict(IdConfidence.HIGH, it, candidates, "Hay varias con el mismo título; solo esta tiene los mismos autores.", discarded = discarded)
             }

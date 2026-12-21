@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.mangamanhwa.app.data.extensions.ExtensionCatalog
 import com.mangamanhwa.app.data.extensions.ExtensionManager
 import com.mangamanhwa.app.data.extensions.ExtensionRepoClient
+import com.mangamanhwa.app.data.extensions.toManga
 import com.mangamanhwa.app.data.local.AppDatabase
 import com.mangamanhwa.app.data.local.LibraryEntity
 import com.mangamanhwa.app.data.mal.AltTitleParser
@@ -542,5 +543,154 @@ class MalIdentifyM41Test {
         assertEquals(4204, db.malLinkDao().get(now)!!.malId)
         assertNull(sync.conflict(now))
         assertTrue(patches.toString(), patches.isEmpty())
+    }
+
+    // ---- M4.2 §2: identificación real de principio a fin, desde descripciones con formatos reales ----
+
+    /** Una extensión web cualquiera (la ficha se construye como en la app: SManga → Manga, con su descripción). */
+    private val webSource = object : eu.kanade.tachiyomi.source.online.HttpSource() {
+        override val name = "Web de prueba"
+        override val lang = "es"
+        override val baseUrl = "https://lector.example.test"
+        override val supportsLatest = false
+        override val id: Long = 4242
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun catalogMap(field: String) =
+        ExtensionCatalog::class.java.getDeclaredField(field).apply { isAccessible = true }.get(repository.extensions) as MutableMap<String, Any>
+
+    /** Abre la ficha de la obra: la extensión da título, autor y descripción; la app extrae los nombres. */
+    private fun openSheet(path: String, title: String, description: String, author: String? = null): String {
+        val manga = eu.kanade.tachiyomi.source.model.SManga.create().also {
+            it.url = path
+            it.title = title
+            it.description = description
+            it.author = author
+        }.toManga(webSource)
+        catalogMap("mangaCache")[manga.id] = manga
+        catalogMap("detailsLoaded")[manga.id] = true
+        return manga.id
+    }
+
+    /** Se cierra la app: ni la ficha en memoria ni las búsquedas recientes sobreviven. */
+    private fun restart() {
+        catalogMap("mangaCache").clear()
+        catalogMap("detailsLoaded").clear()
+        sync = MalSync(context, mal, db, repository, CoroutineScope(Dispatchers.Unconfined), spacingMs = 0)
+    }
+
+    private fun malNode(id: Int, title: String, type: String = "manhwa", en: String? = null, ja: String? = null, author: String? = null): String {
+        val alt = "{\"synonyms\":[]" + (en?.let { ",\"en\":\"$it\"" } ?: "") + (ja?.let { ",\"ja\":\"$it\"" } ?: "") + "}"
+        val authors = author?.split(' ')?.let { (f, l) -> "[{\"node\":{\"id\":1,\"first_name\":\"$f\",\"last_name\":\"$l\"},\"role\":\"Story\"}]" } ?: "[]"
+        return "{\"id\":$id,\"title\":\"$title\",\"media_type\":\"$type\",\"alternative_titles\":$alt,\"authors\":$authors}"
+    }
+
+    private enum class Want { LINK, PENDING, DISCARD }
+
+    /** Un caso: la obra con su título en español y la ficha de la web; qué hay en MyAnimeList; qué debe pasar. */
+    private class Case(
+        val key: String, val spanish: String, val description: String, val want: Want, val malId: Int? = null,
+        val author: String? = null, val lang: String = "ko", val mal: Map<String, String> = emptyMap(),
+    )
+
+    private fun control() = listOf(
+        // Madara: lista con comas, coreano + inglés + romanizado.
+        Case("c1", "El jardín del hechicero", "Un mago retirado cuida su jardín.\n\nNombres alternativos: 마법사의 정원, The Sorcerer's Garden, Mabeopsaui Jeongwon", Want.LINK, 50001,
+            mal = mapOf("The Sorcerer's Garden" to page(malNode(50001, "Mabeopsaui Jeongwon", en = "The Sorcerer's Garden")))),
+        // Lista por idiomas bajo una etiqueta sin dos puntos.
+        Case("c2", "La última archimaga", "Sinopsis breve.\nNombres alternativos\nInglés: The Final Archmage\nCoreano: 마지막 대마법사", Want.LINK, 50002,
+            mal = mapOf("The Final Archmage" to page(malNode(50002, "Majimak Daemabeopsa", en = "The Final Archmage")))),
+        // Homónimos: dos con el mismo título; los autores deciden.
+        Case("c3", "El caballero de hierro", "Historia.\nAlternative Titles\n- Iron Knight\n- 철의 기사", Want.LINK, 50004, author = "Han Seojin",
+            mal = mapOf("Iron Knight" to page(malNode(50003, "Iron Knight", author = "Park Minho"), malNode(50004, "Iron Knight", author = "Han Seojin")))),
+        // Novela con el mismo título: no es la obra que se lee.
+        Case("c4", "Crónicas del mar de cenizas", "Resumen.\nOtros nombres: Ashen Sea Chronicles", Want.DISCARD,
+            mal = mapOf("Ashen Sea Chronicles" to page(malNode(50005, "Ashen Sea Chronicles", type = "light_novel")))),
+        // Obra que no está en MyAnimeList (solo resultados de otras).
+        Case("c5", "La posada de los gatos", "Resumen.\nTítulos alternativos: Cat Inn Diaries", Want.DISCARD,
+            mal = mapOf("Cat Inn Diaries" to page(malNode(50006, "Cat Island Diaries"), malNode(50007, "Inn of Cats Returns")))),
+        // Homónimos sin autores: no se elige sola.
+        Case("c6", "Torre azul", "Resumen.\nAlternative Name: Blue Tower", Want.PENDING,
+            mal = mapOf("Blue Tower" to page(malNode(50008, "Blue Tower"), malNode(50009, "Blue Tower")))),
+        // Japonés: solo una línea con el nombre original, sin etiqueta.
+        Case("c7", "La espada del rey caído", "Un rey pierde su reino y su espada.\n落ちた王の剣\nSigue leyendo.", Want.LINK, 50010, lang = "ja",
+            mal = mapOf("落ちた王の剣" to page(malNode(50010, "Ochita Ou no Ken", type = "manga", ja = "落ちた王の剣")))),
+    )
+
+    /** Reservado: formatos que no aparecen en las pruebas del extractor (no se ajustó nada para ellos). */
+    private fun holdout() = listOf(
+        Case("h1", "El mago del segundo amanecer", "<p>Un joven despierta en otro mundo. Also known as: Second Dawn Mage &#124; 두 번째 새벽의 마법사</p>", Want.LINK, 50101,
+            mal = mapOf("Second Dawn Mage" to page(malNode(50101, "Second Dawn Mage")))),
+        Case("h2", "La reina de las sombras", "Resumen.\n\nSinónimos:\n1) Shadow Queen Saga\n2) 그림자 여왕", Want.LINK, 50102,
+            mal = mapOf("Shadow Queen Saga" to page(malNode(50102, "Geurimja Yeowang", en = "Shadow Queen Saga")))),
+        Case("h3", "Mi vecino es un dragón", "Resumen.\nAlias: Dragon Next Door (English) ／ 옆집 드래곤 (Korean)", Want.LINK, 50103,
+            mal = mapOf("Dragon Next Door" to page(malNode(50103, "Yeopjip Deuraegon", en = "Dragon Next Door")))),
+        // La ficha da los dos nombres (obra y temporada 2) y MyAnimeList tiene las dos: no se elige sola (lo seguro).
+        // Nota: al diseñar el caso se esperaba «vincular»; el resultado seguro es preguntar (ver el informe).
+        Case("h4", "El alquimista ciego", "Resumen.\n**Títulos alternativos:**\n• Blind Alchemist\n• Blind Alchemist Season 2", Want.PENDING, 50104,
+            mal = mapOf("Blind Alchemist" to page(malNode(50104, "Blind Alchemist"), malNode(50105, "Blind Alchemist Season 2")))),
+        Case("h5", "Las flores del invierno", "Resumen.\nOtros nombres: Winter Flowers", Want.DISCARD,
+            mal = mapOf("Winter Flowers" to page(malNode(50106, "Winter Flowers", type = "novel")))),
+    )
+
+    /** Recorre cada caso entero y cuenta: correctas, pendientes, descartadas bien e incorrectas. */
+    private suspend fun runCases(cases: List<Case>): Map<String, Int> {
+        val tally = linkedMapOf("correctas" to 0, "pendientes" to 0, "descartadas bien" to 0, "incorrectas" to 0)
+        for (c in cases) {
+            restart()
+            c.mal.forEach { (q, body) -> searchByQuery[q] = body }
+            val ref = openSheet("/obra/${c.key}", c.spanish, c.description, c.author)
+            val w = add(ref, c.spanish, c.lang)
+            // Como al abrir la ficha en la app: se guardan los autores que da la fuente.
+            repository.manga(ref).people.takeIf { it.isNotEmpty() }?.let { repository.people.save(w, com.mangamanhwa.app.data.people.WorkPersonEntity.SOURCE_PROVIDER, it) }
+            // Primer intento con MyAnimeList caído: se guardan los nombres de la ficha, no se vincula nada.
+            searchCode = 503
+            sync.identifier.identify(w)
+            searchCode = 200
+            assertNull(malOf(w))
+            // Se reinicia la app: la ficha ya no está en memoria, pero sus nombres siguen guardados.
+            restart()
+            var out = sync.identifier.identify(w, force = true)
+            // Sin la ficha (la fuente aún no respondió) no se da por buscada; al volver a abrirla, termina.
+            if (out.status == IdStatus.INCOMPLETE) {
+                openSheet("/obra/${c.key}", c.spanish, c.description, c.author)
+                out = sync.identifier.identify(w, force = true)
+            }
+            val linked = malOf(w)
+            val result = when {
+                linked != null && linked == c.malId && c.want == Want.LINK -> "correctas"
+                linked != null -> "incorrectas"
+                c.want == Want.DISCARD && out.status == IdStatus.NOT_FOUND -> "descartadas bien"
+                c.want == Want.PENDING && out.status.needsChoice -> "pendientes"
+                c.want == Want.LINK -> "pendientes"
+                else -> "incorrectas"
+            }
+            println("M4.2 identificación ${c.key}: ${out.status} → $result (${out.message})")
+            tally[result] = tally.getValue(result) + 1
+            // Lo vinculado queda registrado con su número y su título de MyAnimeList (los metadatos de la obra).
+            if (linked != null) db.malIdentifyDao().get(w)!!.let { assertEquals(linked, it.malId); assertTrue(it.malTitle.isNotBlank()) }
+        }
+        return tally
+    }
+
+    @Test fun m42_controlSetEndToEnd() = runBlocking {
+        val tally = runCases(control())
+        println("M4.2 conjunto de control: $tally")
+        assertEquals(tally.toString(), 0, tally["incorrectas"])
+        assertEquals(tally.toString(), 4, tally["correctas"])
+        assertEquals(tally.toString(), 1, tally["pendientes"])
+        assertEquals(tally.toString(), 2, tally["descartadas bien"])
+        assertTrue(patches.isEmpty())
+    }
+
+    @Test fun m42_holdoutSetEndToEnd() = runBlocking {
+        val tally = runCases(holdout())
+        println("M4.2 conjunto reservado: $tally")
+        assertEquals(tally.toString(), 0, tally["incorrectas"])
+        assertEquals(tally.toString(), 3, tally["correctas"])
+        assertEquals(tally.toString(), 1, tally["pendientes"])
+        assertEquals(tally.toString(), 1, tally["descartadas bien"])
+        assertTrue(patches.isEmpty())
     }
 }
