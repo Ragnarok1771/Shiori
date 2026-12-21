@@ -380,12 +380,16 @@ fun DetailScreen(
                 if (state.malConnected && state.status != null) {
                     item {
                         val link = state.malLink
-                        if (link != null && link.malId == 0 && link.proposedMalId > 0) {
+                        // «Revisar después»: la propuesta se pliega en esta ficha (sigue en el panel de MyAnimeList).
+                        var later by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+                        if (link != null && link.malId == 0 && link.proposedMalId > 0 && later != link.proposedMalId) {
+                            val shown = link.proposedMalId
                             MalProposal(
                                 link,
-                                onConfirm = viewModel::confirmMalProposal,
-                                onReject = viewModel::rejectMalProposal,
+                                onConfirm = { viewModel.confirmMalProposal(shown) },
+                                onReject = { viewModel.rejectMalProposal(shown) },
                                 onChoose = { malDialog = true; viewModel.malOpen() },
+                                onLater = { later = shown },
                             )
                         } else {
                             MalRow(link, showScore = state.showMalScore) {

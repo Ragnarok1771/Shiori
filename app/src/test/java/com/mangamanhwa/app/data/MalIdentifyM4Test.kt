@@ -474,7 +474,7 @@ class MalIdentifyM4Test {
         val w = add("r8", "Horizon")
         searchByQuery["Horizon"] = page(node(104, "Horizon"), node(105, "Horizon"))
         sync.identifyNow("r8")
-        sync.rejectProposal("r8")
+        sync.rejectProposal("r8", db.malLinkDao().get(w)!!.proposedMalId)
         sync.startReview()
         awaitReview()
         assertTrue(db.malLinkDao().get(w)!!.proposedMalId != 104)
@@ -615,7 +615,7 @@ class MalIdentifyM4Test {
         val first = db.malLinkDao().get(w)!!.proposedMalId
         assertTrue(first == 201 || first == 202)
         byId[201] = node(201, "Horizonte (2015)")
-        sync.rejectProposal("k4")
+        sync.rejectProposal("k4", first)
         // Lo que se propondrá después (al abrir la ficha o en la revisión, sin volver a buscar) lleva su título:
         // antes quedaba vacío y la ficha preguntaba «¿Es «» en MyAnimeList?».
         val next = db.malIdentifyDao().get(w)!!

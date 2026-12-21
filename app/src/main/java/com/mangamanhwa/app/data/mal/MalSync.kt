@@ -264,27 +264,33 @@ class MalSync(
 
     /**
      * La entrada propuesta para la obra [id] (coincidencia dudosa) es la correcta: se vincula y se
-     * añade a la lista, como al vincular a mano.
+     * añade a la lista, como al vincular a mano. M4.4 §7.2: [shown] es el número que viste en la ficha; si mientras tanto
+     * la propuesta cambió (otra búsqueda), no se vincula nada y se pide que la vuelvas a mirar.
      */
-    suspend fun confirmProposal(id: String): Boolean {
+    suspend fun confirmProposal(id: String, shown: Int): Boolean = decisions.withLock {
         val workId = works.workIdOf(id) ?: id
-        val proposed = dao.get(workId)?.proposedMalId?.takeIf { it > 0 } ?: return false
-        val entry = client.byId(proposed) ?: return false
+        val proposed = dao.get(workId)?.proposedMalId?.takeIf { it > 0 } ?: return@withLock false
+        if (proposed != shown) throw IllegalStateException(PROPOSAL_CHANGED)
+        val entry = client.byId(proposed) ?: throw IllegalStateException("No se pudo leer la entrada de MyAnimeList (¿sin conexión?). La propuesta sigue pendiente.")
         link(workId, entry)
-        return true
+        true
     }
 
-    /** No es esa: no se vuelve a proponer la misma (se puede vincular a mano otra). */
-    suspend fun rejectProposal(id: String) {
+    /** No es esa: no se vuelve a proponer la misma (se puede vincular a mano otra). Solo la que viste ([shown]). */
+    suspend fun rejectProposal(id: String, shown: Int) = decisions.withLock {
         val workId = works.workIdOf(id) ?: id
-        val link = dao.get(workId) ?: return
+        val link = dao.get(workId) ?: return@withLock
         if (link.malId == 0 && link.proposedMalId > 0) {
+            if (link.proposedMalId != shown) throw IllegalStateException(PROPOSAL_CHANGED)
             dao.upsert(link.copy(proposedMalId = -link.proposedMalId, malTitle = ""))
             // M4: tampoco la vuelve a proponer la identificación (ni la revisión de toda la Biblioteca).
             identifier.reject(workId, link.proposedMalId)
         }
         refreshQueue()
     }
+
+    /** M4.4 §7.2: confirmar y rechazar propuestas, de una en una (dos pulsaciones seguidas no se cruzan). */
+    private val decisions = Mutex()
 
     /**
      * Obras de MyAnimeList para vincular a mano la obra [id]: nunca se vincula sola, el usuario
@@ -1504,6 +1510,7 @@ class MalSync(
         private const val MAX_CHIPS = 10
         /** Pausa antes de identificar en segundo plano (para no competir con lo que se acaba de abrir). */
         private const val IDENTIFY_DELAY_MS = 3_000L
+        const val PROPOSAL_CHANGED = "La propuesta ha cambiado mientras la mirabas: revisa la nueva antes de confirmarla."
 
         /**
          * Busca entre [results] la obra con alguno de los títulos [names] (normalizados). Es segura si

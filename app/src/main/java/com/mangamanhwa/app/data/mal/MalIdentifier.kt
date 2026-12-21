@@ -348,6 +348,12 @@ class MalIdentifier(
         val previous = dao.get(workId)
         // Lo guardado por el motor de M4 no vale como resultado (podía darse por buscada sin probar todos los títulos).
         val current = previous?.takeIf { it.engine >= ENGINE }
+        // M4.4 §7: una propuesta por confirmar (o un conflicto) solo la cambia lo que pides tú («Volver a buscar», la revisión):
+        // antes, la identificación automática al abrir la ficha (a los 3 s) la volvía a calcular con menos consultas y otros
+        // títulos y la sustituía (la propuesta desaparecía de la ficha).
+        if (!force && current != null && (current.statusOf.needsChoice || current.statusOf == IdStatus.CONFLICT)) {
+            return@withLock Outcome(current.statusOf, cached = true, message = current.reason, diagnostic = current.diagnosis)
+        }
         if (!force && current != null && current.titlesKey == key && fresh(current)) {
             return@withLock Outcome(current.statusOf, cached = true, message = current.reason, diagnostic = current.diagnosis)
         }

@@ -60,6 +60,7 @@ import com.mangamanhwa.app.data.mal.MalLinkEntity
 internal fun MalRow(link: MalLinkEntity?, showScore: Boolean = true, onClick: () -> Unit) {
     val text = when {
         link == null -> "MyAnimeList: se vinculará sola al sincronizar · Vincular ahora"
+        link.malId == 0 && link.proposedMalId > 0 -> "MyAnimeList: por confirmar «${link.malTitle}» · Revisar"
         link.malId == 0 -> "MyAnimeList: no se encontró · Vincular a mano"
         link.syncedStatus == null && !link.dirty -> "MyAnimeList: ${link.malTitle} · vinculada (no consta aún en tu lista)"
         else -> "MyAnimeList: ${link.malTitle}" +
@@ -88,7 +89,7 @@ internal fun MalRow(link: MalLinkEntity?, showScore: Boolean = true, onClick: ()
  * título, u otro tipo de obra): no se envía nada hasta que el usuario diga si es esa.
  */
 @Composable
-internal fun MalProposal(link: MalLinkEntity, onConfirm: () -> Unit, onReject: () -> Unit, onChoose: () -> Unit) {
+internal fun MalProposal(link: MalLinkEntity, onConfirm: () -> Unit, onReject: () -> Unit, onChoose: () -> Unit, onLater: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -96,19 +97,24 @@ internal fun MalProposal(link: MalLinkEntity, onConfirm: () -> Unit, onReject: (
     ) {
         Column(Modifier.padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 4.dp)) {
             Text(
-                "¿Es «${link.malTitle}» en MyAnimeList?",
+                "¿Es «${link.malTitle}» (nº ${link.proposedMalId}) en MyAnimeList?",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
             Text(
-                "Hay más de una obra parecida. No se enviará nada a tu lista hasta que lo confirmes.",
+                "Hay más de una obra parecida. No se enviará nada a tu lista hasta que lo confirmes. " +
+                    "La propuesta se queda aquí y en el panel de MyAnimeList hasta que respondas.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
+            // M4.4 §7.1: cuatro respuestas, en dos filas (en un móvil estrecho no caben en una).
             Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = onChoose) { Text("Elegir otra") }
                 TextButton(onClick = onReject) { Text("No es esta") }
                 TextButton(onClick = onConfirm) { Text("Sí, vincular") }
+            }
+            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = onLater) { Text("Revisar después") }
+                TextButton(onClick = onChoose) { Text("Elegir otra") }
             }
         }
     }

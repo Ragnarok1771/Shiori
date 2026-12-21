@@ -734,17 +734,19 @@ class DetailViewModel(
     }
 
     /** La entrada propuesta (coincidencia dudosa) es la buena: se vincula y se añade a la lista. */
-    fun confirmMalProposal() {
+    fun confirmMalProposal(shown: Int) {
         val sync = mal ?: return
         viewModelScope.launch {
-            runCatching { sync.confirmProposal(mangaId) }.onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; remote.update { it.copy(malError = e.toUserMessage()) } }
+            runCatching { sync.confirmProposal(mangaId, shown) }.onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; remote.update { it.copy(malError = e.toUserMessage()) } }
         }
     }
 
     /** La entrada propuesta no es esta obra: no se vuelve a proponer. */
-    fun rejectMalProposal() {
+    fun rejectMalProposal(shown: Int) {
         val sync = mal ?: return
-        viewModelScope.launch { runCatching { sync.rejectProposal(mangaId) } }
+        viewModelScope.launch {
+            runCatching { sync.rejectProposal(mangaId, shown) }.onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; remote.update { it.copy(malError = e.toUserMessage()) } }
+        }
     }
 
     private var otherJob: kotlinx.coroutines.Job? = null
