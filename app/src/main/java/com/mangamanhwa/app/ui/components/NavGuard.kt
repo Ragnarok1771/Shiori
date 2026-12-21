@@ -64,9 +64,9 @@ object NavGuard {
     val predictivePopEnter: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> EnterTransition = { popEnter() }
     val predictivePopExit: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> ExitTransition = { popExit() }
 
-    /** M4.1 §8: subida de la ficha (desacelera al llegar) y bajada al cerrarla (sin pausa al final). */
-    const val SHEET_OPEN_MS = 240
-    const val SHEET_CLOSE_MS = 200
+    /** Subida de la ficha (desacelera al llegar) y bajada al cerrarla (sin pausa al final). M4.2 §6: 150–180 y 120–160 ms. */
+    const val SHEET_OPEN_MS = 160
+    const val SHEET_CLOSE_MS = 140
 
     /** Fundido secundario y discreto: la ficha nunca llega a transparentarse del todo. */
     private const val SHEET_ALPHA = 0.6f

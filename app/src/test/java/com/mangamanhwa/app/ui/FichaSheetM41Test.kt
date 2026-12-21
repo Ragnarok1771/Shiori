@@ -158,7 +158,8 @@ class FichaSheetM41Test {
         setUp()
         val (open, heights) = openMs { rule.onNodeWithTag("obra-3").performClick() }
         println("Ficha (ms): apertura $open")
-        assertTrue("apertura: $open ms", open in 220L..276L)
+        // M4.2 §6 (objetivo nuevo): subida de 150 a 180 ms, medido (en pasos de 16 ms).
+        assertTrue("apertura: $open ms", open in 150L..180L)
         assertEquals("sin escala: la misma altura en todos los fotogramas", 1, heights.size)
         rule.onNodeWithText("Ficha 3").assertExists()
 
@@ -166,9 +167,9 @@ class FichaSheetM41Test {
         openMs { rule.onNodeWithTag("obra-4").performClick() }
         val (gestureStart, gesture) = closeMs(gesture = true)
         println("Ficha (ms): cierre con botón $buttonStart + $button, con gesto $gestureStart + $gesture")
-        // Bajada de 180 a 220 ms (más un fotograma por medir en pasos de 16 ms); con el gesto, lo que queda tras soltar.
-        assertTrue("cierre con botón: $button ms", button in 180L..236L)
-        assertTrue("cierre con gesto: $gesture ms", gesture in 16L..236L)
+        // M4.2 §6: bajada de 120 a 160 ms (más un fotograma por medir en pasos de 16 ms); con el gesto, lo que queda tras soltar.
+        assertTrue("cierre con botón: $button ms", button in 120L..176L)
+        assertTrue("cierre con gesto: $gesture ms", gesture in 16L..176L)
         // Arranque: como mucho 4 fotogramas (componer la lista de debajo), con la ficha tapando todo.
         assertTrue("arranque con botón: $buttonStart ms", buttonStart <= 64L)
         assertTrue("arranque con gesto: $gestureStart ms", gestureStart <= 64L)

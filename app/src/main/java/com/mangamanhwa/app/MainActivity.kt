@@ -24,6 +24,11 @@ import com.mangamanhwa.app.data.extensions.SafeMode
 import com.mangamanhwa.app.data.extensions.EngineProbe
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -354,12 +359,14 @@ private fun App() {
             popExitTransition = sheetMotion.popExit,
             predictivePopEnterTransition = sheetMotion.predictivePopEnter,
             predictivePopExitTransition = sheetMotion.predictivePopExit,
-            // Las pantallas de detalle y lector gestionan su propio espacio (barras del sistema).
-            modifier = when {
-                currentTop == null -> Modifier
-                currentTop.route == HomeRoute -> Modifier.padding(bottom = padding.calculateBottomPadding())
-                else -> Modifier.padding(padding)
-            },
+            // Las pantallas de detalle y lector gestionan su propio espacio (barras del sistema). M4.2 §5: el margen de
+            // arriba no depende de la pestaña activa (antes saltaba a mitad del fundido y movía Inicio arriba y abajo):
+            // cada pestaña con barra superior lo pone ella misma ([TabTop]).
+            modifier = if (currentTop == null) Modifier else Modifier.padding(
+                start = padding.calculateStartPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
+                end = padding.calculateEndPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
+                bottom = padding.calculateBottomPadding(),
+            ),
         ) {
             composable<HomeRoute> { entry ->
                 HomeScreen(
@@ -399,45 +406,53 @@ private fun App() {
                 )
             }
             composable<LibraryRoute> { entry ->
-                LibraryScreen(
-                    viewModel = viewModel {
-                        val installedAt = runCatching {
-                            context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime
-                        }.getOrNull()
-                        LibraryViewModel(container.repository, container.settings, installedAt)
-                    },
-                    downloadsViewModel = viewModel { DownloadsViewModel(container.downloads, container.settings, container.repository) },
-                    onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
-                    onOpenDownloaded = { NavGuard.navigate(navController, entry, DetailRoute(it, downloaded = true)) },
-                    onRead = { mangaId, chapterId, advance ->
-                        NavGuard.navigate(navController, entry, ReaderRoute(mangaId, chapterId, advance))
-                    },
-                )
+                TabTop {
+                    LibraryScreen(
+                        viewModel = viewModel {
+                            val installedAt = runCatching {
+                                context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime
+                            }.getOrNull()
+                            LibraryViewModel(container.repository, container.settings, installedAt)
+                        },
+                        downloadsViewModel = viewModel { DownloadsViewModel(container.downloads, container.settings, container.repository) },
+                        onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
+                        onOpenDownloaded = { NavGuard.navigate(navController, entry, DetailRoute(it, downloaded = true)) },
+                        onRead = { mangaId, chapterId, advance ->
+                            NavGuard.navigate(navController, entry, ReaderRoute(mangaId, chapterId, advance))
+                        },
+                    )
+                }
             }
             composable<ExploreRoute> { entry ->
-                ExploreScreen(
-                    viewModel = viewModel { ExploreViewModel(container.repository, container.settings) },
-                    onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
-                )
+                TabTop {
+                    ExploreScreen(
+                        viewModel = viewModel { ExploreViewModel(container.repository, container.settings) },
+                        onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
+                    )
+                }
             }
             composable<CalendarRoute> { entry ->
-                CalendarScreen(
-                    viewModel = viewModel { CalendarViewModel(container.repository) },
-                    onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
-                )
+                TabTop {
+                    CalendarScreen(
+                        viewModel = viewModel { CalendarViewModel(container.repository) },
+                        onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
+                    )
+                }
             }
             composable<SettingsRoute> { entry ->
-                SettingsScreen(
-                    settingsRepository = container.settings,
-                    updateViewModel = updateViewModel,
-                    onOpenExtensions = { NavGuard.navigate(navController, entry, ExtensionsRoute) },
-                    backupManager = container.backupManager,
-                    onOpenDownloads = { NavGuard.navigate(navController, entry, DownloadsRoute) },
-                    malSync = container.malSync,
-                    autoDownloads = container.autoDownloads,
-                    searchSources = container.extensionCatalog.sources,
-                    onOpenTutorials = { NavGuard.navigate(navController, entry, TutorialsRoute()) },
-                )
+                TabTop {
+                    SettingsScreen(
+                        settingsRepository = container.settings,
+                        updateViewModel = updateViewModel,
+                        onOpenExtensions = { NavGuard.navigate(navController, entry, ExtensionsRoute) },
+                        backupManager = container.backupManager,
+                        onOpenDownloads = { NavGuard.navigate(navController, entry, DownloadsRoute) },
+                        malSync = container.malSync,
+                        autoDownloads = container.autoDownloads,
+                        searchSources = container.extensionCatalog.sources,
+                        onOpenTutorials = { NavGuard.navigate(navController, entry, TutorialsRoute()) },
+                    )
+                }
             }
             composable<DownloadsRoute> { entry ->
                 DownloadsScreen(
@@ -574,6 +589,16 @@ private fun SafeModeDialog(onOpenExtensions: () -> Unit) {
             }) { Text("Salir del modo seguro") }
         },
     )
+}
+
+/**
+ * M4.2 §5: el hueco de la barra superior (barra de estado + 64 dp de [CenterAlignedTopAppBar]) lo pone cada pestaña
+ * que la lleva, siempre igual, así no se mueve nada mientras la pestaña anterior se desvanece.
+ */
+@Composable
+private fun TabTop(content: @Composable () -> Unit) {
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
+    androidx.compose.foundation.layout.Box(Modifier.padding(top = top)) { content() }
 }
 
 /** Cambia de pestaña conservando el estado de cada una (como al tocar la barra inferior). */
