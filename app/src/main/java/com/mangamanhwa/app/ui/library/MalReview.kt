@@ -145,6 +145,12 @@ private fun MalReviewPanel(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("${counts.total} obras en la Biblioteca · ${counts.linked} vinculadas · ${counts.unlinked} sin vincular" +
                     if (counts.toConfirm > 0) " · ${counts.toConfirm} por elegir" else "")
+                // M4.4 §9: el resto, plegado (un solo resumen arriba).
+                var details by remember { mutableStateOf(false) }
+                TextButton(onClick = { details = !details }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (details) "▾ Menos detalles" else "▸ Más detalles")
+                }
+                if (details) Text(countsDetailText(counts, System.currentTimeMillis()), style = MaterialTheme.typography.bodySmall)
                 source.lastReview()?.let { (at, line) ->
                     Text(
                         "Última revisión (${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(at))}): $line",
@@ -247,6 +253,21 @@ private fun LinkCheckBlock(source: MalReviewSource, onShow: () -> Unit) {
         }
     }
     if (check.done > 0) TextButton(onClick = onShow, modifier = Modifier.fillMaxWidth()) { Text("Ver la comprobación (${check.suspects.size} para revisar)") }
+}
+
+/** M4.4 §9: lo que no cabe en el resumen: sincronización, lista remota y vinculaciones para revisar. */
+internal fun countsDetailText(c: MalLinkCounts, now: Long): String = buildString {
+    val fmt = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+    appendLine("Por confirmar: ${c.toConfirm}")
+    appendLine("Pendientes de sincronizar: ${c.pending}" + if (c.syncErrors > 0) " (${c.syncErrors} con error al enviar)" else "")
+    appendLine("Última sincronización: " + if (c.lastSync > 0) fmt.format(java.util.Date(c.lastSync)) else "nunca")
+    val remote = when {
+        c.lastSync <= 0 -> "sin comprobar (aún no se ha sincronizado)"
+        now - c.lastSync > 24 * 3_600_000L -> "${c.inRemoteList} de ${c.linked} (desactualizado: según la sincronización del ${fmt.format(java.util.Date(c.lastSync))})"
+        else -> "${c.inRemoteList} de ${c.linked}"
+    }
+    appendLine("Vinculadas en tu lista de MyAnimeList: $remote")
+    append("Vinculaciones para revisar: " + if (c.checked) "${c.needsReview}" else "sin comprobar (usa «Comprobar las vinculadas»)")
 }
 
 internal fun checkSummaryText(c: com.mangamanhwa.app.data.mal.LinkCheckState): String = buildString {

@@ -356,6 +356,7 @@ const val DATABASE_VERSION = 28
         com.mangamanhwa.app.data.mal.MalIdentifyEntity::class,
         com.mangamanhwa.app.data.people.WorkPersonEntity::class,
         com.mangamanhwa.app.data.works.WorkTitleRefEntity::class,
+        com.mangamanhwa.app.data.mal.MalHistoryEntity::class,
     ],
     version = DATABASE_VERSION,
     exportSchema = false,
@@ -372,6 +373,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun workDao(): com.mangamanhwa.app.data.works.WorkDao
     abstract fun workTitleDao(): com.mangamanhwa.app.data.works.WorkTitleDao
     abstract fun workTitleRefDao(): com.mangamanhwa.app.data.works.WorkTitleRefDao
+    abstract fun malHistoryDao(): com.mangamanhwa.app.data.mal.MalHistoryDao
     abstract fun workPeopleDao(): com.mangamanhwa.app.data.people.WorkPeopleDao
     abstract fun sourceCheckDao(): com.mangamanhwa.app.data.works.SourceCheckDao
     abstract fun formatDao(): com.mangamanhwa.app.data.FormatDao
@@ -488,8 +490,8 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         /**
-         * v28 (solo añade una tabla; M4.4 §3.1): de qué referencia viene cada título de la obra, para retirar solo los
-         * de una vinculación de MyAnimeList equivocada. No cambia ningún dato (los títulos anteriores se reparan aparte).
+         * v28 (solo añade dos tablas; M4.4 §3.1 y §10): de qué referencia viene cada título de la obra, para retirar solo los
+         * de una vinculación de MyAnimeList equivocada, y el historial técnico de MyAnimeList de cada obra (vacío). No cambia ningún dato (los títulos anteriores se reparan aparte).
          */
         val MIGRATION_27_28 = object : Migration(27, 28) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -498,6 +500,12 @@ abstract class AppDatabase : RoomDatabase() {
                         "`addedAt` INTEGER NOT NULL, PRIMARY KEY(`workId`, `norm`, `ref`))",
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_title_refs_workId` ON `work_title_refs` (`workId`)")
+                // M4.4 §10: historial técnico de MyAnimeList (vacío).
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `mal_history` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `workId` TEXT NOT NULL, " +
+                        "`at` INTEGER NOT NULL, `kind` TEXT NOT NULL, `malId` INTEGER NOT NULL, `detail` TEXT NOT NULL)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_mal_history_workId` ON `mal_history` (`workId`)")
             }
         }
 

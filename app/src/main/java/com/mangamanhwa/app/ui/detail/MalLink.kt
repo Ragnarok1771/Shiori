@@ -102,7 +102,7 @@ internal fun MalProposal(link: MalLinkEntity, onConfirm: () -> Unit, onReject: (
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
             Text(
-                "Hay más de una obra parecida. No se enviará nada a tu lista hasta que lo confirmes. " +
+                "Hay más de una obra parecida. No se enviará nada a tu lista hasta que lo confirmes; si dices que sí, se añade a tu lista de MyAnimeList con tu estado de Shiori. " +
                     "La propuesta se queda aquí y en el panel de MyAnimeList hasta que respondas.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -140,7 +140,7 @@ internal fun MalRelinkDialog(current: String, next: MalEntry, onConfirm: () -> U
         text = {
             Text(
                 "Ahora está vinculada con «$current». Pasará a estar vinculada con «${next.title}» (nº ${next.id}) y se usarán sus datos. " +
-                    "No cambia tu fuente de lectura, tu progreso ni tus descargas.",
+                    "No cambia tu fuente de lectura, tu progreso ni tus descargas. La nueva se añade a tu lista de MyAnimeList con tu estado de Shiori; la anterior sigue en tu lista.",
             )
         },
         confirmButton = { TextButton(onClick = onConfirm) { Text("Cambiar") } },
@@ -225,7 +225,7 @@ internal fun MalLinkDialog(
                         modifier = Modifier.fillMaxWidth().testTag(MAL_RESEARCH_TAG),
                     ) { Text("Volver a buscar coincidencias") }
                     Text(
-                        "Busca con todos los títulos que Shiori conoce de la obra (también los alternativos). Si la coincidencia es segura se vincula; si hay dudas, eliges tú. No añade nada a tu lista.",
+                        "Busca con todos los títulos que Shiori conoce de la obra (también los alternativos). Si la coincidencia es segura se vincula y, con la sincronización automática, se sincroniza con tu lista según tus opciones de MyAnimeList; si hay dudas, eliges tú.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
@@ -317,7 +317,15 @@ internal fun MalLinkDialog(
                             "Sin resultados. Prueba con el título en inglés o japonés, o busca por su número o su enlace de MyAnimeList."
                         },
                     )
-                    results != null -> LazyColumn(
+                    results != null && results.isNotEmpty() && !searching -> Text(
+                        "Al elegir una, queda vinculada y se añade a tu lista de MyAnimeList con tu estado de Shiori.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                when {
+                    searching || error != null || results == null || results.isEmpty() -> Unit
+                    else -> LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.heightIn(max = 360.dp),
                     ) {

@@ -338,7 +338,25 @@ class MalIdentifier(
      * mismos títulos («Volver a buscar coincidencias», la revisión de vinculaciones); tiene más consultas por
      * intento. Una obra que ya tiene su número de MyAnimeList no se toca nunca.
      */
-    suspend fun identify(workId: String, force: Boolean = false, fetchDetails: Boolean = true): Outcome = gate.withLock {
+    suspend fun identify(workId: String, force: Boolean = false, fetchDetails: Boolean = true): Outcome =
+        identifyLocked(workId, force, fetchDetails).also { o ->
+            // M4.4 §10: solo lo que de verdad se buscó (no lo guardado ni lo ya vinculado).
+            if (!o.cached && !o.alreadyLinked) {
+                val ids = o.verdict?.candidates.orEmpty().take(8).joinToString(", ") { "${it.entry.id} (${it.score})" }
+                val provenance = evidenceTitles(workId).groupingBy { it.kind }.eachCount().entries.joinToString(", ") { "${it.key.lowercase()} ${it.value}" }
+                history(workId, if (force) MalHistoryEntity.SEARCH else MalHistoryEntity.AUTO, o.verdict?.best?.entry?.id ?: 0,
+                    "${o.status.label}. ${o.message} Regla: ${o.verdict?.reason.orEmpty()}" + (if (ids.isNotEmpty()) " Evaluadas: $ids." else "") +
+                        (if (provenance.isNotEmpty()) " Títulos usados como prueba: $provenance." else ""))
+            }
+        }
+
+    /** M4.4 §10: apunta un paso en el historial de la obra (nunca impide el paso si falla). */
+    suspend fun history(workId: String, kind: String, malId: Int, detail: String) {
+        runCatching { db.malHistoryDao().add(MalHistoryEntity.of(workId, kind, malId, detail, now())) }
+            .onFailure { if (it is CancellationException) throw it }
+    }
+
+    private suspend fun identifyLocked(workId: String, force: Boolean, fetchDetails: Boolean): Outcome = gate.withLock {
         works.malRef(workId)?.let { return@withLock Outcome(IdStatus.LINKED, alreadyLinked = true, message = "Ya estaba vinculada.") }
         val gatherNotes = mutableListOf<String>()
         val g = gather(workId, fetchDetails, gatherNotes, allLinked = force) ?: return@withLock Outcome(IdStatus.ERROR, message = "No está en la Biblioteca.")

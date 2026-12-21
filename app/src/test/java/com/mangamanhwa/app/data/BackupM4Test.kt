@@ -281,6 +281,7 @@ class BackupM4Test {
             workTitleDao().upsert(com.mangamanhwa.app.data.works.WorkTitleEntity("w:1", "obrauno", "Obra Uno EN", "MAL", 1))
             openHelper.writableDatabase.apply {
                 execSQL("DROP TABLE work_title_refs")
+                execSQL("DROP TABLE mal_history")
                 version = 27
             }
             close()
@@ -291,6 +292,8 @@ class BackupM4Test {
             assertEquals("Obra Uno", migrated.libraryDao().get("w:1")!!.title)
             assertEquals(listOf("Obra Uno EN"), migrated.workTitleDao().of("w:1").map { it.title })
             assertTrue(migrated.workTitleRefDao().all().isEmpty())
+            // M4.4 §10: también crea el historial de MyAnimeList, vacío.
+            assertTrue(migrated.malHistoryDao().of("w:1").isEmpty())
         } finally {
             migrated.close()
             context.deleteDatabase(name)
