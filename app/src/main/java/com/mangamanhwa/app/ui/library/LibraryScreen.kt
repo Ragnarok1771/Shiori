@@ -105,8 +105,6 @@ fun LibraryScreen(
     onRead: (mangaId: String, chapterId: String, advance: Boolean) -> Unit,
     /** Abre la ficha de una obra con solo sus capítulos descargados (desde la pestaña Descargas). */
     onOpenDownloaded: (String) -> Unit = onOpenManga,
-    /** M4: «Revisar vinculaciones con MyAnimeList» (solo aparece con una cuenta conectada). */
-    malReview: MalReviewSource? = null,
 ) {
     val pagerState = rememberPagerState { TABS.size }
     val scope = rememberCoroutineScope()
@@ -124,7 +122,7 @@ fun LibraryScreen(
         }
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
-                0 -> LibraryTab(viewModel, onOpenManga, onRead, malReview)
+                0 -> LibraryTab(viewModel, onOpenManga, onRead)
                 1 -> com.mangamanhwa.app.ui.collections.CollectionsTab(viewModel, onOpenManga, onRead)
                 2 -> HistoryTab(viewModel, onOpenManga, onRead)
                 3 -> DownloadsContent(downloadsViewModel, onOpenDownloaded)
@@ -151,7 +149,6 @@ private fun LibraryTab(
     viewModel: LibraryViewModel,
     onOpenManga: (String) -> Unit,
     onRead: (String, String, Boolean) -> Unit,
-    malReview: MalReviewSource? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selection by viewModel.selection.collectAsStateWithLifecycle()
@@ -185,11 +182,8 @@ private fun LibraryTab(
                     modifier = Modifier.fillMaxSize().testTag(LIBRARY_GRID_TAG),
                 ) {
                     item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
-                        // M4.1 §3: el botón de MyAnimeList, arriba a la izquierda (solo con una cuenta conectada).
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (malReview != null && !selecting) MalReviewButton(malReview, onOpenManga)
-                            Box(Modifier.weight(1f)) { SearchField(state.filters.query, viewModel::setQuery) }
-                        }
+                        // M4.2 §3: el botón de MyAnimeList está en la barra superior (MainActivity); la búsqueda ocupa la fila.
+                        SearchField(state.filters.query, viewModel::setQuery)
                     }
                     item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
                         LibraryFilterBar(

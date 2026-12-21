@@ -303,11 +303,22 @@ private fun App() {
         }
     }
 
+    val malReview = androidx.compose.runtime.remember { container.malSync.reviewSource() }
     Scaffold(
         topBar = {
             // Inicio no lleva barra superior: la ruleta de destacados llega hasta arriba.
             if (currentTop != null && currentTop.route != HomeRoute) {
-                CenterAlignedTopAppBar(title = { Text(currentTop.label) })
+                CenterAlignedTopAppBar(
+                    title = { Text(currentTop.label) },
+                    // M4.2 §3: el botón de MyAnimeList, arriba a la derecha de «Biblioteca» (solo con una cuenta conectada).
+                    actions = {
+                        if (currentTop.route == LibraryRoute) {
+                            com.mangamanhwa.app.ui.library.MalReviewButton(malReview) { id ->
+                                navController.currentBackStackEntry?.let { e -> NavGuard.navigate(navController, e, DetailRoute(id)) }
+                            }
+                        }
+                    },
+                )
             }
         },
         bottomBar = {
@@ -398,7 +409,6 @@ private fun App() {
                     downloadsViewModel = viewModel { DownloadsViewModel(container.downloads, container.settings, container.repository) },
                     onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
                     onOpenDownloaded = { NavGuard.navigate(navController, entry, DetailRoute(it, downloaded = true)) },
-                    malReview = androidx.compose.runtime.remember { container.malSync.reviewSource() },
                     onRead = { mangaId, chapterId, advance ->
                         NavGuard.navigate(navController, entry, ReaderRoute(mangaId, chapterId, advance))
                     },

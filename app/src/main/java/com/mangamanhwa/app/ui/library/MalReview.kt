@@ -77,7 +77,7 @@ const val MAL_REVIEW_LIST_TAG = "mal-revision-lista"
 const val MAL_REVIEW_START_TAG = "mal-review-start"
 
 /**
- * M4.1 §3: botón compacto de MyAnimeList arriba a la izquierda de la pestaña Biblioteca (sustituye a la tarjeta grande
+ * M4.2 §3: botón compacto de MyAnimeList arriba a la derecha de la barra de «Biblioteca» (antes, M4.1, junto a la búsqueda; sustituye a la tarjeta grande
  * de M4). Solo existe con una cuenta conectada; la insignia dice cuántas obras esperan que elijas. Abre el panel.
  */
 @Composable
