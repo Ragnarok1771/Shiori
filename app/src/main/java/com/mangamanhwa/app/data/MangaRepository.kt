@@ -767,13 +767,13 @@ class MangaRepository(
     /** Lo que ya se mostró de [id] en esta sesión (sin la tarjeta de la Biblioteca). */
     fun shownInSession(id: String): Manga? = cachedManga(id) ?: shown[id]
 
-    /** Lo que mostró la ficha de una obra de Shiori (solo en memoria, una por obra de la Biblioteca como mucho). */
+    /** Lo que mostró la ficha de una obra de Shiori (solo en memoria, las 200 últimas). */
     fun rememberShown(id: String, manga: Manga) {
         if (WorkIds.isWork(id)) shown[id] = manga
     }
 
-    // shortcut: una entrada por obra abierta en la sesión (sin límite); si las bibliotecas de miles de obras pesan, LRU.
-    private val shown = java.util.concurrent.ConcurrentHashMap<String, Manga>()
+    // Acotada como [mangaCache]: las fichas abiertas hace poco, no toda la sesión.
+    private val shown = boundedCache<String, Manga>(200)
     @Volatile private var libraryMemory: Map<String, LibraryEntity> = emptyMap()
 
     private fun libraryManga(e: LibraryEntity, asked: String?, workId: String) = Manga(
