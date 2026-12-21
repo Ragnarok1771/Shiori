@@ -116,6 +116,7 @@ internal fun MalProposal(link: MalLinkEntity, onConfirm: () -> Unit, onReject: (
 internal const val MAL_PROPOSAL_TAG = "mal-proposal"
 internal const val MAL_RESEARCH_TAG = "mal-research"
 internal const val MAL_NOTICE_TAG = "mal-notice"
+internal const val MAL_DIAGNOSIS_TAG = "mal-diagnosis"
 internal const val MAL_RELINK_TAG = "mal-relink"
 
 /** Cambiar una vinculación que ya existe: siempre se pregunta antes. */
@@ -149,6 +150,8 @@ internal fun MalLinkDialog(
     /** M4: «Volver a buscar coincidencias» con todos los títulos conocidos (solo en obras sin vincular). */
     onResearch: (() -> Unit)? = null,
     notice: String? = null,
+    /** M4.1 §4: ver y copiar el diagnóstico de la búsqueda de esta obra. */
+    onDiagnosis: (() -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     // Lo último que se buscó (lo que se guardaría como alias).
@@ -230,6 +233,9 @@ internal fun MalLinkDialog(
                 Spacer(Modifier.size(8.dp))
                 if (notice != null && !searching) {
                     Text(notice, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 6.dp).testTag(MAL_NOTICE_TAG))
+                }
+                if (onDiagnosis != null && !searching) {
+                    TextButton(onClick = onDiagnosis, modifier = Modifier.testTag(MAL_DIAGNOSIS_TAG)) { Text("Ver diagnóstico de la búsqueda") }
                 }
                 when {
                     searching -> Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -187,7 +187,11 @@ private fun LibraryTab(
                     modifier = Modifier.fillMaxSize().testTag(LIBRARY_GRID_TAG),
                 ) {
                     item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
-                        SearchField(state.filters.query, viewModel::setQuery)
+                        // M4.1 §3: el botón de MyAnimeList, arriba a la izquierda (solo con una cuenta conectada).
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (malReview != null && !selecting) MalReviewButton(malReview, onOpenManga)
+                            Box(Modifier.weight(1f)) { SearchField(state.filters.query, viewModel::setQuery) }
+                        }
                     }
                     item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
                         LibraryFilterBar(
@@ -212,11 +216,6 @@ private fun LibraryTab(
                             onRating = viewModel::setRating,
                             onRemovePerson = viewModel::removePerson,
                         )
-                    }
-                    if (malReview != null && !selecting) {
-                        item(key = "mal_review", span = { GridItemSpan(maxLineSpan) }) {
-                            MalReviewCard(malReview, onOpenManga)
-                        }
                     }
                     item(key = "count", span = { GridItemSpan(maxLineSpan) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

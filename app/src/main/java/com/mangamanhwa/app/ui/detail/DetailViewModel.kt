@@ -80,6 +80,8 @@ data class DetailState(
     val malError: String? = null,
     /** «Volver a buscar coincidencias»: en qué quedó la búsqueda con todos los títulos conocidos. */
     val malNotice: String? = null,
+    /** M4.1 §4: diagnóstico de la identificación de esta obra, para leerlo y copiarlo (null = cerrado). */
+    val malDiagnosis: String? = null,
     /** "Buscar en otras fuentes": resultados de las extensiones (y de MangaDex). */
     val otherSources: List<SourceHit>? = null,
     val otherSearching: Boolean = false,
@@ -1244,6 +1246,17 @@ class DetailViewModel(
             repository.bookmarks.setChapterNote(note.workId, note.sourceId, note.chapterId, note.chapterNumber, note.chapterTitle, text)
         }
     }
+
+    /** M4.1 §4: abre el diagnóstico copiable de la identificación de esta obra (sin datos de la cuenta). */
+    fun malDiagnosis() {
+        val sync = mal ?: return
+        viewModelScope.launch {
+            val text = runCatching { sync.diagnosis(mangaId) }.getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; e.toUserMessage() }
+            remote.update { it.copy(malDiagnosis = text) }
+        }
+    }
+
+    fun closeMalDiagnosis() = remote.update { it.copy(malDiagnosis = null) }
 
     fun malDismiss() = remote.update { it.copy(malResults = null, malError = null, malSearching = false, malNotice = null) }
 

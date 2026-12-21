@@ -436,4 +436,22 @@ class MalIdentifyM41Test {
         assertTrue(patches.toString(), patches.isEmpty())
         assertEquals(MalIdentifier.ENGINE, db.malIdentifyDao().get(repository.works.workIdOf("no0")!!)!!.engine)
     }
+
+    // ---- §4. Diagnóstico por obra y global, sin datos de la cuenta ----
+
+    @Test fun t13_diagnosisPerWorkAndGlobalWithoutAccountData() = runBlocking {
+        val w = add("k13", hero)
+        titles(w, heroEn)
+        sync.identifier.identify(w)
+        val one = sync.diagnosis("k13")
+        assertTrue(one, one.contains(hero) && one.contains(heroEn) && one.contains("Consultas"))
+        val linked = add("k13b", "Linked One")
+        repository.works.attach(linked, MalIds.of(1313), prefer = true)
+        add("k13c", "Never Searched")
+        val all = sync.globalDiagnosis()
+        assertTrue(all, all.contains("Obras en la Biblioteca: 3") && all.contains("Vinculadas: 1") && all.contains("Sin buscar todavía: 1"))
+        for (text in listOf(one, all)) {
+            assertFalse(text, text.contains("lector") || text.contains("access") || text.contains("refresh") || text.contains("@"))
+        }
+    }
 }

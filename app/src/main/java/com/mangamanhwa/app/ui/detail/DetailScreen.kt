@@ -592,8 +592,10 @@ fun DetailScreen(
             onDismiss = { malDialog = false; viewModel.malDismiss() },
             onResearch = viewModel::malResearch.takeIf { (state.malLink?.malId ?: 0) <= 0 && state.identity?.malId == null && state.library != null },
             notice = state.malNotice,
+            onDiagnosis = viewModel::malDiagnosis.takeIf { state.library != null },
         )
     }
+    state.malDiagnosis?.let { text -> DiagnosisDialog(text, onDismiss = viewModel::closeMalDiagnosis, title = "Diagnóstico de MyAnimeList") }
     relink?.let { (current, entry, alias) ->
         MalRelinkDialog(
             current = current,

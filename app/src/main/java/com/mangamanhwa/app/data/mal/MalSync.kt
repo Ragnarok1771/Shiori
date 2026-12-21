@@ -1244,6 +1244,9 @@ class MalSync(
                 throw e
             } finally {
                 _linkReview.update { it.copy(running = false, finished = true, current = null) }
+                // M4.1 §3: la última revisión se recuerda (el panel la enseña aunque se cierre la app).
+                val r = _linkReview.value
+                prefs.edit().putLong(KEY_LAST_REVIEW_AT, System.currentTimeMillis()).putString(KEY_LAST_REVIEW, reviewLine(r)).apply()
                 withContext(NonCancellable) { runCatching { refreshQueue() } }
             }
         }
@@ -1263,6 +1266,60 @@ class MalSync(
         reviewJob?.cancel()
     }
 
+    /** La última revisión de toda la Biblioteca (fecha y resultado), o null si nunca se hizo. */
+    fun lastReview(): Pair<Long, String>? =
+        prefs.getLong(KEY_LAST_REVIEW_AT, 0).takeIf { it > 0 }?.let { it to prefs.getString(KEY_LAST_REVIEW, "").orEmpty() }
+
+    /**
+     * M4.1 §4: diagnóstico copiable de la identificación de una obra: títulos conocidos y de dónde salen, consultas,
+     * candidatas y por qué. Sin datos de la cuenta (ni usuario, ni correo, ni claves).
+     */
+    suspend fun diagnosis(id: String): String {
+        val workId = works.workIdOf(id) ?: id
+        val title = db.libraryDao().get(workId)?.title ?: db.workDao().work(workId)?.title ?: workId
+        works.malRef(workId)?.let { malId ->
+            val record = db.malIdentifyDao().get(workId)
+            return (record?.diagnosis?.toText(title, IdStatus.LINKED) ?: "Diagnóstico de identificación en MyAnimeList — $title") +
+                "\n\nVinculada con el número $malId de MyAnimeList."
+        }
+        val record = db.malIdentifyDao().get(workId)
+            ?: return "Diagnóstico de identificación en MyAnimeList — $title\nAún no se ha buscado en MyAnimeList."
+        return record.diagnosis?.toText(title, record.statusOf)
+            ?: "Diagnóstico de identificación en MyAnimeList — $title\nResultado: ${record.statusOf.label}\nMotivo: ${record.reason}\n" +
+            "(Buscada con una versión anterior: no hay detalle de las consultas. Vuelve a buscar para obtenerlo.)"
+    }
+
+    /** M4.1 §4: diagnóstico global (toda la Biblioteca): cuántas obras hay en cada estado y la última revisión. */
+    suspend fun globalDiagnosis(): String {
+        val library = db.libraryDao().getAll()
+        val records = db.malIdentifyDao().all().associateBy { it.workId }
+        val byStatus = library.groupBy { e ->
+            when {
+                works.malRef(e.mangaId) != null -> "Vinculadas"
+                else -> records[e.mangaId]?.let { r -> if (r.engine < MalIdentifier.ENGINE) "Buscadas con la versión anterior (se volverán a buscar)" else r.statusOf.label } ?: "Sin buscar todavía"
+            }
+        }
+        return buildString {
+            appendLine("Diagnóstico de vinculaciones con MyAnimeList (toda la Biblioteca)")
+            appendLine("MyAnimeList conectado: ${if (client.connected) "sí" else "no"}")
+            appendLine("Versión del motor de identificación: ${MalIdentifier.ENGINE}")
+            appendLine("Obras en la Biblioteca: ${library.size}")
+            byStatus.entries.sortedByDescending { it.value.size }.forEach { (k, v) -> appendLine("  • $k: ${v.size}") }
+            lastReview()?.let { (at, line) ->
+                appendLine()
+                appendLine("Última revisión: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(java.util.Date(at))}")
+                appendLine("  $line")
+            }
+            val open = library.filter { works.malRef(it.mangaId) == null }.mapNotNull { e -> records[e.mangaId]?.let { e to it } }
+                .filter { (_, r) -> r.statusOf != IdStatus.LINKED }.sortedBy { it.first.title.lowercase() }
+            if (open.isNotEmpty()) {
+                appendLine()
+                appendLine("Sin vincular (${open.size}):")
+                open.forEach { (e, r) -> appendLine("  • ${e.title} — ${r.statusOf.label}: ${r.reason}") }
+            }
+        }.trimEnd()
+    }
+
     fun dismissReview() {
         if (!_linkReview.value.running) _linkReview.value = LinkReviewState()
     }
@@ -1273,6 +1330,14 @@ class MalSync(
 
         private const val KEY_LAST_SYNC = "last_sync"
         private const val KEY_AUTO = "auto_sync"
+        private const val KEY_LAST_REVIEW = "last_review"
+        private const val KEY_LAST_REVIEW_AT = "last_review_at"
+
+        /** Una línea con el resultado de una revisión (cifras que suman lo revisado). */
+        fun reviewLine(r: LinkReviewState): String =
+            "${r.done} de ${r.total} revisadas: ${r.linked.size} vinculadas, ${r.toConfirm.size} por elegir, ${r.notFound.size} sin coincidencias, " +
+                "${r.incomplete.size} incompletas, ${r.insufficient.size} con información insuficiente, ${r.conflicts.size} en conflicto, ${r.errors.size} con errores" +
+                (r.stopped?.let { ". $it" } ?: "")
         private const val PUSH_DELAY_MS = 4_000L
         private const val REQUEST_SPACING_MS = 350L
         private const val SOURCES_PER_ROUND = 8

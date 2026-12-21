@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
@@ -23,8 +24,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * M4 (complemento 2, pruebas r01–r02 en pantalla): el botón «Revisar vinculaciones con MyAnimeList» está en la
- * pestaña Biblioteca solo con una cuenta conectada; sin cuenta no queda ni rastro. Progreso, cancelar y resumen.
+ * M4.1 §3 (prueba 13 de §13; antes r01–r02 de M4 con la tarjeta grande): el botón compacto de MyAnimeList arriba a
+ * la izquierda de la Biblioteca solo existe con una cuenta conectada; sin cuenta no queda ni rastro. Su panel:
+ * cifras, empezar, progreso, detener, resultados y diagnóstico para copiar.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -42,41 +44,54 @@ class MalReviewCardM4Test {
         override fun start(): Boolean { started++; review.value = LinkReviewState(running = true, total = 4); return true }
         override fun cancel() { cancelled++ }
         override fun dismiss() { review.value = LinkReviewState() }
+        override suspend fun globalDiagnosis() = "Diagnóstico de vinculaciones con MyAnimeList (toda la Biblioteca)"
     }
 
     @Test fun visibleWithAccountHiddenWithout() {
         val fake = Fake()
-        compose.setContent { MangaTheme { MalReviewCard(fake) {} } }
+        compose.setContent { MangaTheme { MalReviewButton(fake) {} } }
         compose.onNodeWithTag(MAL_REVIEW_BUTTON_TAG).assertExists()
-        compose.onNodeWithText("MyAnimeList: 10 obras · 6 vinculadas · 4 sin vincular · 1 por confirmar").assertExists()
+        // Etiqueta accesible con lo pendiente (la insignia).
+        compose.onNodeWithContentDescription("MyAnimeList: vinculaciones, 1 por elegir").assertExists()
         fake.isConnected.value = false
         compose.waitForIdle()
-        compose.onAllNodesWithTag(MAL_REVIEW_CARD_TAG).assertCountEquals(0)
-        compose.onAllNodesWithText("Revisar vinculaciones con MyAnimeList").assertCountEquals(0)
+        compose.onAllNodesWithTag(MAL_REVIEW_BUTTON_TAG).assertCountEquals(0)
+        compose.onAllNodesWithText("MAL").assertCountEquals(0)
     }
 
-    @Test fun progressCancelAndSummary() {
+    @Test fun panelStartStopResultsAndDiagnosis() {
         val fake = Fake()
         var opened: String? = null
-        compose.setContent { MangaTheme { MalReviewCard(fake) { opened = it } } }
+        compose.setContent { MangaTheme { MalReviewButton(fake) { opened = it } } }
         compose.onNodeWithTag(MAL_REVIEW_BUTTON_TAG).performClick()
+        compose.onNodeWithTag(MAL_REVIEW_CARD_TAG).assertExists()
+        compose.onNodeWithText("10 obras en la Biblioteca · 6 vinculadas · 4 sin vincular · 1 por elegir").assertExists()
+        compose.onNodeWithTag(MAL_REVIEW_START_TAG).performClick()
         assertEquals(1, fake.started)
         fake.review.value = LinkReviewState(running = true, total = 4, done = 1, current = "Obra de prueba")
         compose.onNodeWithTag(MAL_REVIEW_PROGRESS_TAG).assertExists()
         compose.onNodeWithText("Revisando 1 de 4 · Obra de prueba").assertExists()
-        compose.onNodeWithText("Cancelar").performClick()
+        compose.onNodeWithText("Detener la revisión").performClick()
         assertEquals(1, fake.cancelled)
         fake.review.value = LinkReviewState(
             total = 4, done = 2, finished = true, stopped = "Revisión cancelada. Se conservan los resultados obtenidos.",
             linked = listOf(ReviewItem("w:1", "Obra A", "Coincide un título")),
             toConfirm = listOf(ReviewItem("w:2", "Obra B", "Hay 2 obras con el mismo título")),
         )
-        compose.onNodeWithText("Ver resultado de la revisión").performClick()
+        compose.onNodeWithText("Ver resultados").performClick()
         compose.onNodeWithTag(MAL_REVIEW_SUMMARY_TAG).assertExists()
         // El resumen ocupa varias líneas: en la pantalla pequeña de la prueba hay que desplazarse hasta la lista.
         compose.onNodeWithTag(MAL_REVIEW_LIST_TAG).performScrollToNode(hasText("Obra B"))
         compose.onNodeWithText("Obra B").performClick()
         assertEquals("w:2", opened)
+    }
+
+    @Test fun globalDiagnosisCanBeCopied() {
+        val fake = Fake()
+        compose.setContent { MangaTheme { MalReviewButton(fake) {} } }
+        compose.onNodeWithTag(MAL_REVIEW_BUTTON_TAG).performClick()
+        compose.onNodeWithText("Diagnóstico para copiar").performClick()
+        compose.onNodeWithText("Diagnóstico de vinculaciones con MyAnimeList (toda la Biblioteca)").assertExists()
     }
 
     /** Auditoría §6: el resumen da el total de la Biblioteca y cifras que cuadran (85 = 60 previas + 25 revisadas). */
@@ -89,8 +104,9 @@ class MalReviewCardM4Test {
         assertEquals(
             listOf(
                 "85 obras en la Biblioteca", "60 ya estaban vinculadas", "25 revisadas:",
-                "  · 15 vinculadas automáticamente", "  · 5 pendientes de confirmación",
-                "  · 3 sin coincidencias", "  · 2 con errores de consulta",
+                "  · 15 vinculadas automáticamente", "  · 5 pendientes de que elijas",
+                "  · 3 sin coincidencias (búsqueda completa)", "  · 0 incompletas (se seguirán buscando)",
+                "  · 0 con información insuficiente", "  · 0 en conflicto con otra obra", "  · 2 con errores de consulta",
             ),
             reviewSummaryText(done).lines(),
         )
