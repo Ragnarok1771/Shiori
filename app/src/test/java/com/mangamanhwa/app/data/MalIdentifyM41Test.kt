@@ -326,9 +326,14 @@ class MalIdentifyM41Test {
         val out = sync.identifier.identify(b)
         assertEquals(out.message, IdStatus.INCOMPLETE, out.status)
         assertTrue(out.diagnostic!!.pending.isNotEmpty())
-        // El siguiente intento (pedido por ti) sigue por los pendientes y termina.
-        assertEquals(IdStatus.NOT_FOUND, sync.identifier.identify(b, force = true).status)
+        // Los siguientes intentos (pedidos por ti) siguen por los pendientes (MyAnimeList, y desde M4.2 también
+        // MangaDex y MangaUpdates) sin repetir consultas, y terminan: solo entonces «sin coincidencias».
+        var status = IdStatus.INCOMPLETE
+        var attempts = 0
+        while (status == IdStatus.INCOMPLETE && attempts < 4) { status = sync.identifier.identify(b, force = true).status; attempts++ }
+        assertEquals(IdStatus.NOT_FOUND, status)
         assertEquals(10, searches.count { it.startsWith("Many Names") })
+        assertEquals(mdQueries.size, mdQueries.toSet().size)
     }
 
     /** Lo guardado por el motor de M4 como «no encontrada» no se respeta: pudo no probar todos los títulos. */

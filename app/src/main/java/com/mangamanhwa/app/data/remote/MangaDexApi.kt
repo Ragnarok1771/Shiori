@@ -89,6 +89,9 @@ class MangaDexApi(
             .addQueryParameter("title", title.trim())
             .addQueryParameter("order[relevance]", "desc")
             .addQueryParameter("includes[]", "cover_art")
+            // M4.2: con autores, para confirmar una coincidencia de título aproximada (identificación con MyAnimeList).
+            .addQueryParameter("includes[]", "author")
+            .addQueryParameter("includes[]", "artist")
             .apply { ALL_RATINGS.forEach { addQueryParameter("contentRating[]", it) } }
             .build()
         val response: MdListResponse<MdManga> = get(url)
@@ -328,16 +331,16 @@ class MangaDexApi(
         )
     }
 
-    /** Título original y alternativos en español, inglés y romanizados (sin repetir, máx. 12). */
+    /**
+     * Título principal y todos los alternativos, en cualquier idioma y alfabeto (M4.2: antes solo español, inglés y
+     * romanizados, y como mucho 12: se perdían el original coreano, japonés o chino y muchos nombres).
+     */
     private fun searchTitles(attributes: MdMangaAttributes): List<String> {
-        val langs = setOf("es-la", "es", "en", "ja-ro", "ko-ro", "zh-ro")
         val values = buildList {
             (attributes.title as? JsonObject)?.values?.forEach { v -> v.jsonPrimitive.contentOrNull?.let(::add) }
-            attributes.altTitles.forEach { alt ->
-                (alt as? JsonObject)?.forEach { (lang, v) -> if (lang in langs) v.jsonPrimitive.contentOrNull?.let(::add) }
-            }
+            attributes.altTitles.forEach { alt -> (alt as? JsonObject)?.values?.forEach { v -> v.jsonPrimitive.contentOrNull?.let(::add) } }
         }
-        return values.filter { it.isNotBlank() }.distinct().take(12)
+        return values.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     }
 
     private fun MdChapter.toChapter(mangaId: String) = Chapter(

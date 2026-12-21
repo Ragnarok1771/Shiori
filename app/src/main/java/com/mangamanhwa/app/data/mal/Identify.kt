@@ -17,57 +17,151 @@ import java.text.Normalizer
 
 /**
  * Los nombres alternativos que las webs ponen dentro de la descripción de la obra (las extensiones no tienen
- * un campo propio para ellos): «Nombres alternativos: A, B», «Alternative Name: A / B», «Otros nombres:»…
+ * un campo propio para ellos). M4.2: tolera los formatos reales de distintas webs y extensiones:
+ * - la etiqueta con o sin «:» («Nombres alternativos: A, B», «Alternative Titles» sola en su línea, «**Títulos
+ *   alternativos:**», «【Otros nombres】»), al principio de línea o tras la sinopsis («…fin. Nombres alternativos: A»);
+ * - los nombres en la misma línea o debajo (uno por línea, con viñetas, numerados o separados por «;», «|», «/», «•»,
+ *   «、», guiones o comas cuando de verdad separan);
+ * - listas por idioma («English: A», «Coreano: B», «[KR] C», «D (Japanese)»), con o sin etiqueta general;
+ * - HTML (<br>, <p>, <li>, entidades), espacios raros, apóstrofos tipográficos, Markdown;
+ * - una línea corta solo en coreano, japonés o chino dentro de una descripción en alfabeto latino (el título original).
+ * Nunca toma la sinopsis, los géneros, los autores ni otros campos («Autor:», «Género:», «Estado:»…).
  * Solo se leen; la descripción y el título de la obra no se cambian.
  */
 object AltTitleParser {
-    private val LABEL = Regex(
-        "^\\s*[*•·\\-–>#]*\\s*\\**\\s*(?:nombres?\\s+alternativos?|nombres?\\s+alternos?|t[ií]tulos?\\s+alternativos?|t[ií]tulos?\\s+alternos?|otros?\\s+(?:nombres?|t[ií]tulos?)|" +
-            "(?:t[ií]tulo|nombre)s?\\s+(?:en\\s+)?(?:ingl[eé]s|coreano|japon[eé]s|chino|original(?:es)?|internacional)|" +
-            "(?:english|korean|japanese|chinese|native|romaji|romanized|original)\\s+(?:names?|titles?)|" +
-            "tambi[eé]n\\s+conocid[oa]s?\\s+como|conocid[oa]\\s+como|alternative\\s+(?:names?|titles?)|alternate\\s+(?:names?|titles?)|" +
-            "associated\\s+names?|alt\\.?\\s+(?:names?|titles?)|other\\s+(?:names?|titles?)|also\\s+known\\s+as|a\\.?k\\.?a\\.?|alias(?:es)?|" +
-            "t[ií]tulo\\s+original|nombre\\s+original|original\\s+title|sin[oó]nimos?|synonyms?)\\s*\\**\\s*[:：]\\s*(.*)$",
+    private const val LABEL =
+        "(?:nombres?|t[ií]tulos?)(?:\\s*\\(s\\))?\\s+(?:alternativ[oa]s?|altern[oa]s?|alternativ[oa]\\(s\\)|altern[oa]\\(s\\))|" +
+            "otr[oa]s?\\s+(?:nombres?|t[ií]tulos?)|" +
+            "(?:t[ií]tulo|nombre)s?\\s+(?:en\\s+)?(?:ingl[eé]s|coreano|japon[eé]s|chino|original(?:es)?|internacional(?:es)?|nativos?)|" +
+            "(?:english|korean|japanese|chinese|native|romaji|romanized|original|international)\\s+(?:names?|titles?)|" +
+            "tambi[eé]n\\s+conocid[oa]s?\\s+como|conocid[oa]s?\\s+como|" +
+            "alternatives?(?:\\s+(?:names?|titles?))?|alternate\\s+(?:names?|titles?)|alternativos?|" +
+            "associated\\s+names?|alt\\.?\\s+(?:names?|titles?)|alt\\s+names?|other\\s+(?:names?|titles?)|also\\s+known\\s+as|" +
+            "a\\.?k\\.?a\\.?|alias(?:es)?|aliases|sin[oó]nimos?|synonyms?|t[ií]tulo\\s+original|nombre\\s+original|original\\s+title"
+
+    /** Etiqueta al principio de la línea, con separador («:», «=», «-», «>») o sola. */
+    private val HEADER = Regex(
+        "^[^\\p{L}\\p{N}]{0,6}(?:$LABEL)(?:\\s*\\((?:s|es)\\))?\\s*[*_)\\]】」』»]*\\s*(?:([:：=]|[-–—>»](?=\\s|$))\\s*)?(.*)$",
         RegexOption.IGNORE_CASE,
     )
-    private val STRONG_SEPARATORS = Regex("\\s*(?:;|\\||/|•|、|，|\\n)\\s*")
-    private const val MAX = 15
+
+    /** Etiqueta en medio de la línea (tras la sinopsis): solo con «:» y solo las inequívocas. */
+    private val INLINE = Regex(
+        "(?:[.!?。)»”]\\s+|\\s{2,}|\\s[-–—|]\\s)[*_【\\[(]{0,3}(?:nombres?\\s+alternativos?|t[ií]tulos?\\s+alternativos?|otros\\s+(?:nombres|t[ií]tulos)|" +
+            "alternative\\s+(?:names?|titles?)|alternate\\s+(?:names?|titles?)|associated\\s+names?|also\\s+known\\s+as|sin[oó]nimos)" +
+            "\\s*[*_】\\])]{0,3}\\s*[:：]\\s*(.+)$",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private const val LANGS =
+        "english|ingl[eé]s|japanese|japon[eé]s|korean|coreano|chinese|chino(?:\\s+(?:simplificado|tradicional))?|" +
+            "simplified\\s+chinese|traditional\\s+chinese|cantonese|cantones|vietnamese|vietnamita|thai|tailand[eé]s|" +
+            "indonesian|indonesio|spanish|espa[nñ]ol|french|franc[eé]s|portuguese|portugu[eé]s|russian|ruso|german|alem[aá]n|" +
+            "italian|italiano|r[oō]maji|romanized|romanizado|romanizaci[oó]n|hangul|kanji"
+    private const val CODES = "en|jp|ja|kr|ko|cn|zh|zh-hk|zh-tw|vi|vn|th|id|es|es-la|fr|pt|pt-br|ru|de|it|ja-ro|ko-ro|zh-ro"
+    private const val QUALIFIER = "(?:\\s*\\((?:native|nativo|original|oficial|official|romaji|romanized|romanizado|simplified|traditional|simplificado|tradicional)\\))?"
+
+    /** «English: A», «Coreano (nativo) - B», «[KR] C», «(ja) D»: el nombre en un idioma. */
+    private val LANG_LINE = Regex(
+        "^[^\\p{L}\\p{N}\\[(]{0,4}(?:[\\[(]\\s*(?:$LANGS|$CODES)\\s*[\\])]\\s*[:：-]?|(?:$LANGS)$QUALIFIER\\s*(?:[:：=]|[-–—](?=\\s)))\\s*(.+)$",
+        RegexOption.IGNORE_CASE,
+    )
+    /** Lo mismo con el código del idioma sin corchetes («EN: A»): solo dentro de una lista de nombres. */
+    private val CODE_LINE = Regex("^[^\\p{L}\\p{N}]{0,4}(?:$CODES)\\s*[:：]\\s*(.+)$", RegexOption.IGNORE_CASE)
+    private val LANG_TAG = Regex("\\s*[\\[(]\\s*(?:$LANGS|$CODES)$QUALIFIER\\s*[\\])]\\s*", RegexOption.IGNORE_CASE)
+
+    /** Otros campos de la ficha que algunas webs ponen en la descripción: cortan la lista de nombres. */
+    private val FIELD = Regex(
+        "^[^\\p{L}\\p{N}]{0,4}(?:autor(?:es|a)?|authors?|artistas?|artists?|dibujo|dibujante|ilustrador|guion|historia|" +
+            "g[eé]neros?|genres?|categor[ií]as?|tags?|etiquetas|estado|status|tipo|type|formato|a[nñ]o|year|lanzamiento|released?|" +
+            "sinopsis|synopsis|descripci[oó]n|description|resumen|summary|rese[nñ]a|demograf[ií]a|demographic|editorial|publisher|" +
+            "serializaci[oó]n|serialization|revista|magazine|cap[ií]tulos|chapters|vol[uú]menes|volumes|puntuaci[oó]n|rating|score|" +
+            "traducci[oó]n|traductor|scan|fuente|source|enlaces?|links?|idioma|language|pa[ií]s|country|origen|origin|" +
+            "fecha|date|actualizaci[oó]n|updated?)\\b\\s*[^:：]{0,20}[:：]",
+        RegexOption.IGNORE_CASE,
+    )
+    private val STRONG = Regex("\\s*(?:;|；|\\||｜|•|●|▪|、|，|／|\\s/\\s|\\s·\\s)\\s*")
+    private val ONLY_LANGUAGE = Regex("^(?:$LANGS|$CODES)$", RegexOption.IGNORE_CASE)
+    private val SLASH = Regex("(?<=\\S)/(?=\\S)")
+    private val DASH = Regex("\\s+[-–—]\\s+")
+    private val BULLET = Regex("^(?:[-*•·●▪◦>→»+]+|\\d{1,2}[.)])\\s+")
+    private val NOT_NAMES = setOf("n/a", "na", "none", "ninguno", "ninguna", "no tiene", "desconocido", "unknown", "updating", "actualizando", "-", "?", "tbd", "...")
+    private const val MAX = 40
+    private const val MAX_BLOCK_LINES = 40
 
     fun fromDescription(description: String?): List<String> {
         if (description.isNullOrBlank()) return emptyList()
-        val lines = description.replace("<br>", "\n").replace("<br/>", "\n").replace("<br />", "\n").lines()
+        val lines = clean(description).lines().map { it.trim() }
         val found = mutableListOf<String>()
+        val langLines = lines.count { LANG_LINE.matches(it) }
         var i = 0
         while (i < lines.size) {
-            val m = LABEL.find(lines[i])
-            if (m != null) {
-                val content = m.groupValues[1].trim()
-                if (content.isNotEmpty()) {
-                    found += split(content)
-                } else {
-                    // M4.1: la etiqueta sola en una línea y los nombres debajo, uno por línea (hasta una línea en blanco
-                    // u otra etiqueta).
-                    var j = i + 1
-                    while (j < lines.size && j <= i + 10 && lines[j].isNotBlank() && LABEL.find(lines[j]) == null) {
-                        found += split(lines[j].trim().trimStart('-', '*', '•', '·', ' '))
-                        j++
-                    }
-                    i = j - 1
-                }
+            val line = lines[i]
+            val header = header(line)
+            if (header != null) {
+                val inline = names(header)
+                found += inline
+                i = block(lines, i + 1, plainAllowed = inline.isEmpty(), found)
+                continue
             }
+            INLINE.find(line)?.let { found += names(it.groupValues[1]) }
+            // Una lista por idiomas sin etiqueta general (al menos dos líneas así: un «Inglés: sí» suelto no cuenta).
+            if (langLines >= 2) LANG_LINE.find(line)?.let { found += names(it.groupValues[1]) }
+            if (isNativeTitleLine(line, description)) found += names(line)
             i++
         }
-        return found.distinctBy(::normalizeTitle).take(MAX)
+        return found.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy(::normalizeTitle).take(MAX)
     }
 
+    /**
+     * Lo que sigue a la etiqueta si [line] es una etiqueta de nombres alternativos; null si no lo es. Sin separador,
+     * la etiqueta tiene que estar sola («Alternative Titles»): «Otros nombres de la protagonista…» es una frase.
+     */
+    private fun header(line: String): String? {
+        val m = HEADER.find(line) ?: return null
+        val rest = m.groupValues[2]
+        return rest.takeIf { (m.groupValues[1].isNotEmpty() || names(it).isEmpty()) && !looksLikeSentence(it) }
+    }
+
+    /** Las líneas de nombres debajo de una etiqueta; devuelve dónde sigue la lectura. */
+    private fun block(lines: List<String>, start: Int, plainAllowed: Boolean, out: MutableList<String>): Int {
+        var j = start
+        var seen = 0
+        while (j < lines.size && j < start + MAX_BLOCK_LINES) {
+            val line = lines[j]
+            if (line.isBlank()) {
+                // Una línea en blanco justo después de la etiqueta se tolera; después, termina la lista.
+                if (seen == 0 && plainAllowed) { j++; continue } else break
+            }
+            if (FIELD.containsMatchIn(line) && LANG_LINE.find(line) == null) break
+            if (header(line) != null) break
+            val lang = LANG_LINE.find(line) ?: CODE_LINE.find(line)
+            val bullet = BULLET.containsMatchIn(line)
+            when {
+                lang != null -> out += names(lang.groupValues[1])
+                bullet || plainAllowed -> if (looksLikeSentence(line)) break else out += names(line)
+                else -> break
+            }
+            seen++
+            j++
+        }
+        return j
+    }
+
+    /** Los nombres de un trozo de texto (ya sin etiqueta). */
+    private fun names(content: String): List<String> = split(content.trim())
+
     internal fun split(content: String): List<String> {
-        var parts = content.split(STRONG_SEPARATORS)
+        if (content.isBlank()) return emptyList()
+        var parts = content.split(STRONG)
+        if (parts.size == 1) parts = ambiguous(content, SLASH, minWords = 2)
+        if (parts.size == 1) parts = ambiguous(content, DASH, minWords = 2)
         // Sin otros separadores, la coma separa nombres («A, B, C») solo si de verdad es una lista: tres o más,
         // o nombres en alfabetos distintos («Solo Leveling, 나 혼자만 레벨업»). Con dos trozos del mismo alfabeto puede
         // ser un título con coma («Yes, My Lord»): se guarda entero y, si los dos trozos son largos, también por
         // separado (un título de más no confunde: solo vale si coincide entero con otro catálogo).
-        if (parts.size == 1 && content.contains(", ")) {
-            val pieces = content.split(", ").map { it.trim() }.filter { it.isNotEmpty() }
+        if (parts.size == 1 && content.contains(Regex(",\\s"))) {
+            val pieces = content.split(Regex(",\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
             val scripts = pieces.map { TitleKeys.isLatin(it) }.toSet()
             parts = when {
                 pieces.size >= 3 || scripts.size > 1 -> pieces
@@ -75,8 +169,69 @@ object AltTitleParser {
                 else -> listOf(content)
             }
         }
-        return parts.map { it.trim().trim('"', '“', '”', '«', '»', '\'', '.', '*').trim() }
-            .filter { p -> p.length in 2..150 && p.count { it.isLetterOrDigit() } >= 2 && "://" !in p }
+        return parts.map(::tidy).filter(::acceptable)
+    }
+
+    /** Un separador que también aparece dentro de títulos («Fate/Zero», «Re:Zero - Kara…»): solo parte si los trozos son nombres completos. */
+    private fun ambiguous(content: String, separator: Regex, minWords: Int): List<String> {
+        val pieces = content.split(separator).map { it.trim() }.filter { it.isNotEmpty() }
+        if (pieces.size < 2) return listOf(content)
+        val scripts = pieces.map { TitleKeys.isLatin(it) }.toSet()
+        return when {
+            scripts.size > 1 -> pieces
+            pieces.all { p -> p.split(' ').count { it.isNotBlank() } >= minWords } -> listOf(content) + pieces
+            else -> listOf(content)
+        }
+    }
+
+    private fun tidy(raw: String): String {
+        var t = raw.trim().replace(BULLET, "")
+        LANG_LINE.find(t)?.let { t = it.groupValues[1] }
+        t = t.replace(LANG_TAG, " ").trim()
+        return t.trim('"', '“', '”', '«', '»', '\'', '‘', '’', '「', '」', '『', '』', '.', ',', ';', ':', '*', '_', ' ').trim()
+    }
+
+    private fun acceptable(p: String): Boolean =
+        p.length in 2..150 && p.count { it.isLetterOrDigit() } >= 2 && "://" !in p && "www." !in p.lowercase() &&
+            p.lowercase() !in NOT_NAMES && !looksLikeSentence(p) && !ONLY_LANGUAGE.matches(p)
+
+    /** Una frase de la sinopsis, no un nombre: muchas palabras, o termina en punto con bastantes. */
+    private fun looksLikeSentence(text: String): Boolean {
+        val words = text.split(Regex("\\s+")).count { it.isNotBlank() }
+        val t = text.trim()
+        return words > 18 || (words > 8 && (t.endsWith('.') || t.endsWith('。'))) || (words > 6 && t.count { it == ',' } >= 3 && t.endsWith('.'))
+    }
+
+    /** Una línea corta solo en coreano, japonés o chino dentro de una descripción escrita en alfabeto latino. */
+    private fun isNativeTitleLine(line: String, all: String): Boolean {
+        val letters = line.filter { it.isLetter() }
+        if (letters.length < 2 || line.length > 60 || line.any { it in "。！？!?" } || line.count { it == '.' } > 1) return false
+        if (!letters.all(::isCjk)) return false
+        val latin = all.count { it in 'a'..'z' || it in 'A'..'Z' }
+        return latin > all.count(::isCjk) * 2
+    }
+
+    private fun isCjk(c: Char): Boolean = when (Character.UnicodeScript.of(c.code)) {
+        Character.UnicodeScript.HANGUL, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HAN -> true
+        else -> false
+    }
+
+    /** HTML, entidades, espacios raros y Markdown fuera; cada bloque en su línea. */
+    internal fun clean(text: String): String {
+        var t = text.replace("\r\n", "\n").replace('\r', '\n')
+        t = t.replace(Regex("(?i)<\\s*br\\s*/?\\s*>|</\\s*(?:p|div|li|h\\d|tr)\\s*>|<\\s*(?:p|div|h\\d|tr)(?:\\s[^>]*)?>"), "\n")
+            .replace(Regex("(?i)<\\s*li(?:\\s[^>]*)?>"), "\n• ")
+            .replace(Regex("<[^>\\n]{1,200}>"), "")
+        t = t.replace(Regex("&#(\\d{1,6});")) { m -> m.groupValues[1].toIntOrNull()?.let { String(Character.toChars(it)) } ?: m.value }
+            .replace(Regex("(?i)&#x([0-9a-f]{1,6});")) { m -> m.groupValues[1].toIntOrNull(16)?.let { String(Character.toChars(it)) } ?: m.value }
+            .replace("&nbsp;", " ").replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&amp;", "&")
+        t = t.replace(Regex("[\\u200B-\\u200D\\uFEFF]"), "")
+            .replace(Regex("[\\t\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000]"), " ")
+            .replace(Regex("\\*\\*|__|~~"), "")
+            .replace(Regex("(?m)^\\s*#{1,6}\\s*"), "")
+            .replace(Regex("(?m)^\\s*(?:[-=_*]\\s*){3,}$"), "")
+        return t
     }
 }
 
