@@ -26,6 +26,7 @@ import com.mangamanhwa.app.data.works.TitleQueries
 import com.mangamanhwa.app.data.works.WorkTitleEntity
 import com.mangamanhwa.app.ui.explore.normalizeTitle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -288,6 +289,39 @@ class MalSync(
         }
         refreshQueue()
     }
+
+    /**
+     * M4.4 §5: «Esta no es mi obra». La obra [id] deja de estar vinculada con su número de MyAnimeList: se retira con lo
+     * que solo venía de él ([MalIdentifier.forget]) y no se vuelve a proponer. La lectura, la Biblioteca, los alias y la
+     * portada elegida a mano no cambian, y en tu lista de MyAnimeList no se toca nada: si la entrada pudo llegar a tu
+     * lista, el resultado lo dice ([NotMine.mayBeInList]) para ofrecer quitarla aparte ([removeEntryFromList]).
+     */
+    suspend fun notMine(id: String): NotMine? = decisions.withLock {
+        val workId = works.workIdOf(id) ?: id
+        val link = dao.get(workId)
+        val malId = works.malRef(workId) ?: link?.malId?.takeIf { it > 0 } ?: return@withLock null
+        val mine = link?.takeIf { it.malId == malId }
+        val mayBeInList = mine != null && client.connected && isOwned(mine) && !mine.offList && (mine.syncedStatus != null || mine.dirty)
+        identifier.forget(workId, malId)
+        identifier.reject(workId, malId)
+        dao.upsert(
+            MalLinkEntity(workId, 0, "", checkedAt = System.currentTimeMillis(), proposedMalId = -malId, account = mine?.account),
+        )
+        refreshQueue()
+        NotMine(malId, mine?.malTitle.orEmpty(), mayBeInList)
+    }
+
+    /**
+     * M4.4 §5: quita la entrada [malId] de tu lista de MyAnimeList. Solo tras «Esta no es mi obra» y con una confirmación
+     * aparte (nunca la llama otra cosa). Si falla, no cambia nada y se puede reintentar.
+     */
+    suspend fun removeEntryFromList(malId: Int): Result<Unit> = lock.withLock {
+        if (!client.connected) return@withLock Result.failure(java.io.IOException("Conecta tu cuenta de MyAnimeList para quitarla de tu lista."))
+        runCatching { client.removeFromList(malId) }.onFailure { if (it is CancellationException) throw it }
+    }
+
+    /** M4.4 §5: por qué está vinculada (lo que anotó la identificación o «elegida por ti»). */
+    suspend fun linkReason(id: String): String? = db.malIdentifyDao().get(works.workIdOf(id) ?: id)?.reason?.ifBlank { null }
 
     /** M4.4 §7.2: confirmar y rechazar propuestas, de una en una (dos pulsaciones seguidas no se cruzan). */
     private val decisions = Mutex()
@@ -1401,6 +1435,83 @@ class MalSync(
         reviewJob?.cancel()
     }
 
+    private val _linkCheck = MutableStateFlow(LinkCheckState())
+    /** M4.4 §6: «Comprobar las vinculaciones», la revisión preventiva de las obras ya vinculadas. */
+    val linkCheck: StateFlow<LinkCheckState> = _linkCheck.asStateFlow()
+    private var linkCheckJob: Job? = null
+
+    /**
+     * M4.4 §6: revisa las obras ya vinculadas: primero con lo guardado (sin consultar nada), al final las que no tienen
+     * ficha de MyAnimeList guardada, de una en una. Retira solos los restos de vinculaciones anteriores ([MalIdentifier.repair]:
+     * no cambia qué obra es) y deja en [LinkCheckState.suspects] las que conviene mirar; ninguna vinculación se cambia sola.
+     * Se puede detener; lo revisado se conserva.
+     */
+    fun startLinkCheck(): Boolean {
+        if (_linkCheck.value.running) return false
+        linkCheckJob = scope.launch {
+            try {
+                runLinkCheck()
+            } finally {
+                _linkCheck.update { it.copy(running = false, current = null, cancelled = !it.finished) }
+            }
+        }
+        return true
+    }
+
+    fun cancelLinkCheck() {
+        linkCheckJob?.cancel()
+    }
+
+    internal suspend fun runLinkCheck() {
+        val library = db.libraryDao().getAll()
+        val linked = library.mapNotNull { e -> works.malRef(e.mangaId)?.let { e to it } }
+        val owners = linked.groupBy({ it.second }, { it.first.title })
+        _linkCheck.value = LinkCheckState(running = true, total = linked.size)
+        val later = mutableListOf<Pair<com.mangamanhwa.app.data.local.LibraryEntity, Int>>()
+        suspend fun check(entry: com.mangamanhwa.app.data.local.LibraryEntity, malId: Int, meta: MalMetaEntity) {
+            _linkCheck.update { it.copy(current = entry.title) }
+            val repaired = runCatching { identifier.repair(entry.mangaId) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(0)
+            val own = (listOf(entry.title) + db.workTitleDao().of(entry.mangaId).filter { it.kind != WorkTitleEntity.MAL }.map { it.title })
+                .distinctBy { normalizeTitle(it) }
+            val people = db.workPeopleDao().of(entry.mangaId)
+            val reasons = LinkCheck.reasons(
+                ownTitles = own,
+                malTitle = meta.title,
+                malAltTitles = meta.altTitleList,
+                ownAuthors = people.filter { it.source == com.mangamanhwa.app.data.people.WorkPersonEntity.SOURCE_PROVIDER }.map { it.name },
+                malAuthors = meta.authorList,
+                origin = db.workDao().work(entry.mangaId)?.originalLanguage ?: entry.originalLanguage,
+                mediaType = meta.mediaType,
+                sharedWith = owners[malId].orEmpty().firstOrNull { it != entry.title },
+            )
+            val byYou = db.malIdentifyDao().get(entry.mangaId)?.reason == MalIdentifier.BY_YOU
+            _linkCheck.update { s ->
+                s.copy(
+                    done = s.done + 1,
+                    repaired = s.repaired + repaired,
+                    suspects = if (reasons.isEmpty()) s.suspects else s.suspects + ReviewItem(
+                        entry.mangaId, entry.title,
+                        "«${meta.title}» (nº $malId)${if (byYou) ", elegida por ti" else ""}: " + reasons.joinToString(" "),
+                    ),
+                )
+            }
+        }
+        for ((entry, malId) in linked) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val meta = repository.malMeta.cached(malId)
+            if (meta == null) later += entry to malId else check(entry, malId, meta)
+        }
+        _linkCheck.update { it.copy(online = later.size) }
+        for ((entry, malId) in later) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val meta = runCatching { repository.malMeta.get(malId) }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            if (meta == null) _linkCheck.update { it.copy(done = it.done + 1) } else check(entry, malId, meta)
+            _linkCheck.update { it.copy(online = it.online - 1) }
+            delay(spacingMs)
+        }
+        _linkCheck.update { it.copy(finished = true) }
+    }
+
     /** La última revisión de toda la Biblioteca (fecha y resultado), o null si nunca se hizo. */
     fun lastReview(): Pair<Long, String>? =
         prefs.getLong(KEY_LAST_REVIEW_AT, 0).takeIf { it > 0 }?.let { it to prefs.getString(KEY_LAST_REVIEW, "").orEmpty() }
@@ -1783,6 +1894,9 @@ sealed interface TitleMatch {
 
 /** Totales de vinculación de toda la Biblioteca (sin filtros). */
 /** M4.2 §1.7: un conflicto de vinculación: el número [malId] ya es de otra obra. */
+/** M4.4 §5: lo que se retiró con «Esta no es mi obra». */
+data class NotMine(val malId: Int, val malTitle: String, val mayBeInList: Boolean)
+
 data class MalConflict(
     val malId: Int,
     val malTitle: String,

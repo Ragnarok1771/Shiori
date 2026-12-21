@@ -876,7 +876,7 @@ class MalIdentifier(
         val previous = dao.get(workId)
         val rejected = (previous?.rejectedIds.orEmpty() + replaced - entry.id).joinToString("|")
         dao.upsert(
-            MalIdentifyEntity(workId, IdStatus.LINKED.name, entry.id, entry.title, entry.id.toString(), "Vinculada por ti.", previous?.titlesKey.orEmpty(), now(), rejected, ENGINE, previous?.queried.orEmpty(), previous?.diagnostic.orEmpty()),
+            MalIdentifyEntity(workId, IdStatus.LINKED.name, entry.id, entry.title, entry.id.toString(), BY_YOU, previous?.titlesKey.orEmpty(), now(), rejected, ENGINE, previous?.queried.orEmpty(), previous?.diagnostic.orEmpty()),
         )
     }
 
@@ -947,6 +947,8 @@ class MalIdentifier(
         const val HINT_FROM = "Pista de otra fuente instalada"
         /** Procedencia de los títulos de las fuentes y catálogos cuando no se sabe cuál fue (versiones anteriores). */
         const val PROVIDER_REF = "provider"
+        /** M4.4 §6: el motivo de una vinculación elegida por ti (la revisión preventiva nunca la cambia). */
+        const val BY_YOU = "Vinculada por ti."
         const val STALE_NOTE = "Se buscó con los datos de una vinculación de MyAnimeList que ya no es la de la obra: se volverá a buscar."
         private const val MAX_CANDIDATES = 5
         private const val MAX_DISCARDED = 8

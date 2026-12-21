@@ -174,6 +174,7 @@ fun DetailScreen(
     var downloadMenu by remember { mutableStateOf(false) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
     var malDialog by remember { mutableStateOf(false) }
+    var malManage by remember { mutableStateOf(false) }
     var relink by remember { mutableStateOf<Triple<String, com.mangamanhwa.app.data.mal.MalEntry, String?>?>(null) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
@@ -393,8 +394,14 @@ fun DetailScreen(
                             )
                         } else {
                             MalRow(link, showScore = state.showMalScore) {
-                                malDialog = true
-                                viewModel.malOpen()
+                                // M4.4 §5: vinculada → «Gestionar vinculación»; sin vincular → la búsqueda.
+                                if ((link?.malId ?: 0) > 0) {
+                                    malManage = true
+                                    viewModel.malManageOpen()
+                                } else {
+                                    malDialog = true
+                                    viewModel.malOpen()
+                                }
                             }
                         }
                     }
@@ -605,6 +612,22 @@ fun DetailScreen(
             conflict = state.malConflict,
             onOpenOther = state.malConflict?.otherRef?.let { ref -> { malDialog = false; viewModel.malDismiss(); onReplace(ref) } },
             onMoveHere = viewModel::malMoveLink.takeIf { state.malConflict != null && state.malConnected },
+        )
+    }
+    val managed = state.malLink
+    if (malManage && managed != null && (managed.malId > 0 || state.malNotMine != null)) {
+        MalManageDialog(
+            link = managed,
+            meta = state.identity?.malMeta?.takeIf { it.malId == managed.malId },
+            reason = state.malReason,
+            notMine = state.malNotMine,
+            removed = state.malRemoved,
+            error = state.malError,
+            onChange = { malManage = false; malDialog = true; viewModel.malOpen() },
+            onNotMine = viewModel::malNotMine,
+            onRemoveFromList = viewModel::malRemoveRetired,
+            onSearchAgain = { malManage = false; viewModel.malManageClose(); malDialog = true; viewModel.malOpen() },
+            onDismiss = { malManage = false; viewModel.malManageClose() },
         )
     }
     // M4.2 §1.7: al abrir el diálogo, si la identificación encontró un número que ya es de otra obra.

@@ -84,6 +84,11 @@ data class DetailState(
     val malNotice: String? = null,
     /** M4.1 §4: diagnóstico de la identificación de esta obra, para leerlo y copiarlo (null = cerrado). */
     val malDiagnosis: String? = null,
+    /** M4.4 §5: «Gestionar vinculación»: por qué está vinculada; lo retirado con «Esta no es mi obra». */
+    val malReason: String? = null,
+    val malNotMine: com.mangamanhwa.app.data.mal.NotMine? = null,
+    /** M4.4 §5: resultado de quitarla aparte de tu lista de MyAnimeList (null = no se pidió). */
+    val malRemoved: String? = null,
     /** M4.2 §1.7: el número encontrado ya es de otra obra (para resolverlo tú). */
     val malConflict: com.mangamanhwa.app.data.mal.MalConflict? = null,
     /** "Buscar en otras fuentes": resultados de las extensiones (y de MangaDex). */
@@ -674,6 +679,47 @@ class DetailViewModel(
             malSearch(chips.firstOrNull()?.title ?: fallback)
         }
     }
+
+    /** M4.4 §5: abre «Gestionar vinculación con MyAnimeList» (carga el motivo y, si falta, la ficha de MyAnimeList). */
+    fun malManageOpen() {
+        val sync = mal ?: return
+        viewModelScope.launch {
+            val reason = runCatching { sync.linkReason(mangaId) }.getOrNull()
+            remote.update { it.copy(malReason = reason, malNotMine = null, malRemoved = null, malError = null) }
+            val malId = state.value.malLink?.malId?.takeIf { it > 0 } ?: return@launch
+            if (state.value.identity?.malMeta?.malId != malId) {
+                val meta = runCatching { repository.malMeta.get(malId) }.getOrNull() ?: return@launch
+                remote.update { s -> s.copy(identity = s.identity?.copy(malMeta = meta) ?: s.identity) }
+            }
+        }
+    }
+
+    /** M4.4 §5: «Esta no es mi obra» (ya confirmado). La lectura y tu lista de MyAnimeList no cambian. */
+    fun malNotMine() {
+        val sync = mal ?: return
+        viewModelScope.launch {
+            runCatching { sync.notMine(mangaId) }
+                .onSuccess { r ->
+                    val fresh = state.value.identity?.let { identityOf(it.workId, state.value.library?.sourceId) }
+                    remote.update { it.copy(malNotMine = r, identity = fresh ?: it.identity) }
+                }
+                .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; remote.update { it.copy(malError = e.toUserMessage()) } }
+        }
+    }
+
+    /** M4.4 §5: quitar aparte de tu lista de MyAnimeList la entrada retirada (solo con su propia confirmación). */
+    fun malRemoveRetired(malId: Int) {
+        val sync = mal ?: return
+        viewModelScope.launch {
+            val text = sync.removeEntryFromList(malId).fold(
+                onSuccess = { "Quitada de tu lista de MyAnimeList." },
+                onFailure = { "No se pudo quitar de tu lista: ${it.toUserMessage()} No ha cambiado nada; puedes reintentarlo." },
+            )
+            remote.update { it.copy(malRemoved = text) }
+        }
+    }
+
+    fun malManageClose() = remote.update { it.copy(malNotMine = null, malRemoved = null, malReason = null) }
 
     /** Busca en MyAnimeList para vincular la obra a mano. */
     fun malSearch(query: String, mode: com.mangamanhwa.app.data.mal.MalSearchMode = com.mangamanhwa.app.data.mal.MalSearchMode.TITLE) {

@@ -60,7 +60,13 @@ interface MalReviewSource {
     fun lastReview(): Pair<Long, String>? = null
     /** M4.1 §4: diagnóstico global para copiar (sin datos de la cuenta). */
     suspend fun globalDiagnosis(): String = ""
+    /** M4.4 §6: comprobar las vinculaciones que ya existen (no cambia ninguna). */
+    val check: StateFlow<com.mangamanhwa.app.data.mal.LinkCheckState> get() = IDLE_CHECK
+    fun startCheck(): Boolean = false
+    fun cancelCheck() {}
 }
+
+private val IDLE_CHECK = kotlinx.coroutines.flow.MutableStateFlow(com.mangamanhwa.app.data.mal.LinkCheckState())
 
 fun MalSync.reviewSource(): MalReviewSource = object : MalReviewSource {
     override val connected: Flow<Boolean> = client.account.map { it != null }
@@ -72,6 +78,9 @@ fun MalSync.reviewSource(): MalReviewSource = object : MalReviewSource {
     override fun dismiss() = dismissReview()
     override fun lastReview() = this@reviewSource.lastReview()
     override suspend fun globalDiagnosis() = this@reviewSource.globalDiagnosis()
+    override val check = linkCheck
+    override fun startCheck() = startLinkCheck()
+    override fun cancelCheck() = cancelLinkCheck()
 }
 
 const val MAL_REVIEW_CARD_TAG = "mal-review-card"
@@ -80,6 +89,7 @@ const val MAL_REVIEW_PROGRESS_TAG = "mal-review-progress"
 const val MAL_REVIEW_SUMMARY_TAG = "mal-review-summary"
 const val MAL_REVIEW_LIST_TAG = "mal-revision-lista"
 const val MAL_REVIEW_START_TAG = "mal-review-start"
+const val MAL_CHECK_START_TAG = "mal-check-start"
 
 /**
  * M4.2 §3: botón compacto de MyAnimeList arriba a la derecha de la barra de «Biblioteca» (antes, M4.1, junto a la búsqueda; sustituye a la tarjeta grande
@@ -124,6 +134,7 @@ private fun MalReviewPanel(
     onDismiss: () -> Unit,
 ) {
     var showSummary by remember { mutableStateOf(false) }
+    var showCheck by remember { mutableStateOf(false) }
     var diagnosis by remember { mutableStateOf<String?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     AlertDialog(
@@ -183,6 +194,7 @@ private fun MalReviewPanel(
                 if (review.finished || review.running) {
                     TextButton(onClick = { showSummary = true }, modifier = Modifier.fillMaxWidth()) { Text("Ver resultados") }
                 }
+                LinkCheckBlock(source, onShow = { showCheck = true })
                 TextButton(
                     onClick = { scope.launch { diagnosis = source.globalDiagnosis() } },
                     modifier = Modifier.fillMaxWidth(),
@@ -197,6 +209,53 @@ private fun MalReviewPanel(
     diagnosis?.let { text ->
         com.mangamanhwa.app.ui.detail.DiagnosisDialog(text, onDismiss = { diagnosis = null }, title = "Diagnóstico de MyAnimeList")
     }
+    if (showCheck) {
+        val check by source.check.collectAsStateWithLifecycle()
+        val open = remember { mutableStateListOf("Para revisar") }
+        AlertDialog(
+            onDismissRequest = { showCheck = false },
+            title = { Text("Comprobación de vinculaciones") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    item { Text(checkSummaryText(check)) }
+                    section("Para revisar", check.suspects, open) { showCheck = false; onDismiss(); onOpenManga(it) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCheck = false }) { Text("Cerrar") } },
+        )
+    }
+}
+
+/** M4.4 §6: empezar, detener y ver la comprobación de las vinculaciones que ya existen. */
+@Composable
+private fun LinkCheckBlock(source: MalReviewSource, onShow: () -> Unit) {
+    val check by source.check.collectAsStateWithLifecycle()
+    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 4.dp))
+    Text(
+        "Comprobar las vinculadas busca señales de que alguna sea de otra obra (formato, país, autores, títulos, secuelas o el mismo número en dos obras). " +
+            "Primero con lo guardado; solo consulta MyAnimeList para las que no tienen su ficha guardada. No cambia ninguna vinculación.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (check.running) {
+        Text(checkSummaryText(check) + (check.current?.let { " · $it" } ?: ""), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (check.total > 0) LinearProgressIndicator(progress = { check.done / check.total.toFloat() }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+        FilledTonalButton(onClick = source::cancelCheck, modifier = Modifier.fillMaxWidth()) { Text("Detener la comprobación") }
+    } else {
+        TextButton(onClick = { source.startCheck() }, modifier = Modifier.fillMaxWidth().testTag(MAL_CHECK_START_TAG)) {
+            Text(if (check.finished || check.cancelled) "Comprobar de nuevo las vinculadas" else "Comprobar las vinculadas")
+        }
+    }
+    if (check.done > 0) TextButton(onClick = onShow, modifier = Modifier.fillMaxWidth()) { Text("Ver la comprobación (${check.suspects.size} para revisar)") }
+}
+
+internal fun checkSummaryText(c: com.mangamanhwa.app.data.mal.LinkCheckState): String = buildString {
+    append("${c.done} de ${c.total} vinculadas comprobadas")
+    if (c.suspects.isNotEmpty()) append(" · ${c.suspects.size} para revisar")
+    if (c.repaired > 0) append(" · ${c.repaired} restos de vinculaciones anteriores retirados")
+    if (c.online > 0) append(" · ${c.online} por consultar en MyAnimeList")
+    if (c.cancelled && !c.running) append(". Detenida: lo comprobado se conserva.")
+    else if (c.finished) append(". Ninguna vinculación se ha cambiado.")
 }
 
 /** M4.3 §10: el avance («Revisando 3 de 40»; en las pasadas siguientes, cuántas incompletas se repiten). */
