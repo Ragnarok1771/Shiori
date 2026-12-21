@@ -142,6 +142,15 @@ implementa hasta que lo autorice el usuario.** Este documento no sustituye al do
     - **Pendiente de verificar en el teléfono:** todo M4.1 (guía en el paquete privado de entrega).
     - Trabajo detenido aquí: **M5 no empieza sin autorización expresa**.
 
+16. **M4.2: corrección de M4.1** (revisión en el teléfono de la v1.0.190): identificación con MyAnimeList a partir
+    de los nombres alternativos de la descripción (cualquier formato e idioma) y de MangaDex/MangaUpdates, sin
+    excepciones por título; un solo criterio de «vinculada» y cifras que suman; conflictos con obras quitadas;
+    botón MyAnimeList en la barra de la Biblioteca; Calendario (ritmo fiable con estado por confirmar, motivo de
+    «Sin día fijo»); pestañas sin salto y fichas de 160/140 ms; «Volver a buscar portadas» con búsqueda nueva.
+    Sin cambios en la base de datos (sigue en v27). Tutoriales (141 temas). Ver `docs/documento-maestro.md` (M4.2).
+    - **Pendiente de verificar en el teléfono:** todo M4.2 (guía en el paquete privado de entrega).
+    - Trabajo detenido aquí: **M5 no empieza sin autorización expresa**.
+
 ### Comprobaciones pendientes de la etapa C (no se borran)
 
 - MyAnimeList sin cuenta conectada contra el servicio real (la compilación publicada recibe el Client

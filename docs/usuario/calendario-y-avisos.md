@@ -48,6 +48,18 @@ ritmo real de capítulos se queda en su día (el Calendario muestra cuándo lleg
 - Si el ritmo cambia a otro distinto, la sección de publicación de la ficha (y su diagnóstico) lo
   indica con «Cambio de programación».
 
+### Corrección M4.2
+
+- Un **ritmo fiable y vivo** (programado por ti, o de confianza alta con el último capítulo dentro de tres
+  periodos) conserva su día aunque el estado esté por confirmar (catálogos en desacuerdo o «terminada» solo
+  según la fuente). Si deja de salir, la obra vuelve a «Estado por confirmar»: no se inventa ninguna fecha.
+- Las terminadas o canceladas **confirmadas** nunca tienen día, aunque tuvieran ritmo; las de hiatus siguen en su
+  apartado, sin fecha.
+- **Sin día fijo** dice el motivo de cada obra (intervalos irregulares, pocas publicaciones, aún no ha
+  empezado…). El diagnóstico de la ficha añade qué falta para tener día y cuándo se vuelve a comprobar.
+- Al vincular una obra con MyAnimeList, su estado cambia al momento en etiquetas, filtros, colecciones
+  inteligentes, ficha y Calendario.
+
 Mientras se revisa, el Calendario no se vacía: se mantiene lo último calculado.
 
 Al cambiar una obra de estado (por ejemplo, de Plan para leer a Leyendo) se revisa enseguida y aparece

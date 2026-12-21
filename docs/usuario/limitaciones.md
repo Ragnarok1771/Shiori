@@ -71,6 +71,14 @@
   ficticios, sin consultar MyAnimeList de verdad) y recorridos en un emulador sin aceleración, cuyos tiempos
   no son representativos. El gesto de volver atrás predictivo (la ficha siguiendo al dedo mientras se
   arrastra) no se puede comprobar en las pruebas automáticas: solo el cierre al soltar.
+- **Corrección M4.2 sin comprobar en el teléfono.** Lo nuevo de M4.2 tiene pruebas automáticas con datos
+  ficticios y descripciones en formatos reales, pero no se ha consultado MyAnimeList de verdad desde las pruebas
+  (no llevan credenciales). Los tiempos de las fichas (160/140 ms) se midieron en las pruebas automáticas; los
+  tirones solo se pueden juzgar en el teléfono.
+- **Identificación (M4.2).** Una obra que la descripción lista junto a su secuela u otra temporada queda con
+  varias coincidencias para que elijas tú (no se adivina cuál es). El idioma de cada nombre alternativo no se
+  guarda. Dos fichas que son la misma obra no se fusionan: se puede pasar la vinculación de una a otra y quitar
+  la sobrante.
 - **Copia previa a la actualización de la base de datos (M4.1).** Se hace al abrir la base de datos, fuera
   del hilo principal, y se comprueba antes de darla por buena. Si falla (poco espacio, archivo dañado),
   Ajustes › Copias de seguridad lo avisa y la actualización sigue dentro de una transacción. Si la base de

@@ -331,24 +331,29 @@ object Tutorials {
             )
             p("Si una obra cambia de fuente de lectura o se restaura una copia, sigue en sus colecciones.")
         }
-        topic("estado-editorial", "Estado de publicación en las tarjetas", "Si la obra sigue saliendo, separado de tu estado de lectura") {
+        topic(
+            "estado-editorial", "Estado de publicación en las tarjetas", "Si la obra sigue saliendo, separado de tu estado de lectura",
+            revision = 2,
+            changes = "Al vincular una obra con MyAnimeList, su estado se actualiza al momento en las etiquetas, filtros, colecciones inteligentes y Calendario.",
+        ) {
             p("Cada tarjeta de la Biblioteca lleva abajo una etiqueta con el estado de la publicación original: En publicación, Finalizada, Cancelada, En hiatus, En pausa indefinida, Entre temporadas, Pendiente de publicación o Estado por confirmar. Es el mismo dato que el filtro «Estado de publicación», las colecciones inteligentes, el Calendario y la ficha.")
             p("Con poco sitio (4 columnas, pantalla estrecha o letra grande) se abrevia: «En curso», «Acabada», «Parada» (pausa indefinida), «Descanso» (entre temporadas), «Próxima», «¿Estado?». TalkBack lee siempre el nombre entero.")
             p("Sale de MyAnimeList (con la obra vinculada y confirmada), MangaUpdates, MangaDex o la fuente, por ese orden de fiabilidad. Si solo la fuente la da por terminada (puede ser solo que terminó su traducción), queda «Estado por confirmar» hasta que lo diga un catálogo (MyAnimeList, MangaUpdates, MangaDex) o tú. Si los catálogos no coinciden, queda «Por confirmar: catálogos en desacuerdo». En la ficha › Publicación ves de dónde sale y puedes corregirlo a mano.")
-            tip("No tiene nada que ver con tu estado de lectura: una obra puede estar «Pausada» por ti y «En publicación».")
+            p("En cuanto vinculas la obra con MyAnimeList (sola o a mano), Shiori trae su estado y lo cambia a la vez en la etiqueta, el filtro, las colecciones inteligentes, la ficha y el Calendario, sin esperar a la siguiente revisión. Lo que hayas corregido tú a mano sigue mandando.")
+            tip("No tiene nada que ver con tu estado de lectura: una obra puede estar «Pausada» por ti y «En publicación». Tampoco con la traducción: que la fuente diga «en curso» o «completa» suele hablar de su traducción, por eso cuenta menos que un catálogo.")
         }
         topic(
             "portadas", "Portadas", "Recuperar o cambiar la portada sin cambiar de fuente",
-            revision = 2,
-            changes = "Nuevo «Volver a buscar portadas», y el selector dice por qué no encuentra ninguna.",
+            revision = 3,
+            changes = "«Volver a buscar portadas» vuelve a pedir la ficha de tu fuente y distingue «solo la actual» de «ninguna».",
         ) {
             p("La portada no depende de la fuente en la que lees. Si tu fuente no da portada, Shiori busca una en este orden: la que elegiste tú, la última buena guardada, la de la fuente activa, la de MyAnimeList (si la obra está vinculada y confirmada), la de otras fuentes vinculadas a la obra y la de otros catálogos. Nunca se usa la de otra obra parecida, una novela o un spin-off.")
             steps(
                 "Para elegir otra: en la ficha, toca la portada › elige una de las portadas compatibles › «Usar esta portada». Solo cambia la imagen: la fuente de lectura, los capítulos y tu progreso no cambian.",
                 "«Volver a la portada automática» deshace tu elección.",
-                "«Volver a buscar portadas» hace una búsqueda más amplia, con todos los títulos de la obra (también en otros idiomas). Úsala si no sale ninguna o falta la que buscas.",
+                "«Volver a buscar portadas» hace una búsqueda nueva y más amplia: vuelve a pedir la ficha de tu fuente (con su portada actual y los títulos alternativos de su descripción) y busca con todos los títulos de la obra, también en otros idiomas y aunque no esté vinculada con MyAnimeList. Úsala si no sale ninguna o falta la que buscas.",
             )
-            p("El selector dice qué pasó: que no hay portadas compatibles, que la búsqueda no terminó, que no hubo conexión, que un catálogo no respondió, que una imagen no se pudo cargar o que la identidad con MyAnimeList está por confirmar. Una portada que eliges tú se queda hasta que la cambies o vuelvas a la automática.")
+            p("El selector dice qué pasó: que no hay otras portadas compatibles y solo está la actual, que no hay ninguna compatible, que no se pudo recargar la ficha de la fuente, que la búsqueda no terminó, que no hubo conexión, que un catálogo no respondió, que una imagen no se pudo cargar o que la identidad con MyAnimeList está por confirmar. Una portada que eliges tú se queda hasta que la cambies o vuelvas a la automática.")
             p("Una portada buena no se pierde si una actualización llega vacía o sin conexión, y se guarda para verla sin internet. Las obras que ya tenías sin portada se completan poco a poco, sin consultas masivas.")
         }
         topic("estados", "Estados de lectura", "Leyendo, Pausado, Plan para leer, Completado y Abandonado") {
@@ -871,12 +876,14 @@ object Tutorials {
         }
         topic(
             "vincular", "Vincular obras", "Unir una obra con su ficha de MyAnimeList",
-            revision = 2,
-            changes = "Se buscan todos los títulos de la obra (también en coreano, japonés o chino) y hay «Volver a buscar coincidencias» en la ficha.",
+            revision = 3,
+            changes = "Lee los nombres alternativos de la descripción de la obra en cualquier formato y, si hace falta, busca el título original en MangaDex y MangaUpdates.",
         ) {
             p("Shiori busca la obra en MyAnimeList con todos sus títulos conocidos: el de la tarjeta, el original, los de español, inglés, japonés, coreano y chino, los romanizados y los alternativos de las fuentes confirmadas. Por ejemplo, una obra guardada como «El Nigromante Inigualable» se encuentra también por «All Master Necromancer».")
             p("Para dar una coincidencia por buena mira además números de otros catálogos, autores, formato, año y país. Nada se vincula por parecido: no se confunde con la novela, una secuela, un spin-off u otra obra del mismo nombre. Si hay dudas, queda «por confirmar» para que elijas tú. Un vínculo que hiciste a mano nunca se cambia solo.")
-            p("Si no se encuentra, en la ficha puedes vincular a mano por Título, por Número o por Enlace.")
+            p("Muchas fuentes ponen los otros nombres de la obra en su descripción («Títulos alternativos:», «Also known as», «Nombres:», una lista con guiones o separada por barras, una línea en coreano o japonés…). Shiori los lee en cualquiera de esos formatos y en cualquier idioma, sin tomar la sinopsis, los géneros ni los autores, y aunque no hayas abierto la ficha (la revisión la pide).")
+            p("Si con esos nombres no basta, busca la obra en MangaDex y MangaUpdates (públicos, sin cuenta) para llegar a su título original y, con él, a MyAnimeList. Solo se usa lo que esos catálogos dan como la misma obra (mismos autores o un enlace directo); lo dudoso se queda como posibles coincidencias para que elijas tú.")
+            p("Si no se encuentra, en la ficha puedes vincular a mano por Título, por Número o por Enlace. Buscar a mano o «Volver a buscar coincidencias» pregunta de nuevo, aunque hace poco no se encontrara.")
         }
         topic("volver-a-buscar", "Volver a buscar coincidencias", "Repetir la búsqueda de una obra") {
             steps(
@@ -887,15 +894,25 @@ object Tutorials {
         }
         topic(
             "revisar-vinculaciones", "Revisar vinculaciones con MyAnimeList", "El botón «MAL» de la Biblioteca",
-            revision = 2,
-            changes = "La tarjeta grande pasa a ser el botón «MAL», arriba a la izquierda de la Biblioteca, con un panel y un diagnóstico para copiar.",
+            revision = 3,
+            changes = "El botón «MAL» pasa a la barra de arriba, a la derecha del título «Biblioteca», y las cifras cuadran en todas partes.",
         ) {
-            p("Con tu cuenta de MyAnimeList conectada, arriba a la izquierda de la pestaña Biblioteca aparece el botón «MAL» (sin cuenta no sale). Un número encima indica cuántas obras esperan a que elijas la coincidencia.")
+            p("Con tu cuenta de MyAnimeList conectada, el botón «MAL» está arriba a la derecha, en la barra del título «Biblioteca» (sin cuenta no sale). Un número encima indica cuántas obras esperan a que elijas la coincidencia.")
             p("Al tocarlo se abre un panel con las cifras de toda la Biblioteca (obras, vinculadas, sin vincular, por elegir) y la última revisión. «Revisar vinculaciones» busca todas tus obras sin vínculo, sin mirar los filtros, de una en una para no saturar MyAnimeList, con su progreso y «Detener la revisión».")
             p("Vincula solas las coincidencias seguras; las dudosas quedan por confirmar (en «Ver resultados», toca la obra para elegir). No toca los vínculos hechos a mano ni las coincidencias que rechazaste, y no cambia tu lista de MyAnimeList, tu fuente, tu progreso ni tus colecciones.")
+            p("Una obra cuenta como vinculada con el mismo criterio en todas partes (el panel, la revisión, el diagnóstico y la ficha). Si tu cuenta ya relacionaba una obra con un número de MyAnimeList que ninguna otra obra usa, la revisión lo repara sin buscar y lo dice.")
             p("El resumen da cifras que cuadran: obras en la Biblioteca, las que ya estaban vinculadas y, de las revisadas, cuántas se vincularon, cuántas quedan por elegir, sin coincidencias, incompletas, con información insuficiente, en conflicto con otra obra o con errores de consulta. Si cambias de cuenta, te desconectas o se va internet, se detiene y conserva lo hecho.")
             p("«Diagnóstico para copiar» da un texto con lo que se buscó y por qué no se vinculó cada obra, sin tu usuario, correo ni claves; en la ficha, «Vincular con MyAnimeList» › «Ver diagnóstico de la búsqueda» da el de esa obra.")
             go(LIBRARY)
+        }
+        topic("conflictos", "Número de MyAnimeList ya usado por otra obra", "Conflictos, también con obras que quitaste") {
+            p("Si la ficha de MyAnimeList que corresponde a una obra ya está vinculada a otra (en tu Biblioteca o una que quitaste antes), Shiori no la cambia sola: la obra queda en «Conflicto de vinculación» y la ventana «Vincular con MyAnimeList» dice cuál es la otra.")
+            steps(
+                "«Ver la ficha de «…»»: abre la otra obra para comparar. Si la quitaste, desde ahí puedes recuperarla añadiéndola de nuevo.",
+                "Dejarlo como está: no cambia nada.",
+                "«Pasar la vinculación a esta obra»: pide confirmación y mueve el número a esta obra; la otra queda sin vincular. No se envía nada a MyAnimeList ni se quita nada de tu lista.",
+            )
+            p("Nada se desvincula sin que lo pidas.")
         }
         topic(
             "sincronizar", "Sincronización", "Qué se envía y cuándo",
@@ -960,6 +977,8 @@ object Tutorials {
         }
         topic(
             "fuera", "Obras que salen del Calendario", "Terminadas, canceladas y estado por confirmar",
+            revision = 2,
+            changes = "Una obra con un ritmo fiable conserva su día aunque su estado esté por confirmar.",
         ) {
             p("Cuando MyAnimeList, MangaUpdates, MangaDex o una corrección tuya confirman que la obra original terminó o se canceló, la obra sale del Calendario y de la pestaña Otros, sea cual sea tu estado personal.")
             steps(
@@ -971,14 +990,16 @@ object Tutorials {
             )
             p("Un tiempo largo sin capítulos no da una obra por terminada. Y si solo lo dice la fuente de lectura (muchas extensiones marcan «terminada» cuando acaba su traducción), no se da por confirmado.")
             p("«Estado por confirmar», en Otros, reúne las obras de las que no se sabe si siguen: sin estado conocido y sin un ritmo de capítulos, catálogos que se contradicen o «terminada» solo según la fuente. Se siguen comprobando y no se mezclan con las que siguen publicándose. En la ficha › Publicación ves qué dice cada catálogo y puedes corregirlo a mano.")
+            p("Excepción: si la obra tiene un ritmo fiable que sigue vivo (programado por ti, o de confianza alta con su último capítulo dentro de su periodo), se queda en su día aunque el estado esté por confirmar; la ficha lo indica con «estado por confirmar». Si deja de salir, vuelve a «Estado por confirmar»: nunca se inventa una fecha.")
             go(CALENDAR)
         }
         topic(
             "sin-dia", "Obras sin día fijo", "Cuando no hay patrón",
-            revision = 2,
-            changes = "Las obras sin estado de publicación conocido van a «Estado por confirmar».",
+            revision = 3,
+            changes = "Cada obra sin día fijo dice por qué; el diagnóstico de la ficha añade qué falta y cuándo se vuelve a intentar.",
         ) {
-            p("Una sola publicación no es un patrón. Sin datos suficientes, la obra queda «Sin día fijo» en la pestaña Otros, con el motivo. Si además no se sabe si sigue publicándose, va a «Estado por confirmar».")
+            p("Una sola publicación no es un patrón. Sin datos suficientes, la obra queda «Sin día fijo» en la pestaña Otros, con el motivo (por ejemplo «Publica a intervalos irregulares» o «Solo hay 1 publicación»). Si además no se sabe si sigue publicándose, va a «Estado por confirmar».")
+            p("En la ficha › Publicación, el diagnóstico dice también qué falta para tener día (más publicaciones con fecha, un ritmo estable, que vuelva de un hiatus…) y cuándo se vuelve a comprobar.")
             p("En la ficha › Publicación, «Revisar programación» (o «Ampliar búsqueda de fechas») consulta otras fuentes vinculadas y muestra qué fuentes se revisaron, cuáles faltan y qué fechas se encontraron.")
             image("ficha-publicacion", "Ficha › Publicación.")
         }

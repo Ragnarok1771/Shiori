@@ -420,6 +420,29 @@ para el usuario: `docs/m3-novedades.md`.
 - Tutoriales (140 temas) y documentación al día. La guía del teléfono y los informes de auditoría de M4.1 van solo
   en el paquete privado de entrega.
 
+## M4.2 — Corrección de M4.1 (revisión en el teléfono de la v1.0.190)
+
+**Estado:** implementado y probado automáticamente; **pendiente de verificar en el teléfono**. Sin cambios en la
+base de datos (v27). Ninguna regla depende de títulos concretos ni de la biblioteca del usuario.
+
+- Identificación con MyAnimeList: nombres alternativos de la descripción de la fuente en cualquier formato
+  (etiquetas, listas, separadores, líneas en otros alfabetos), sin sinopsis, géneros ni autores; MangaDex en todos
+  los idiomas y sin límite de títulos; MangaUpdates; puente al título original aceptado solo con autores
+  coincidentes; búsquedas cortadas por palabra (64 caracteres) y con 50 resultados; «búsqueda incompleta» mientras
+  quedan títulos o puentes por consultar; búsqueda manual y «Volver a buscar» sin caché.
+- Un solo criterio de «vinculada» (Biblioteca, revisión, diagnóstico); reparación de vínculos de cuenta
+  inequívocos; conflictos con obras quitadas: ver la otra, recuperarla, dejarlo o pasar la vinculación con
+  confirmación (sin enviar nada a MyAnimeList).
+- Pruebas de identificación de principio a fin (conjunto de control y reservado, datos ficticios): 0 vínculos
+  erróneos.
+- Botón MyAnimeList arriba a la derecha de la barra «Biblioteca».
+- Calendario: un ritmo fiable y vivo conserva su día con el estado por confirmar; «Sin día fijo» con motivo, lo
+  que falta y la próxima comprobación.
+- Pestañas sin salto vertical (margen superior fijo por pestaña); fichas de 160/140 ms medidos.
+- «Volver a buscar portadas» vuelve a pedir la ficha de la fuente y distingue «solo la actual», «ninguna» y «no se
+  pudo recargar»; la portada elegida a mano no cambia.
+- Tutoriales (141 temas) y documentación al día.
+
 ## M10 — Bienvenida y centro de tutoriales (adelantado en la revisión de la v1.0.89)
 
 **Estado:** hecho para todas las funciones actuales (detalle en `docs/revision-v1.0.89.md` §6):

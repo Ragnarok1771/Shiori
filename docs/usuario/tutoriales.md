@@ -1,6 +1,6 @@
 # Tutoriales de Shiori
 
-Shiori incluye un **centro de tutoriales** con 140 temas en 12 categorías. Está dentro de la app y funciona sin conexión:
+Shiori incluye un **centro de tutoriales** con 141 temas en 12 categorías. Está dentro de la app y funciona sin conexión:
 
 - En **Inicio**, el botón del birrete (🎓) de arriba.
 - En **Ajustes › Tutoriales y ayuda** (la primera opción).
@@ -194,11 +194,12 @@ de fuente sola para completar un capítulo.
 4. **Vincular obras** — Unir una obra con su ficha de MyAnimeList
 5. **Volver a buscar coincidencias** — Repetir la búsqueda de una obra
 6. **Revisar vinculaciones con MyAnimeList** — El botón «MAL» de la Biblioteca
-7. **Sincronización** — Qué se envía y cuándo
-8. **Lectura sin conexión** — Lo pendiente se envía después
-9. **MangaUpdates y procedencia de los datos** — Datos complementarios
-10. **Resolver discrepancias** — Cuando los catálogos no coinciden
-11. **Limitaciones conocidas** — Lo que aún no hace
+7. **Número de MyAnimeList ya usado por otra obra** — Conflictos, también con obras que quitaste
+8. **Sincronización** — Qué se envía y cuándo
+9. **Lectura sin conexión** — Lo pendiente se envía después
+10. **MangaUpdates y procedencia de los datos** — Datos complementarios
+11. **Resolver discrepancias** — Cuando los catálogos no coinciden
+12. **Limitaciones conocidas** — Lo que aún no hace
 
 ### Calendario y notificaciones
 
