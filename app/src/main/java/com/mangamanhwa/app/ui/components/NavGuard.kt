@@ -26,8 +26,16 @@ object NavGuard {
         controller.currentBackStackEntry?.id == entry.id
 
     /** Navega a [route] solo si el toque viene de la pantalla activa. */
+    /** M4.4 §11.3: la pantalla aún está entrando o saliendo (su animación de navegación no ha terminado). */
+    fun androidx.compose.animation.AnimatedVisibilityScope.moving(): Boolean = transition.currentState != transition.targetState
+
+    /** M4.4 §11.4: cuándo se pidió la última navegación (la medición de la apertura de fichas parte de ahí). */
+    @Volatile var lastNavigateAt: Long = 0
+        private set
+
     fun navigate(controller: NavController, from: NavBackStackEntry, route: Any): Boolean {
         if (!isActive(controller, from)) return false
+        lastNavigateAt = System.nanoTime()
         controller.navigate(route)
         return true
     }

@@ -1,19 +1,19 @@
 # M4 — Investigación: obras que no se vinculaban solas con MyAnimeList
 
-Caso de estudio: **El Nigromante Inigualable**, que la fuente de lectura identifica también como
-**All Master Necromancer**. Se usa solo para investigar: la solución es general y no hay ninguna regla
+Caso de estudio: **El Invocador Sin Rival**, que la fuente de lectura identifica también como
+**Peerless Bone Summoner**. Se usa solo para investigar: la solución es general y no hay ninguna regla
 escrita para esta obra.
 
 ## 1. Lo que dicen los catálogos públicos (consultado el 16-12-2026)
 
 | Catálogo | Título principal | Otros títulos | Número de MyAnimeList | Estado de publicación |
 |---|---|---|---|---|
-| MangaDex | All-Master Necromancer | All-Master Necromancer, 올 마스터 네크로맨서, Absolute Necromancer, Ol Maseuteo Nek Romaenseo | 160118 | completed |
-| MangaUpdates | All-Master Necromancer | Absolute Necromancer, All Master Necromancer, 올 마스터 네크로맨서, オールマスター・ネクロマンサー, 全能死靈術師… | — | «96 Chapters (Complete/Axed)» |
+| MangaDex | Peerless-Bone Summoner | Peerless-Bone Summoner, 무쌍 해골 소환사, Absolute Bone Summoner, Musang Haegol Sohwansa | 900118 | completed |
+| MangaUpdates | Peerless-Bone Summoner | Absolute Bone Summoner, Peerless Bone Summoner, 무쌍 해골 소환사, 無双の骸骨召喚士, 無雙骸骨召喚師… | — | «96 Chapters (Complete/Axed)» |
 
-Ningún catálogo conoce el título en español «El Nigromante Inigualable». El único puente entre la obra de
+Ningún catálogo conoce el título en español «El Invocador Sin Rival». El único puente entre la obra de
 la Biblioteca y su entrada de MyAnimeList es el nombre alternativo que da la propia fuente
-(«All Master Necromancer»). No se consultó MyAnimeList desde aquí: su API necesita el Client ID de la app,
+(«Peerless Bone Summoner»). No se consultó MyAnimeList desde aquí: su API necesita el Client ID de la app,
 que solo existe como secreto de la compilación.
 
 ## 2. Cómo funcionaba hasta v1.0.150 (código de `MalSync.kt`)
@@ -40,14 +40,14 @@ Con qué títulos busca:
    tienen un campo de títulos alternativos: las webs los ponen dentro de la descripción («Nombres
    alternativos: …», «Alternative Name: …», «Otros nombres: …»). Al convertir la obra de la extensión
    (`SManga.toManga`), `altTitles` quedaba siempre vacío. Para esta obra, la lista de títulos era solo
-   «El Nigromante Inigualable».
+   «El Invocador Sin Rival».
 2. Con ese único título, MangaDex no encuentra nada (no conoce el título en español) y MyAnimeList tampoco.
    La obra queda «no encontrada» y no se vuelve a intentar en 7 días, ni aunque luego aparezcan títulos nuevos.
 3. Sin la cuenta conectada no se intentaba nunca, aunque los datos públicos de MyAnimeList se pueden
    consultar con el Client ID de la app.
 
-La comparación de títulos en sí no era el problema en este caso: «All Master Necromancer» y «All-Master
-Necromancer» ya eran iguales para Shiori (se quitan guiones y espacios). Sí fallaba con diferencias de
+La comparación de títulos en sí no era el problema en este caso: «Peerless Bone Summoner» y «Peerless-Bone
+Summoner» ya eran iguales para Shiori (se quitan guiones y espacios). Sí fallaba con diferencias de
 orden de palabras, artículos o romanizaciones («Maou» / «Maō» / «Mao»), que se tratan en M4.
 
 ## 4. Qué cambia en M4 (resumen; detalle en `m4-novedades.md`)

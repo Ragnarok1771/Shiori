@@ -190,11 +190,13 @@ data class DetailState(
         get() = library?.sourceId ?: manga?.id?.takeIf { com.mangamanhwa.app.data.hasReadingSource(it) }
 
     /** Hasta dónde ha leído el usuario: en Shiori o en MyAnimeList (lo que sea más). */
-    val readUpTo: Double
-        get() = maxOf(
+    // M4.4 §11.2: una vez por estado (lo leen varias partes de la ficha en cada recomposición).
+    val readUpTo: Double by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        maxOf(
             progress.values.filter { it.completed }.mapNotNull { it.chapterNumber?.toDoubleOrNull() }.maxOrNull() ?: 0.0,
             (malLink?.malChaptersRead ?: 0).toDouble(),
         )
+    }
 
     /** Si se puede seguir leyendo en su fuente activa (solo obras de la biblioteca). */
     val availability: Availability?
@@ -302,6 +304,29 @@ class DetailViewModel(
     /** Se abrió desde Descargas: empieza mostrando solo lo descargado. */
     downloadedOnly: Boolean = false,
 ) : ViewModel() {
+    /** M4.4 §11.3: abierta con la subida; se completa al terminarla (o a los [TRANSITION_WAIT_MAX_MS], por si no avisa). */
+    @Volatile private var transition: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
+    /** La ficha empieza a subir (lo llama la pantalla en su primera composición). */
+    fun transitionStarted() {
+        if (transition == null && opening.transitionEndMs == null) {
+            transition = kotlinx.coroutines.CompletableDeferred()
+            opening.transitionStarted()
+        }
+    }
+
+    fun transitionEnded() {
+        opening.transitionEnded()
+        transition?.complete(Unit)
+    }
+
+    private suspend fun awaitTransition() {
+        val pending = transition?.takeIf { !it.isCompleted } ?: return
+        val from = opening.elapsed()
+        kotlinx.coroutines.withTimeoutOrNull(TRANSITION_WAIT_MAX_MS) { pending.await() }
+        opening.waited(opening.elapsed() - from)
+    }
+
     /** M4.3 §16: cómo se abre esta ficha en el móvil (por partes), para «Medición de apertura». */
     /** La ficha empieza con lo que se mostró antes o con la tarjeta de la Biblioteca (no con lo de la fuente en memoria). */
     private var previewPending = repository.cachedManga(mangaId) == null && repository.shownManga(mangaId) != null
@@ -621,7 +646,11 @@ class DetailViewModel(
             remote.update { it.copy(chaptersLoading = !shown, chaptersError = null, chaptersRefreshError = null, chaptersRefreshing = shown) }
             // Primera vez que se abre la ficha (o tras reiniciar): la última lista guardada, si la hay.
             if (!shown) {
+                val readAt = opening.elapsed()
                 val stored = runCatching { repository.storedChapters(mangaId) }.getOrNull()
+                if (stored != null) opening.op("leer la lista guardada", opening.elapsed() - readAt)
+                // M4.4 §11.3: si llega a mitad de la subida, se pone al terminarla (componerla a mitad cortaba la animación).
+                if (stored != null) awaitTransition()
                 if (stored != null) {
                     remote.update {
                         if (it.chaptersLoading) {
@@ -634,8 +663,11 @@ class DetailViewModel(
             }
             // Con una lista a la vista, sin internet no se cambia por la de los descargados (que es parte de ella).
             val keep = remote.value.chapters.isNotEmpty()
+            val askedAt = opening.elapsed()
             runCatching { repository.chapters(mangaId, refresh, offlineFallback = !keep) }
                 .onSuccess { chapters ->
+                    if (!refresh) opening.op(if (chaptersInMemory) "lista de la memoria" else "lista de la fuente", opening.elapsed() - askedAt)
+                    awaitTransition()
                     remote.update {
                         it.copy(
                             chapters = chapters, chaptersLoading = false, chaptersSavedAt = null,
@@ -798,6 +830,9 @@ class DetailViewModel(
     private var otherJob: kotlinx.coroutines.Job? = null
 
     private companion object {
+        /** M4.4 §11.3: lo más que la lista espera a la subida (dura 160 ms; con margen por si no llega el aviso). */
+        const val TRANSITION_WAIT_MAX_MS = 400L
+
         /** Títulos distintos que se prueban como mucho al buscar en otras fuentes. */
         const val MAX_OTHER_QUERIES = 3
 

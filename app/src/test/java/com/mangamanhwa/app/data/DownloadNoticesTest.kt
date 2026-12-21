@@ -110,12 +110,12 @@ class DownloadNoticesTest {
 
     // 5. Contador del lote: «37 de 200 capítulos · 18,5 %».
     @Test fun counterOfTheBatch() {
-        val rows = (1..200).map { row("c$it", "w1", "El Mago Infinito", if (it <= 37) DownloadState.DONE else DownloadState.QUEUED) }
+        val rows = (1..200).map { row("c$it", "w1", "El Mago de la Marea", if (it <= 37) DownloadState.DONE else DownloadState.QUEUED) }
         val p = BatchProgress.of(rows, rows.map { it.chapterId }.toSet(), paused = false, online = true, unmetered = true, wifiOnly = true)!!
         assertEquals("37 de 200 capítulos · 18,5 %", p.countLine)
         assertEquals(185, p.bar)
         // Lo descargado antes del lote no cuenta.
-        val before = rows + row("old", "w1", "El Mago Infinito", DownloadState.DONE)
+        val before = rows + row("old", "w1", "El Mago de la Marea", DownloadState.DONE)
         assertEquals(200, BatchProgress.of(before, rows.map { it.chapterId }.toSet(), false, true, true, true)!!.total)
     }
 

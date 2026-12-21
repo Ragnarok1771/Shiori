@@ -30,7 +30,7 @@ Lo de abajo está probado automáticamente (ver [m4-matriz-cumplimiento.md](m4-m
 | Qué | Dónde | Qué cambia |
 |---|---|---|
 | Portadas | Biblioteca, ficha, Explorar | Ya no se pierden entre Explorar, la ficha y la Biblioteca (caso de la extensión Lector XD). Una portada buena no se cambia por una vacía, de relleno o rota; las obras sin portada se completan poco a poco, sin consultas masivas |
-| Identificación con MyAnimeList | Automática y en la ficha | Usa todos los títulos (original, romanizado, inglés, español…), sin importar tildes ni signos, para encontrar obras como «Nigromante» / *All Master Necromancer*. Las dudosas no se vinculan solas |
+| Identificación con MyAnimeList | Automática y en la ficha | Usa todos los títulos (original, romanizado, inglés, español…), sin importar tildes ni signos, para encontrar obras como «Invocador» / *Peerless Bone Summoner*. Las dudosas no se vinculan solas |
 | Calendario | Calendario | Según el estado real de publicación: las obras finalizadas o canceladas salen del Calendario aunque sigas leyéndolas; en hiatus y en pausa van a «Otros». Durante las actualizaciones (lentas, a medias, fallidas o canceladas) se queda el último calendario válido, con la misma semana y posición |
 | Cierre de las fichas | Al volver atrás desde una ficha, con el botón o con el gesto | Un fundido de unos 150 ms en lugar de encogerse durante medio segundo. Respeta «Escala de duración de animación» del sistema |
 | Doble toque en el lector | Todos los modos | Ya no amplía. Se amplía solo con dos dedos; arrastrar con un dedo y «Quitar zoom» siguen |

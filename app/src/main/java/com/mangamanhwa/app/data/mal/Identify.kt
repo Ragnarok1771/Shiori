@@ -155,10 +155,13 @@ object AltTitleParser {
             if (header(line) != null) break
             val lang = LANG_LINE.find(line) ?: CODE_LINE.find(line)
             val bullet = BULLET.containsMatchIn(line)
+            val ended = endedList(line)
             when {
                 lang != null -> out += names(lang.groupValues[1])
                 // Una lista con punto final es una frase con «;» («Un herrero forja espadas; cada noche…»): no sigue.
                 isList(line) && !SENTENCE_END.containsMatchIn(line.trim()) -> out += names(line)
+                // M4.4 §13: salvo que sea una lista delimitada con un punto al final («A; B; C.»).
+                ended != null -> out += names(ended)
                 bullet || !afterInline -> if (looksLikeSentence(line)) break else out += names(line)
                 // Tras «Etiqueta: A», una línea suelta solo sigue la lista si no tiene forma de frase.
                 !looksLikeSentence(line) && !SENTENCE_END.containsMatchIn(line) -> out += names(line)
@@ -187,6 +190,22 @@ object AltTitleParser {
         return pieces.size >= 3 && !MID_SENTENCE.containsMatchIn(text) && !SENTENCE_END.containsMatchIn(text.trim()) &&
             pieces.drop(1).none { CONJUNCTION.containsMatchIn(it.trim()) } &&
             pieces.all { p -> p.split(Regex("\\s+")).count { it.isNotBlank() } <= LIST_ITEM_WORDS }
+    }
+
+    /**
+     * M4.4 §13: «A · B; C.» bajo una etiqueta: separadores fuertes y un punto final que cierra la lista, no una frase. Cada
+     * trozo empieza como un nombre (mayúscula, cifra u otro alfabeto: tras «;» una frase sigue en minúscula) y es corto;
+     * sin puntos de frase entre medias. Devuelve la lista sin el punto, o null.
+     */
+    private fun endedList(line: String): String? {
+        val t = line.trim()
+        if (!(t.endsWith('.') || t.endsWith('。')) || t.endsWith("..")) return null
+        val body = t.dropLast(1).trimEnd()
+        val pieces = body.split(STRONG).map { it.trim() }.filter { it.isNotEmpty() }
+        return body.takeIf {
+            pieces.size >= 2 && !MID_SENTENCE.containsMatchIn(body) &&
+                pieces.all { p -> p.first().let { !it.isLowerCase() } && p.split(Regex("\\s+")).size <= LIST_ITEM_WORDS }
+        }
     }
 
     internal fun split(content: String): List<String> {
@@ -280,7 +299,7 @@ object AltTitleParser {
 
 /**
  * Formas de comparar títulos (sin cambiar los originales):
- * - [exact]: sin mayúsculas, tildes, signos ni espacios («All-Master Necromancer» = «All Master Necromancer»).
+ * - [exact]: sin mayúsculas, tildes, signos ni espacios («Peerless-Bone Summoner» = «Peerless Bone Summoner»).
  * - [loose]: además, sin artículos, con las palabras ordenadas y romanizaciones simplificadas
  *   («Maou» = «Maō» = «Mao»), para variaciones menores de escritura.
  * - [markers]: números, temporadas, partes, remakes y novelas: dos títulos con marcas distintas nunca son la

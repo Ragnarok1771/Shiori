@@ -70,7 +70,7 @@ Todas las filas: **Teléfono: pendiente**.
 
 | Complemento | Requisito | Pruebas | Nivel | Estado |
 |---|---|---|---|---|
-| C1–C2 / §4 | Identificación multilingüe con MyAnimeList (todos los títulos, romanizaciones, acentos; caso «Nigromante») | `MalIdentifyM4Test.c01`–`c21` | Automatizada | Comprobado |
+| C1–C2 / §4 | Identificación multilingüe con MyAnimeList (todos los títulos, romanizaciones, acentos; caso «Invocador») | `MalIdentifyM4Test.c01`–`c21` | Automatizada | Comprobado |
 | §4 | Ambiguos sin vincular; novela frente a cómic; original frente a remake; obra que no está en MAL | `MalIdentifyM4Test.c07`–`c10` | Automatizada | Comprobado |
 | §4 | Nunca borrar un vínculo que funciona; número MAL borrado; caché con títulos aprendidos | `MalIdentifyM4Test.k01`–`k03` (defectos de la revisión, corregidos) | Automatizada | Comprobado |
 | C3 / §5 | «Volver a buscar coincidencias» con estados (vinculada, por confirmar, sin coincidencias, error) | `MalIdentifyM4Test.c21_failedQueryIsNotNoMatchAndManualRetryBypassesCache`, `r05`, `k04` | Automatizada | Comprobado |

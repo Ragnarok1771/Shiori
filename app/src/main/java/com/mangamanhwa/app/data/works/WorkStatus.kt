@@ -40,7 +40,7 @@ data class WorkTitleEntity(
 }
 
 /**
- * M4.4 §3.1: qué referencia aporta cada título de [WorkTitleEntity]: «mal:154692», una fuente («ext:…», «md:…»), un
+ * M4.4 §3.1: qué referencia aporta cada título de [WorkTitleEntity]: «mal:900692», una fuente («ext:…», «md:…»), un
  * catálogo («mangadex:…», «mangaupdates:…») o «user». Un título puede venir de varias a la vez: al quitar una
  * vinculación equivocada solo se retiran los nombres que nadie más respalda.
  */

@@ -31,19 +31,19 @@ eso se anota aparte y solo cuenta como verificado si se comprobó ese detalle.
 | 5.4 | Tokens fuera de las copias | Probado (simulado); en el móvil no se abrió el archivo | v1.0.41 | `res/xml/*_rules.xml` (ya estaba), `BackupManager.kt` | `BackupTest.restoresLocalProgressAndMalTracking` (la copia no contiene las llaves) |
 | 5.5 | Desconectar MyAnimeList borraba todos los vínculos (hallado en este diagnóstico) | Probado (simulado) | v1.0.41 | `data/mal/MalSync.kt`, `data/mal/MyAnimeList.kt` | `MalSyncTest.disconnectKeepsTracking` |
 | 5.6 | Copias automáticas en la carpeta elegida (SAF) | **Verificado en dispositivo** (copias del 7-12 y de la 1:24 en «Copia Shiori») | — | — | — |
-| E1 | Obras de fuentes con «Manga» en el nombre (MangasIn…) marcadas como manga: Mago Infinito se leía de derecha a izquierda (hallado al probar la v1.0.41) | **Verificado en dispositivo** (v1.0.45): Mago Infinito se lee en vertical en automático; mangas y manhwas con su tipo correcto | v1.0.43 | `data/extensions/ExtensionCatalog.kt`, `data/extensions/ExtMeta.kt`, `data/local/Database.kt`, `data/MangaRepository.kt`, `data/mal/MalSync.kt`, `MangaApp.kt` | `MalSyncTest.fixesKindGuessedFromTheSourceName`, `ThemeAndDownloadsTest.sourceNamesGiveTheKind` |
+| E1 | Obras de fuentes con «Manga» en el nombre (MangasIn…) marcadas como manga: Mago de la Marea se leía de derecha a izquierda (hallado al probar la v1.0.41) | **Verificado en dispositivo** (v1.0.45): Mago de la Marea se lee en vertical en automático; mangas y manhwas con su tipo correcto | v1.0.43 | `data/extensions/ExtensionCatalog.kt`, `data/extensions/ExtMeta.kt`, `data/local/Database.kt`, `data/MangaRepository.kt`, `data/mal/MalSync.kt`, `MangaApp.kt` | `MalSyncTest.fixesKindGuessedFromTheSourceName`, `ThemeAndDownloadsTest.sourceNamesGiveTheKind` |
 | 5.7 | Mezcla de cuentas de MyAnimeList: los vínculos no sabían de qué cuenta eran; al conectar otra cuenta se le enviaba el seguimiento de la anterior (hallado en la revisión del bloque 1) | Implementado y probado (simulado). En el móvil (v1.0.45): 74 vínculos de esta cuenta, 0 de otra, 0 sin cuenta; sincroniza bien. **Separación con una segunda cuenta real sin probar** (no hay otra cuenta) | v1.0.45 | `data/mal/MyAnimeList.kt`, `data/mal/MalSync.kt`, `data/backup/BackupManager.kt`, `data/local/Database.kt` (v8), `MangaApp.kt`, `ui/settings/SettingsScreen.kt` | `MalSyncTest.oldSessionAdoptsItsLinks`, `anotherAccountDoesNotGetTheOldTracking`, `importDoesNotDuplicateOtherAccountWorks`, `BackupTest.malLinkMergeKeepsAccountsApart`, `LibraryTest.migratesFromVersion3` (3 → 8) |
 | 5.8 | 45 obras restauradas frente a 73 vínculos con MyAnimeList | **Verificado en dispositivo** (v1.0.45): 74 vínculos, 45 de obras de la biblioteca (21 «Sin fuente»), 29 de obras quitadas, 0 no encontrados, 0 sin buscar. Coincide con la explicación | v1.0.45 | `data/mal/MalSync.kt` (`review`), `ui/settings/SettingsScreen.kt` | `MalSyncTest.reviewExplainsTheLinks` |
-| 2 | Identidad propia de las obras (base de datos v9) | Probado (simulado). **Verificado en dispositivo** (v1.0.47, continuidad funcional; v1.0.49: al cambiar de proveedor en El Mago Infinito se conservan progreso, estado y seguimiento). **Pendiente de comprobación**: comparar el identificador interno (no el número de MyAnimeList 154692, que fue lo que se apuntó) antes y después de cambiar de fuente; desde la v1.0.51 está en «Información técnica» con botón para copiarlo | v1.0.47, v1.0.49, v1.0.51 | ver «Informe del bloque 2» y «Comprobaciones del bloque 2» | `IdentityTest` (6), `MalSyncTest` (identidad y cambio de fuente), `BackupTest` (formatos 1, 2 y 3), `LibraryTest.migratesFromVersion3` |
+| 2 | Identidad propia de las obras (base de datos v9) | Probado (simulado). **Verificado en dispositivo** (v1.0.47, continuidad funcional; v1.0.49: al cambiar de proveedor en El Mago de la Marea se conservan progreso, estado y seguimiento). **Pendiente de comprobación**: comparar el identificador interno (no el número de MyAnimeList 900692, que fue lo que se apuntó) antes y después de cambiar de fuente; desde la v1.0.51 está en «Información técnica» con botón para copiarlo | v1.0.47, v1.0.49, v1.0.51 | ver «Informe del bloque 2» y «Comprobaciones del bloque 2» | `IdentityTest` (6), `MalSyncTest` (identidad y cambio de fuente), `BackupTest` (formatos 1, 2 y 3), `LibraryTest.migratesFromVersion3` |
 | UI1 | Botones del aviso de actualización desalineados (visto en la v1.0.45 y en la v1.0.47, que dibujaba el código de la versión instalada) | Rediseñado según la especificación: tres botones en columna, mismo ancho, texto a la izquierda, «Actualizar ahora» principal; no se mueven al descargar. Probado (simulado, con capturas a 320 dp y letra grande). Pendiente en dispositivo (se verá al pasar de la v1.0.49 a la siguiente) | v1.0.49 | `ui/update/UpdateDialog.kt` | `UpdateDialogLayoutTest` (2) |
 | R1 | Copias automáticas acumuladas (varias del mismo día) | Implementado y probado (simulado): frecuencia diaria/semanal/mensual/apagada, se conservan 3/7/14/30 automáticas, manuales y previas a migración aparte. **Verificado en dispositivo** (v1.0.49): las opciones se guardan (el usuario eligió diaria y 3). **Pendiente de comprobación**: que tras la siguiente copia automática queden solo 3 automáticas | v1.0.49 | ver «Copias de seguridad: retención» | `BackupTest.keepsOnlyTheNewestAutomaticBackups`, `backupFrequencyPeriods` |
 | 1, 3 | Independencia de MangaDex y MyAnimeList | Implementado y probado (simulado). **Verificado en dispositivo** (v1.0.49): extensiones como proveedor prioritario, filtros de Explorar con obras de extensiones, «Traducción incompleta» en las fichas, «Buscar fuente» encontró obras antes sin proveedor. Ver C1–C4 para lo que falló | v1.0.49 | ver «Informe del bloque 3» | ver «Informe del bloque 3» |
 | 4 | +18 en tres estados y botón recordado | Implementado y probado (simulado). **Verificado en dispositivo** (v1.0.49): el botón se recuerda al cerrar y abrir. Siguen saliendo obras aparentemente adultas con el botón apagado: v1.0.51 cuenta también las etiquetas «Adulto», «+18», «Erótico» y «Contenido sexual» de la propia fuente (ver +18). **Pendiente de comprobación** · **En el móvil con la v1.0.51 (≈205 extensiones):** siguen saliendo obras +18 con el botón apagado (extensiones sin la marca de adultos en su repositorio y obras sin etiquetas). Pasa a la etapa B6 | v1.0.49, v1.0.51 | ver «Informe del bloque 3» | `Block3Test`, `BackupTest.adultButtonIsRemembered`, `MalSyncTest.remembersExtensionChecks` |
 | UI2 | Filtros de la biblioteca: el orden quedaba fuera de la pantalla | Dos filas sin desplazamiento lateral. Probado (simulado, capturas a 320 dp y letra grande). **Verificado en dispositivo y aprobado** (v1.0.49) | v1.0.49 | `ui/library/LibraryScreen.kt` | `LibraryFiltersLayoutTest` (2) |
-| C1 | «I Killed the Main Player»: Shiori dice que la fuente llega al 9; Tatakai ve unos 141 en Mangas.in | Investigado: la fuente activa en Shiori es **MangaDex**, que solo tiene 8 capítulos en español (hasta el 9; 58 en otros idiomas). El 9 es correcto para esa fuente. El fallo es que no se encontró la versión de Mangas.in (ver C2). Corregido además: decimales de las extensiones (12.1 salía 12.100000381…), números de tomo/temporada o del título tomados como número de capítulo. Nuevo «Diagnóstico de capítulos» para comparar fuente y Shiori. **Pendiente de comprobación**: el diagnóstico en el móvil (sin él no se sabe qué devuelve Mangas.in) · **Diagnóstico del móvil (v1.0.51):** la fuente activa ya no es MangaDex sino Mangas.in (ext. 1.6.6): 142 entradas numeradas 1–141; las últimas son «Capítulo 141: Reseña» y «Capítulo 140.1: Aviso», así que la historia llega al 140. El diagnóstico mostró «Fuente activa: ?» (fallo de `DetailViewModel.diagnose`). Abierto: pasa a las etapas C1 (avisos y reseñas no son capítulos) y C5 (diagnóstico y «?») | v1.0.51 | `data/extensions/ExtensionCatalog.kt`, `data/works/SourceDiagnostics.kt`, `ui/detail/TechnicalInfo.kt` | `ChapterSourcesTest` (6) |
+| C1 | «I Defeated the Final Raider»: Shiori dice que la fuente llega al 9; Tatakai ve unos 141 en Mangas.in | Investigado: la fuente activa en Shiori es **MangaDex**, que solo tiene 8 capítulos en español (hasta el 9; 58 en otros idiomas). El 9 es correcto para esa fuente. El fallo es que no se encontró la versión de Mangas.in (ver C2). Corregido además: decimales de las extensiones (12.1 salía 12.100000381…), números de tomo/temporada o del título tomados como número de capítulo. Nuevo «Diagnóstico de capítulos» para comparar fuente y Shiori. **Pendiente de comprobación**: el diagnóstico en el móvil (sin él no se sabe qué devuelve Mangas.in) · **Diagnóstico del móvil (v1.0.51):** la fuente activa ya no es MangaDex sino Mangas.in (ext. 1.6.6): 142 entradas numeradas 1–141; las últimas son «Capítulo 141: Reseña» y «Capítulo 140.1: Aviso», así que la historia llega al 140. El diagnóstico mostró «Fuente activa: ?» (fallo de `DetailViewModel.diagnose`). Abierto: pasa a las etapas C1 (avisos y reseñas no son capítulos) y C5 (diagnóstico y «?») | v1.0.51 | `data/extensions/ExtensionCatalog.kt`, `data/works/SourceDiagnostics.kt`, `ui/detail/TechnicalInfo.kt` | `ChapterSourcesTest` (6) |
 | C2 | «Buscar en otras fuentes» no encuentra obras que sí están en una extensión instalada | Causas en el código: buscaba solo el texto escrito, una vez; las fuentes que fallaban o tardaban más de 12 s se daban por «sin resultados» sin avisar; las variantes sin apóstrofo nunca se probaban. Ahora prueba los títulos conocidos de la obra (fuente, alternativos, alias, MyAnimeList) y una versión sin signos, y dice qué fuentes no respondieron. **Pendiente de comprobación** · **En el móvil (v1.0.51):** mejora (The Horizon y Legend of the Northern Blade aparecen buscando desde la obra), pero la búsqueda masiva no las encuentra, Land of the Lustrous solo tras instalar otra extensión, Latna Saga tiene otro nombre en cada fuente, hubo un tiempo agotado de 12 s y The Novel's Extra encontró el remake. Abierto: etapa C4 | v1.0.51 | `ui/detail/DetailViewModel.kt`, `ui/detail/OtherSources.kt`, `data/works/WorkStatus.kt` | `ChapterSourcesTest.searchTriesTitlesWithoutSigns` |
 | C3 | Vincular con MyAnimeList: títulos alternativos sin depender de MangaDex | Además de MangaDex, se buscan los títulos que da la fuente de la obra y los guardados. «Blinker Genio de la Academia Mágica» no está en MyAnimeList ni en MangaDex: se resuelve buscando «Blinker» y guardando el alias. **Pendiente de comprobación** · **En el móvil (v1.0.51):** buscar en MyAnimeList por el título en español sigue sin funcionar. Abierto: etapa C4 | v1.0.51 | `data/mal/MalSync.kt`, `ui/detail/DetailViewModel.kt` | `MalSyncTest.usesTheSourceTitlesWithoutMangaDex`, `findsSpanishTitlesThroughMangaDex` |
-| C4 | «86» se tomaba como número de MyAnimeList | Tres modalidades: Título (por defecto), Número y Enlace. Por título, «86» es un título; los enlaces y «id:154692» se reconocen solos. **Limitación**: MyAnimeList no busca textos de menos de 3 letras, así que «86» se encuentra por MangaDex o escribiendo el título completo. **Pendiente de comprobación** · **Verificado en dispositivo** (v1.0.51): «86» funciona | v1.0.51 | `data/mal/MalSync.kt`, `ui/detail/MalLink.kt` | `MalSyncTest.numericTitlesAreSearchedAsTitles`, `findsByMalNumberOrLink` |
+| C4 | «86» se tomaba como número de MyAnimeList | Tres modalidades: Título (por defecto), Número y Enlace. Por título, «86» es un título; los enlaces y «id:900692» se reconocen solos. **Limitación**: MyAnimeList no busca textos de menos de 3 letras, así que «86» se encuentra por MangaDex o escribiendo el título completo. **Pendiente de comprobación** · **Verificado en dispositivo** (v1.0.51): «86» funciona | v1.0.51 | `data/mal/MalSync.kt`, `ui/detail/MalLink.kt` | `MalSyncTest.numericTitlesAreSearchedAsTitles`, `findsByMalNumberOrLink` |
 | C5 | Restaurar decía «restauradas 45 obras…» y luego «No había nada que restaurar..» | Ahora distingue, por tipo: en la copia, nuevas, actualizadas y ya al día; nunca dos puntos. **Pendiente de comprobación** · **Verificado en dispositivo** (v1.0.51): el mensaje nuevo se entiende. Aparte: una copia protegida no se pudo restaurar (etapa C6) | v1.0.51 | `data/backup/BackupManager.kt`, `data/extensions/ExtensionManager.kt` | `BackupTest.restoresNewFormatOntoExistingWorks`, `restoreMessageHasSinglePeriods` |
 | C6 | Tipos de copia poco visibles; no se podía abrir la carpeta | Cada copia con icono y color de su tipo (automática, manual, protegida previa a una migración, guardada en archivo, antigua o sin clasificar) y si se borra sola. «Abrir la carpeta» con el gestor de archivos (si lo permite; solo la carpeta elegida). **Pendiente de comprobación** · **Verificado en dispositivo** (v1.0.51): tipos visibles y «Abrir la carpeta» funciona. Abierto: al borrar archivos desde el gestor la lista no se refresca (etapa C6) | v1.0.51 | `ui/settings/SettingsScreen.kt`, `data/backup/BackupPolicy.kt` | `BackupTest.keepsOnlyTheNewestAutomaticBackups` (también: un archivo ajeno no se toca) |
 | N1 | Notificaciones: no duplicar entre fuentes | Revisado y con prueba nueva: un aviso por obra de Shiori y por novedad; el mismo capítulo en dos traducciones avisa una vez; cambiar de fuente no avisa de los capítulos de la nueva; un aviso no impide los siguientes. Sin cambios en el código. **Pendiente de comprobación** en la v1.0.49/51 (no ha salido ningún capítulo nuevo) · Sigue pendiente; los avisos no deben contar comunicados (etapa C7) | v1.0.51 | `data/MangaRepository.kt` (`checkUpdates`) | `NotificationsTest` |
@@ -239,7 +239,7 @@ simuladas de reales), pruebas pendientes en el móvil, y riesgos.
 - No se abrió el archivo de la copia para ver que no lleva llaves (queda probado solo en simulación).
 
 **Observaciones del usuario y respuesta**
-- Mago Infinito se abría como manga (derecha a izquierda): **fallo real**, corregido en la v1.0.43
+- Mago de la Marea se abría como manga (derecha a izquierda): **fallo real**, corregido en la v1.0.43
   (E1). La causa: una fuente con «Manga» en el nombre marcaba como manga todas sus obras. Ahora
   solo «Manhwa» o «Manhua» en el nombre de la fuente indican el tipo. Al abrir la app se olvida una
   vez el tipo «manga» de las obras de extensiones, para volver a comprobarlo. Al sincronizar, el
@@ -337,7 +337,7 @@ La lista completa y actualizada está en `docs/hoja-de-ruta.md`.
 
 | Asunto | Estado | Fase |
 |---|---|---|
-| Mago Infinito se leía como manga (de derecha a izquierda) | Verificado en el móvil con la v1.0.45 (E1) | Cerrado |
+| Mago de la Marea se leía como manga (de derecha a izquierda) | Verificado en el móvil con la v1.0.45 (E1) | Cerrado |
 | Mieruko-chan: posible sentido de lectura incorrecto | Anotado; sin investigar | Fase posterior |
 | Dar fuente a las 21 obras «Sin fuente» | Bloque 3: la búsqueda prueba más títulos (español de MangaDex, variantes sin paréntesis, alias) y apunta en la ficha cuándo se buscó, en cuántos proveedores y que no se encontró con seguridad. No se inventan resultados. **Verificado en dispositivo** (v1.0.49): encontró fuente para varias (p. ej. «El hijo menor del maestro de la espada»); otras siguen sin fuente en las extensiones instaladas (p. ej. «Land of the Lustrous») | Parcial: depende de las extensiones instaladas |
 | Optimizar el sistema de fuentes | Anotado | Fase posterior |
@@ -547,7 +547,7 @@ conserva).
 5. Historial y estadísticas: mismas entradas y mismo tiempo de lectura.
 6. Abrir una obra a medias: «Continuar» lleva al mismo capítulo y página.
 7. Una obra descargada: se lee sin internet.
-8. Una obra con modo de lectura elegido a mano: lo conserva. Mago Infinito sigue en vertical.
+8. Una obra con modo de lectura elegido a mano: lo conserva. Mago de la Marea sigue en vertical.
 9. Cambiar de fuente una obra (ficha → «Buscar en mis extensiones»): sigue siendo la misma obra en la
    biblioteca, con su estado, su vínculo y su historial; los capítulos se marcan solo si coinciden.
 10. Quitar una obra y volver a añadirla: vuelve con su progreso.
@@ -665,7 +665,7 @@ En la ficha → MyAnimeList (`data/mal/MalSync.searchCandidates`, `ui/detail/Mal
   alias guardados de la obra.
 - **Títulos en español**: si MyAnimeList no los conoce, se buscan en MangaDex (que sabe títulos en
   español y el número de MyAnimeList de la obra). «Campo de Batalla Superhumano» → MangaDex
-  «Superhuman Battlefield» → MyAnimeList nº … («The Esper's Game»).
+  «Skyborn Arena» → MyAnimeList nº … («The Esper's Game»).
 - Cada candidata dice cómo se encontró («Vía MangaDex: …») y su número. **Nada se vincula solo**: el
   usuario la elige. Se puede marcar «Guardar «…» como otro título de esta obra» (alias). Un número o
   un enlace no se guardan como alias.
@@ -701,7 +701,7 @@ En la ficha → MyAnimeList (`data/mal/MalSync.searchCandidates`, `ui/detail/Mal
 Revisado en el código, sin cambios: la revisión usa la fuente activa de cada obra (una por obra) y
 avisa por la identidad de la obra, así que una obra con varias fuentes no avisa dos veces. Lo único
 nuevo es que un fallo de revisión se apunta (no cambia los avisos). **No hay prueba automática** de la
-notificación en sí (necesita las fuentes reales); se verificó en el móvil con El Mago Infinito.
+notificación en sí (necesita las fuentes reales); se verificó en el móvil con El Mago de la Marea.
 
 ### GitHub
 
@@ -770,7 +770,7 @@ para una revisión a mano.
 7. Explorar → «Todas las fuentes» con un género: salen también obras de tus extensiones y el aviso.
 8. «+18»: encenderlo, cerrar la app y volver: sigue encendido. Con él apagado no salen obras +18.
 9. Copias: Ajustes → Copia de seguridad: frecuencia, cuántas se conservan, tipo de cada copia.
-10. Notificaciones de capítulos nuevos: siguen llegando (El Mago Infinito).
+10. Notificaciones de capítulos nuevos: siguen llegando (El Mago de la Marea).
 11. El aviso de actualización nuevo se verá al actualizar desde esta versión a la siguiente.
 
 ---
@@ -799,7 +799,7 @@ datos no cambia (sigue en v10): no hay migración.
 - **GitHub**: no se borran versiones durante el desarrollo.
 - **Copias**: 7 automáticas por defecto; se respeta la elección del usuario (3).
 
-## C1. Discrepancia de capítulos («I Killed the Main Player»)
+## C1. Discrepancia de capítulos («I Defeated the Final Raider»)
 
 Comprobado con la API pública de MangaDex: la obra (MyAnimeList nº 165028, MangaDex
 `a4896718-…`) tiene en MangaDex 8 capítulos en español (del 1 al 9) y 58 en todos los idiomas. Es la
@@ -865,7 +865,7 @@ signos.
   Mágica» no existe en MyAnimeList ni en MangaDex: se busca «Blinker» y se guarda el título como
   alias.
 - **Modalidades** (botones encima del cuadro): Título (por defecto), Número y Enlace. Por título,
-  «86» es un título; un enlace de MyAnimeList o «id:154692» se reconocen solos. Por número acepta
+  «86» es un título; un enlace de MyAnimeList o «id:900692» se reconocen solos. Por número acepta
   también un enlace.
 - **Limitación**: MyAnimeList no busca textos de menos de 3 letras; «86» se encuentra por MangaDex
   o escribiendo el título completo («86 Eighty-Six»). La ventana lo explica.
@@ -952,8 +952,8 @@ existentes).
 
 1. El aviso de actualización al pasar de la v1.0.49 a esta: tres botones en columna, del mismo ancho,
    texto a la izquierda, sin moverse al descargar.
-2. Ficha de El Mago Infinito → «Información técnica»: copiar el identificador de Shiori, cambiar de
-   fuente y comprobar que es el mismo (y que MyAnimeList sigue siendo 154692).
+2. Ficha de El Mago de la Marea → «Información técnica»: copiar el identificador de Shiori, cambiar de
+   fuente y comprobar que es el mismo (y que MyAnimeList sigue siendo 900692).
 3. «Yo maté al jugador de la academia»: «Diagnóstico de capítulos» → «Copiar» y enviarlo, y el título
    con el que aparece en Mangas.in en Tatakai.
 4. «Buscar en otras fuentes» en esa obra sin cambiar el texto: qué encuentra y si avisa de fuentes

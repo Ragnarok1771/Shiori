@@ -458,6 +458,7 @@ private fun App() {
                     viewModel = viewModel {
                         DetailViewModel(route.mangaId, container.repository, container.malSync, container.settings, route.downloaded)
                     },
+                    transitionRunning = { with(NavGuard) { moving() } },
                     onBack = { NavGuard.back(navController, entry) },
                     onRead = { chapterId -> NavGuard.navigate(navController, entry, ReaderRoute(route.mangaId, chapterId)) },
                     onReadAt = { sourceId, chapterId, page, offset ->

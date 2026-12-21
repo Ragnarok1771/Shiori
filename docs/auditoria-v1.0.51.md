@@ -982,7 +982,7 @@ confirmar. Documentado en `docs/myanimelist.md`. Pruebas: `MalSyncTest`.
   reseñas, publicidad, repetidos y sin clasificar (se conserva y se marca «dudoso»). Reglas en
   `docs/capitulos.md`.
 - Los avisos, comunicados, reseñas y publicidad **no** son capítulos nuevos, ni el último capítulo,
-  ni cuentan como leídos; lo ya guardado no se toca. Caso real: I Killed the Main Player en
+  ni cuentan como leídos; lo ya guardado no se toca. Caso real: I Defeated the Final Raider en
   Mangas.in («141: Reseña», «140.1: Aviso») → la historia llega al 140.
 - `Coverage`: capítulos de la historia distintos (las partes cuentan como su número), último, huecos,
   extras, avisos fuera, repetidos, idiomas.
@@ -1066,7 +1066,7 @@ errores (34 avisos) y la compilación release con R8 pasan en local. La v1.0.62 
    etiquetas pequeñas y enteras.
 3. Explorar: una obra que esté en varias fuentes sale una sola vez con «en N fuentes»; «86» y
    «86: Operation High School» por separado.
-4. I Killed the Main Player: la ficha y la tarjeta deben decir 140 capítulos de la historia; «141:
+4. I Defeated the Final Raider: la ficha y la tarjeta deben decir 140 capítulos de la historia; «141:
    Reseña» y «140.1: Aviso» marcados como «Aviso (no cuenta)».
 5. Ficha → «Buscar en otras fuentes»: con varias candidatas se ve progresivamente «Comprobando…» y
    luego los capítulos de cada una, la «Recomendada» o «Mejor comprobada» y el motivo, sin elegir

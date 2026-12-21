@@ -509,11 +509,11 @@ class MalSyncTest {
      * lo comprobado se guarda (sobrevive a reiniciar). No se usa para ocultar obras (+18 por obra).
      */
     /**
-     * Mago Infinito (manhwa) estaba guardado como manga porque la fuente tiene "Manga" en el nombre.
+     * Mago de la Marea (manhwa) estaba guardado como manga porque la fuente tiene "Manga" en el nombre.
      * El arreglo de una sola vez lo olvida (solo en obras de extensiones) y MyAnimeList lo corrige al sincronizar.
      */
     @Test fun fixesKindGuessedFromTheSourceName() = runBlocking {
-        addToLibrary("ext:7:/mago", "Mago Infinito", ReadingStatus.READING, 1)
+        addToLibrary("ext:7:/mago", "Mago de la Marea", ReadingStatus.READING, 1)
         db.libraryDao().setOrigin(w("ext:7:/mago"), "ja")
         addToLibrary("md-japonesa", "Obra japonesa", ReadingStatus.READING, 1)
         db.libraryDao().setOrigin(w("md-japonesa"), "ja")
@@ -704,7 +704,7 @@ class MalSyncTest {
         val found = sync.searchCandidates("86")
         assertEquals(listOf(87216), found.map { it.entry.id })
         assertTrue(sync.isAliasCandidate("1000 años"))
-        assertFalse(sync.isAliasCandidate("id:154692"))
+        assertFalse(sync.isAliasCandidate("id:900692"))
     }
 
     /** Sin MangaDex: los títulos que da la propia fuente de la obra también se buscan en MyAnimeList. */
@@ -726,7 +726,7 @@ class MalSyncTest {
         byId[777] = malNode(777, "Choineungryeokja", en = "The Esper's Game")
         sync = MalSync(context, MalClient(context, client, FakeTokenCipher()), db, repository, CoroutineScope(Dispatchers.Unconfined), providers, spacingMs = 0)
         providers.titles["Campo de Batalla Superhumano"] = listOf(
-            MdLookup(work("md-esper", "Superhuman Battlefield", malId = 777), "safe", spanishTitles = listOf("Campo de Batalla Superhumano")),
+            MdLookup(work("md-esper", "Skyborn Arena", malId = 777), "safe", spanishTitles = listOf("Campo de Batalla Superhumano")),
         )
         addToLibrary("ext:7:/campo", "Campo de Batalla Superhumano", ReadingStatus.READING, 1)
         val found = sync.searchCandidates("Campo de Batalla Superhumano", "ext:7:/campo")

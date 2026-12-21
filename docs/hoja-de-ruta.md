@@ -266,7 +266,7 @@ Corregidos en las correcciones de cierre (pendientes de comprobar en el móvil):
 alternativa desde una página, «Nuevo» que desaparecía al abrir la ficha, obra de la pantalla anterior
 abierta al cambiar rápido de pestaña, Berserk y Vagabond como +18 y selector +18 desalineado.
 Corregidos en el cierre funcional (v1.0.80, pendientes de comprobar en el móvil): novela vinculada
-dada por buena («I Killed the Main Player»), avisos que no llegaban si otra vía encontraba antes los
+dada por buena («I Defeated the Final Raider»), avisos que no llegaban si otra vía encontraba antes los
 capítulos («Lector Omnisciente», «Cómo criar villanos»), Berserk y Vagabond como +18 por etiquetas de
 madurez, precarga que recordaba todo lo leído y búsqueda de alternativa que no decía cuánto había
 revisado.

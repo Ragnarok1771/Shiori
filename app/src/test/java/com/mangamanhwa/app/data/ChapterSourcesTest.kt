@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Discrepancia de capítulos (I Killed the Main Player: «la fuente llega al 9» y otra app ve 141):
+ * Discrepancia de capítulos (I Defeated the Final Raider: «la fuente llega al 9» y otra app ve 141):
  * lo que devuelve una fuente debe llegar entero a la ficha. Listados largos, paginados, decimales y
  * varias ediciones del mismo capítulo, con fuentes simuladas.
  */

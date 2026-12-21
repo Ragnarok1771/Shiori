@@ -20,7 +20,7 @@ se ha comprobado todavía en el teléfono del usuario salvo lo que se dice expre
 
 ## 2. Descargas con error y reintentos (§2-§5)
 
-### 2.1 Diagnóstico (Monte Hua, capítulo 191)
+### 2.1 Diagnóstico (Monte de las Grullas, capítulo 191)
 
 El lector y la descarga piden las imágenes por el mismo camino (`shiori-ext://page/...` →
 `ExtensionCatalog.imageBytes`). El aviso «la web ya no tiene esta página (error 404)» es la fuente
@@ -108,7 +108,7 @@ Mensaje de ejemplo: «6 imágenes no están disponibles en la fuente (páginas 2
 Las pruebas de migración anteriores (`MigrationV18Test`, `IdentityTest`) llegan ahora hasta la v22.
 
 **Niveles.** Implementado y probado automáticamente. **Pendiente** en el teléfono:
-1. Descargar el capítulo 191 de Monte Hua.
+1. Descargar el capítulo 191 de Monte de las Grullas.
 2. Ver el aviso con el motivo y las páginas.
 3. Tocar el aviso y llegar al capítulo.
 4. Ver el detalle y reintentar.

@@ -2,6 +2,8 @@ package com.mangamanhwa.app.ui.detail
 
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.first
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.outlined.Schedule
 import com.mangamanhwa.app.data.download.DownloadState
 import com.mangamanhwa.app.data.download.DownloadEntity
@@ -104,7 +106,16 @@ fun DetailScreen(
      * que la ficha no tarde más en abrirse.
      */
     collections: (@Composable () -> com.mangamanhwa.app.ui.collections.CollectionsModel)? = null,
+    /** M4.4 §11.3: la ficha está subiendo (animación de entrada); false sin animación. */
+    transitionRunning: () -> Boolean = { false },
 ) {
+    // M4.4 §11: la subida se avisa al modelo (la lista que llega a mitad espera a que termine) y se mide.
+    val settled = trackRise(
+        transitionRunning,
+        onFirstFrame = viewModel.opening::firstFrame,
+        onStart = viewModel::transitionStarted,
+        onEnd = viewModel::transitionEnded,
+    )
     var collectionsOpen by remember { mutableStateOf(false) }
     val manualCollections by viewModel.manualCollections.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -184,7 +195,10 @@ fun DetailScreen(
     var openingReport by remember { mutableStateOf<String?>(null) }
     // M4.3 §16: los fotogramas de los primeros segundos de la apertura, medidos por Android en este móvil.
     com.mangamanhwa.app.ui.reader.RecordFrames(viewModel.opening.frames) {
-        if (viewModel.opening.measuring()) com.mangamanhwa.app.ui.reader.FrameStats.Context() else null
+        if (viewModel.opening.measuring() && !viewModel.opening.inTransition) com.mangamanhwa.app.ui.reader.FrameStats.Context() else null
+    }
+    com.mangamanhwa.app.ui.reader.RecordFrames(viewModel.opening.transitionFrames) {
+        if (viewModel.opening.inTransition) com.mangamanhwa.app.ui.reader.FrameStats.Context() else null
     }
 
     /** Lleva la lista al capítulo por el que se va (sin abrirlo), centrado y resaltado un momento. */
@@ -467,8 +481,9 @@ fun DetailScreen(
                     }
                     state.downloadedOnly -> chapterItems(state, viewModel, highlighted, ::readOrExplain)
                     state.chaptersLoading -> item {
-                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
+                        // Durante la subida, solo el hueco (sin rueda): la lista guardada suele llegar al terminar.
+                        Box(Modifier.fillMaxWidth().padding(24.dp).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                            if (settled) CircularProgressIndicator()
                         }
                     }
                     state.chaptersError != null -> item {
@@ -879,6 +894,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.chapterItems(
     onRead: (String) -> Unit,
 ) {
     items(state.visibleChapters, key = { it.id }) { chapter ->
+        androidx.compose.runtime.SideEffect { viewModel.opening.chaptersShown() }
         ChapterRow(
             chapter = chapter,
             progress = state.progress[chapter.id],
@@ -1497,3 +1513,23 @@ private fun CreditsBlock(credits: List<com.mangamanhwa.app.data.people.Credit>) 
 }
 
 private const val MAX_NAMES = 3
+
+/**
+ * M4.4 §11.3–11.4: si la pantalla entra con animación ([running] es true en su primera composición), avisa al empezar
+ * y al terminar; avisa también del primer fotograma. Devuelve si ya terminó (sin animación, desde el principio).
+ */
+@Composable
+internal fun trackRise(running: () -> Boolean, onFirstFrame: () -> Unit, onStart: () -> Unit, onEnd: () -> Unit): Boolean {
+    val entering = remember { running().also { if (it) onStart() } }
+    var settled by remember { mutableStateOf(!entering) }
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        onFirstFrame()
+        if (entering) {
+            androidx.compose.runtime.snapshotFlow { running() }.first { !it }
+            settled = true
+            onEnd()
+        }
+    }
+    return settled
+}

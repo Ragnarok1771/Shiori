@@ -81,7 +81,7 @@ Antes de empezar:
 
 ## 8. Descargas con error (cierre funcional de M1.2 y complemento)
 
-- [ ] Un capítulo con imágenes que no existen (como el 191 de Monte Hua) queda «con error», con el motivo
+- [ ] Un capítulo con imágenes que no existen (como el 191 de Monte de las Grullas) queda «con error», con el motivo
       y las páginas, nunca como descargado; el aviso lleva al capítulo.
 - [ ] «Reintentar» uno o todos los fallidos; lo ya bajado se reutiliza.
 - [ ] Un fallido de una obra con descarga automática se reintenta solo, espaciado, y para tras el límite.

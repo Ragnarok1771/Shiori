@@ -373,7 +373,7 @@ class MalSync(
             MalSearchMode.LINK -> MalRefs.link(text)
                 ?: throw IllegalStateException("Eso no es un enlace de MyAnimeList (myanimelist.net/manga/…).")
             MalSearchMode.ID -> MalRefs.number(text) ?: MalRefs.explicitId(text) ?: MalRefs.link(text)
-                ?: throw IllegalStateException("Escribe solo el número de la obra en MyAnimeList (por ejemplo 154692).")
+                ?: throw IllegalStateException("Escribe solo el número de la obra en MyAnimeList (por ejemplo 900692).")
             // Por título, un enlace pegado o "id:123" se reconocen solos; un número suelto ("86") es un título.
             MalSearchMode.TITLE -> MalRefs.link(text) ?: MalRefs.explicitId(text)
         }
@@ -1984,8 +1984,8 @@ object MalRefs {
 
 /** Cómo se busca la obra al vincularla: por título (lo normal), por su número o por su enlace. */
 enum class MalSearchMode(val label: String, val hint: String) {
-    TITLE("Título", "Título de la obra (en español, inglés o japonés). Un enlace o «id:154692» también valen."),
-    ID("Número", "Número de la obra en MyAnimeList, por ejemplo 154692."),
+    TITLE("Título", "Título de la obra (en español, inglés o japonés). Un enlace o «id:900692» también valen."),
+    ID("Número", "Número de la obra en MyAnimeList, por ejemplo 900692."),
     LINK("Enlace", "Enlace de la obra en MyAnimeList (myanimelist.net/manga/…)."),
 }
 

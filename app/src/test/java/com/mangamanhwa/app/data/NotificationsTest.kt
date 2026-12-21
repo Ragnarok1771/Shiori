@@ -60,8 +60,8 @@ class NotificationsTest {
     @After fun tearDown() = db.close()
 
     @Test fun oneNoticePerNewChapterAndNoneAfterSwitchingSource() = runBlocking {
-        val workId = repository.works.ensure("md-a", "Mago Infinito")
-        db.libraryDao().upsert(LibraryEntity(workId, "Mago Infinito", null, "ko", ReadingStatus.READING.name, 1, 1, sourceId = "md-a"))
+        val workId = repository.works.ensure("md-a", "Mago de la Marea")
+        db.libraryDao().upsert(LibraryEntity(workId, "Mago de la Marea", null, "ko", ReadingStatus.READING.name, 1, 1, sourceId = "md-a"))
         feeds["md-a"] = (1..10).map { it to "g1" }
 
         // La primera revisión solo fija el punto de partida.
@@ -82,7 +82,7 @@ class NotificationsTest {
 
         // Se pasa a otra fuente con más capítulos: sus capítulos no son "nuevos" ni avisan.
         feeds["md-b"] = (1..14).map { it to "g3" }
-        val to = Manga("md-b", "Mago Infinito", null, "", null, null, "ko", emptyList(), emptyList())
+        val to = Manga("md-b", "Mago de la Marea", null, "", null, null, "ko", emptyList(), emptyList())
         repository.moveToSource(workId, to)
         assertEquals(emptyList<NewChapters>(), repository.checkUpdates())
         assertEquals(0, db.libraryDao().get(workId)!!.newCount)

@@ -187,16 +187,16 @@ class MalIdentifyM4Test {
 
     /** El caso investigado: título en español en la fuente; el nombre en inglés solo está en la descripción. */
     @Test fun c02_alternativeTitleFromTheSourceDescription() = runBlocking {
-        val alts = AltTitleParser.fromDescription("Un nigromante sin igual.\nNombres alternativos: All Master Necromancer; 올 마스터 네크로맨서")
-        assertEquals(listOf("All Master Necromancer", "올 마스터 네크로맨서"), alts)
-        val w = add("m2", "El Nigromante Inigualable")
+        val alts = AltTitleParser.fromDescription("Un invocador sin rival.\nNombres alternativos: Peerless Bone Summoner; 무쌍 해골 소환사")
+        assertEquals(listOf("Peerless Bone Summoner", "무쌍 해골 소환사"), alts)
+        val w = add("m2", "El Invocador Sin Rival")
         titles(w, *alts.toTypedArray())
-        searchByQuery["All Master Necromancer"] = page(node(160118, "All-Master Necromancer", ja = "올 마스터 네크로맨서"))
+        searchByQuery["Peerless Bone Summoner"] = page(node(900118, "Peerless-Bone Summoner", ja = "무쌍 해골 소환사"))
         val out = sync.identifier.identify(w)
         assertEquals(IdStatus.LINKED, out.status)
-        assertEquals(160118, malOf(w))
+        assertEquals(900118, malOf(w))
         // La búsqueda en español se hizo, pero no bastó: se probaron los demás títulos.
-        assertTrue(searches.contains("El Nigromante Inigualable"))
+        assertTrue(searches.contains("El Invocador Sin Rival"))
     }
 
     @Test fun c03_originalTitle() = runBlocking {
