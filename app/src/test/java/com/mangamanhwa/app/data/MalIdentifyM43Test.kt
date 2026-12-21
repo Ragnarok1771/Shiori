@@ -323,14 +323,14 @@ class MalIdentifyM43Test : MalTestBase() {
 
     @Test fun c17_languageIsShownAndAnUnknownOneIsNeverTakenForSpanish() = runBlocking {
         val w = add("md-c17", "La niña del señor")
-        titles(w, "Underboxer")
+        titles(w, "Quillmarrow")
         val out = sync.identifier.identify(w, force = true)
         val text = out.diagnostic!!.toText("x", out.status)
         assertTrue(text, "La niña del señor — Biblioteca [español (seguro)]" in text)
         assertTrue(text, "[idioma desconocido]" in text)
         // Un título de idioma desconocido se busca y la obra queda «sin coincidencias», no «información insuficiente».
         assertEquals(IdStatus.NOT_FOUND, out.status)
-        assertTrue(searches.contains("Underboxer"))
+        assertTrue(searches.contains("Quillmarrow"))
     }
 
     // ---- 18–20. Búsqueda manual y diagnóstico ----
