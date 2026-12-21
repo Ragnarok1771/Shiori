@@ -411,7 +411,12 @@ object IdentityScorer {
         if (candidates.isEmpty()) {
             return IdVerdict(
                 IdConfidence.NONE, null, emptyList(),
-                if (novelsOnly) "En MyAnimeList solo aparece una novela con ese título (no es la obra que lees)." else "No se encontró en MyAnimeList con ninguno de sus títulos.",
+                when {
+                    novelsOnly -> "En MyAnimeList solo aparece una novela con ese título (no es la obra que lees)."
+                    // M4.2: distinguir «no hay nada» de «hay resultados, pero ninguno es esta obra».
+                    discarded.isNotEmpty() -> "MyAnimeList devolvió ${discarded.size} obras, pero ninguna tiene uno de sus títulos: se descartaron (ver diagnóstico)."
+                    else -> "MyAnimeList no devolvió ninguna obra con sus títulos."
+                },
                 discarded = discarded,
             )
         }

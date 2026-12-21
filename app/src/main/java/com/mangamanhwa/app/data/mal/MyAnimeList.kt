@@ -380,11 +380,12 @@ class MalClient(
 
     /** [nsfw]: incluir obras +18 (solo para vincular obras de la biblioteca o con el +18 activado). */
     suspend fun search(query: String, nsfw: Boolean = true): List<MalEntry> {
-        val q = query.trim().take(64)
+        val q = searchText(query)
         if (q.length < 3) return emptyList()
         val url = "$API/manga".toHttpUrl().newBuilder()
             .addQueryParameter("q", q)
-            .addQueryParameter("limit", "20")
+            // M4.2: 50 (antes 20): con títulos comunes la obra podía quedar fuera de la primera página.
+            .addQueryParameter("limit", "50")
             .addQueryParameter("nsfw", nsfw.toString())
             .addQueryParameter("fields", "alternative_titles,num_chapters,media_type,authors{first_name,last_name},start_date")
             .build().toString()
@@ -658,6 +659,17 @@ class MalClient(
     }
 
     companion object {
+        /**
+         * MyAnimeList no acepta búsquedas de más de 64 caracteres: se corta en el último espacio (no a mitad de palabra,
+         * que no encontraría nada).
+         */
+        internal fun searchText(query: String): String {
+            val q = query.trim().replace(Regex("\\s+"), " ")
+            if (q.length <= 64) return q
+            val cut = q.take(64)
+            return cut.substringBeforeLast(' ').takeIf { it.length >= 3 } ?: cut
+        }
+
         /** Archivo privado con las llaves (excluido de las copias de Android y de las de Shiori). */
         const val PREFS = "mal_auth"
         const val REDIRECT_URI = "shiori://mal-callback"

@@ -98,7 +98,7 @@ class MalIdentifier(
         add(KnownTitle(t, from))
     }
 
-    private suspend fun gather(workId: String, fetchDetails: Boolean, notes: MutableList<String>): Gathered? {
+    private suspend fun gather(workId: String, fetchDetails: Boolean, notes: MutableList<String>, allLinked: Boolean = false): Gathered? {
         val entry = db.libraryDao().get(workId) ?: return null
         val titles = mutableListOf<KnownTitle>()
         titles.addTitle(entry.title, "Biblioteca")
@@ -120,7 +120,8 @@ class MalIdentifier(
         // Las otras fuentes de lectura vinculadas (su ficha completa: a veces son las que traen el nombre original).
         var fetched = 0
         works.refs(workId).filter { it.ref != source && it.kind == RefKind.READ }.forEach { ref ->
-            val fetch = fetchDetails && fetched < MAX_LINKED_DETAILS
+            // M4.2: lo que pides tú lee la ficha de todas las fuentes vinculadas; lo automático, de unas pocas.
+            val fetch = fetchDetails && (allLinked || fetched < MAX_LINKED_DETAILS)
             details(ref.ref, fetch, "otra fuente vinculada", notes)?.let { m ->
                 if (fetch && repository.cachedDetails(ref.ref) != null) fetched++
                 titles.addTitle(m.title, "Otra fuente vinculada (${m.sourceName ?: ref.provider})")
@@ -210,7 +211,7 @@ class MalIdentifier(
     suspend fun identify(workId: String, force: Boolean = false, fetchDetails: Boolean = true): Outcome = gate.withLock {
         works.malRef(workId)?.let { return@withLock Outcome(IdStatus.LINKED, alreadyLinked = true, message = "Ya estaba vinculada.") }
         val gatherNotes = mutableListOf<String>()
-        val g = gather(workId, fetchDetails, gatherNotes) ?: return@withLock Outcome(IdStatus.ERROR, message = "No está en la Biblioteca.")
+        val g = gather(workId, fetchDetails, gatherNotes, allLinked = force) ?: return@withLock Outcome(IdStatus.ERROR, message = "No está en la Biblioteca.")
         rememberTitles(workId, g.titles.filter { it.from.startsWith("Nombres alternativos") || it.from.startsWith("Ficha") || it.from.startsWith("Otra fuente") }.map { it.text }, WorkTitleEntity.PROVIDER)
         val key = titlesKey(g.titles.map { it.text })
         val previous = dao.get(workId)
@@ -458,6 +459,9 @@ class MalIdentifier(
         var verdict = IdentityScorer.evaluate(facts, results.values.toList())
         // Por texto, en el orden que mejor entiende MyAnimeList.
         val plan = (first + malPlan(g.titles + learned)).distinctBy(TitleQueries::simple)
+        // M4.2 §1.8: los nombres que no se consultan, con el motivo (el diagnóstico no los da por consultados).
+        (g.titles + learned).map { it.text }.filter { it.trim().length < 3 }.takeIf { it.isNotEmpty() }
+            ?.let { run.notes += "No se buscan en MyAnimeList (menos de 3 caracteres, no lo admite): ${it.joinToString(", ")}." }
         var pending = plan.filter { "mal:${TitleQueries.simple(it)}" !in run.queried }
         // Lo escrito en la búsqueda manual se consulta siempre (quieres ver sus resultados); lo demás, hasta encontrarla.
         val must = first.map(TitleQueries::simple).toSet()
@@ -498,7 +502,7 @@ class MalIdentifier(
      * eliges tú. Devuelve las candidatas que se parecen (las mejores primero) y el resto de resultados.
      */
     suspend fun candidates(workId: String, typed: String, shown: List<String> = emptyList()): Pair<List<IdCandidate>, List<MalEntry>> = gate.withLock {
-        val g = gather(workId, fetchDetails = true, notes = mutableListOf()) ?: return@withLock emptyList<IdCandidate>() to emptyList()
+        val g = gather(workId, fetchDetails = true, notes = mutableListOf(), allLinked = true) ?: return@withLock emptyList<IdCandidate>() to emptyList()
         val extra = (listOf(KnownTitle(typed.trim(), "Lo que escribiste")) + shown.map { KnownTitle(it, "Ficha abierta") })
             .filter { it.text.isNotBlank() }.distinctBy { TitleKeys.exact(it.text) }
             .filter { t -> g.titles.none { TitleKeys.exact(it.text) == TitleKeys.exact(t.text) } }

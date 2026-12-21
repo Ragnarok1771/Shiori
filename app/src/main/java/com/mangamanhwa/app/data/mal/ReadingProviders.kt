@@ -128,8 +128,10 @@ object WorkMatcher {
      * comparar), sin palabras que no son nombres ("Studio", "Desconocido"…).
      */
     private fun tokens(names: List<String>): Set<String> = names.flatMap { name ->
-        Normalizer.normalize(name.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
-            .split(Regex("[^\\p{L}\\p{N}]+"))
+        val parts = Normalizer.normalize(name.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+            .split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        // M4.2: también el nombre junto («Chu-Gong» = «Chugong», «Kim Ji Hoon» = «Kim Jihoon» en otra web).
+        parts + parts.joinToString("") + (if (parts.size > 2) listOf(parts.drop(1).joinToString("")) else emptyList())
     }.filter { t -> t.length >= 3 && t.all { it in 'a'..'z' || it in '0'..'9' } && t !in NOT_NAMES }.toSet()
 
     private val NOT_NAMES = setOf(

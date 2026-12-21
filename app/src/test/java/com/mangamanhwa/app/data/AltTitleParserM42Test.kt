@@ -1,6 +1,9 @@
 package com.mangamanhwa.app.data
 
 import com.mangamanhwa.app.data.mal.AltTitleParser
+import com.mangamanhwa.app.data.mal.MalClient
+import com.mangamanhwa.app.data.mal.WorkMatcher
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -88,5 +91,21 @@ class AltTitleParserM42Test {
     @Test fun longListsAreNotCutAtTen() {
         val names = (1..25).map { "Alternative Name Number $it" }
         assertEquals(names, p("Títulos alternativos:\n" + names.joinToString("\n") { "• $it" }))
+    }
+
+    /** §1.4: una búsqueda larga se corta en un espacio, no a mitad de palabra (MyAnimeList admite 64 caracteres). */
+    @Test fun longQueriesAreCutAtAWordBoundary() {
+        val long = "The Reincarnated Swordmaster Who Was Betrayed By Everyone Returns To The Academy"
+        val q = MalClient.searchText(long)
+        assertTrue(q.length <= 64)
+        assertTrue(long.startsWith("$q "))
+        assertEquals("Short Title", MalClient.searchText("  Short   Title "))
+    }
+
+    /** §1.5: el mismo autor escrito junto o separado coincide; autores distintos siguen siendo distintos. */
+    @Test fun authorsWrittenTogetherOrApart() {
+        assertEquals(true, WorkMatcher.authorsAgree(listOf("Chu-Gong"), listOf("Chugong")))
+        assertEquals(true, WorkMatcher.authorsAgree(listOf("Kim Ji Hoon"), listOf("Jihoon Kim")))
+        assertFalse(WorkMatcher.authorsAgree(listOf("Park Minho"), listOf("Lee Seojun"))!!)
     }
 }
