@@ -44,7 +44,8 @@ import kotlinx.coroutines.sync.withLock
 class MalIdentifier(
     private val db: AppDatabase,
     private val repository: MangaRepository,
-    private val search: suspend (String) -> List<MalEntry>,
+    /** Una página de resultados (desde el desplazamiento dado) y si hay más. */
+    private val search: suspend (String, Int) -> Pair<List<MalEntry>, Boolean>,
     private val byId: suspend (Int) -> MalEntry?,
     private val spacingMs: Long = 350L,
     private val now: () -> Long = System::currentTimeMillis,
@@ -66,7 +67,7 @@ class MalIdentifier(
     )
 
     /** Cuántas consultas puede hacer un intento (automático o pedido por ti). */
-    data class Budget(val mal: Int, val mangaDex: Int, val mangaUpdates: Int)
+    data class Budget(val mal: Int, val mangaDex: Int, val mangaUpdates: Int, val pages: Int = 1)
 
     private val dao get() = db.malIdentifyDao()
     private val works get() = repository.works
@@ -86,9 +87,14 @@ class MalIdentifier(
         val rejected: Set<Int>,
         /** No se pudo leer la ficha completa de alguna fuente: pueden faltar nombres (la búsqueda no es completa). */
         val missingDetails: Boolean = false,
+        /** M4.3: las referencias de lectura de la obra (para no buscarla otra vez en ellas). */
+        val refs: Set<String> = emptySet(),
     ) {
-        fun facts(extra: List<KnownTitle> = emptyList(), external: Set<Int> = this.external) =
-            WorkFacts((titles + extra).map { it.text }.distinctBy(TitleKeys::exact), origin, authors, year, external, rejected)
+        /** M4.3 §6: los nombres de otras fuentes instaladas solo sirven para buscar (pistas), nunca como prueba. */
+        fun facts(extra: List<KnownTitle> = emptyList(), external: Set<Int> = this.external): WorkFacts {
+            val (hints, sure) = (titles + extra).partition { it.from.startsWith(HINT_FROM) }
+            return WorkFacts(sure.map { it.text }.distinctBy(TitleKeys::exact), origin, authors, year, external, rejected, hints.map { it.text })
+        }
     }
 
     private fun MutableList<KnownTitle>.addTitle(text: String?, from: String) {
@@ -147,24 +153,37 @@ class MalIdentifier(
         return Gathered(
             entry.title, titles, entry.originalLanguage, authors.filter { it.isNotBlank() }.distinct(), year, external, rejected,
             missingDetails = notes.any { it.startsWith(DETAILS_FAILED) },
+            refs = works.refs(workId).map { it.ref }.toSet() + listOfNotNull(source),
         )
     }
+
+    /** Fichas incompletas ya renovadas en esta sesión (se renuevan una vez). */
+    private val renewed: MutableSet<String> = java.util.Collections.newSetFromMap(com.mangamanhwa.app.data.boundedCache(2000))
 
     /**
      * La ficha de [ref] con sus nombres alternativos. Un resultado de búsqueda guardado en caché no basta (no trae
      * la descripción, donde las webs ponen los demás nombres): si [fetch], se pide la ficha completa una vez.
      */
     private suspend fun details(ref: String, fetch: Boolean, what: String, notes: MutableList<String>): Manga? {
-        repository.cachedDetails(ref)?.let { return it }
+        var refresh = false
+        repository.cachedDetails(ref)?.let { m ->
+            // M4.3: una ficha guardada sin descripción ni nombres (incompleta) se vuelve a pedir; si no, se usa la guardada.
+            // Una vez por sesión: una fuente cuya ficha no trae descripción no se vuelve a pedir en cada apertura.
+            if (!fetch || !online() || m.description.isNotBlank() || m.altTitles.isNotEmpty() || !renewed.add(ref)) {
+                notes += fichaNote(what, m, "ya leída en esta sesión")
+                return m
+            }
+            refresh = true
+        }
         if (fetch && online()) {
             try {
-                val m = repository.manga(ref)
+                val m = repository.manga(ref, refresh)
                 // Sin respuesta de la fuente, el repositorio devuelve lo que sabe la Biblioteca (sin otros nombres).
                 if (repository.cachedDetails(ref) == null) {
                     notes += "$DETAILS_FAILED de $what (la fuente no respondió): faltan sus nombres alternativos."
                     return m
                 }
-                return m.also { notes += "Se leyó la ficha completa de $what." }
+                return m.also { notes += fichaNote(what, m, if (refresh) "estaba incompleta: se volvió a leer" else "leída ahora") }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -172,6 +191,15 @@ class MalIdentifier(
             }
         }
         return repository.cachedManga(ref)?.also { notes += "De $what solo se tenía el resultado de búsqueda (sin nombres alternativos)." }
+    }
+
+    /** M4.3 §12: qué se sacó de la ficha (proveedor, estado, descripción, nombres), para el diagnóstico. */
+    private fun fichaNote(what: String, m: Manga, state: String): String {
+        val text = m.description
+        val names = m.altTitles.size
+        val label = if (names == 0 && AltTitleParser.mentionsNames(text)) " (la descripción parece tener un apartado de nombres que no se pudo leer)" else ""
+        return "Ficha de $what (${m.sourceName ?: "fuente"}): $state; descripción: " +
+            (if (text.isBlank()) "no disponible" else "${text.length} caracteres") + "; nombres alternativos: $names$label."
     }
 
     /** Guarda como títulos de la obra los que se descubrieron (para buscarla en la Biblioteca y la próxima vez). */
@@ -190,7 +218,7 @@ class MalIdentifier(
         titles.map(TitleKeys::exact).filter { it.isNotEmpty() }.toSortedSet().joinToString("|").let { "${it.length}:${it.hashCode()}" }
 
     /** Un intento de identificación: lo que se va consultando, para decidir y para el diagnóstico. */
-    private inner class Run(val budget: Budget, done: Set<String>, val force: Boolean) {
+    private inner class Run(val budget: Budget, done: Set<String>, val force: Boolean, val mode: String = if (force) "a petición (revisión o «Volver a buscar coincidencias»)" else "automática") {
         val queried = LinkedHashSet(done)
         val queries = mutableListOf<IdDiagnostic.Query>()
         val notes = mutableListOf<String>()
@@ -259,7 +287,7 @@ class MalIdentifier(
         val diagnosticBase = { result: String, pendingList: List<String> ->
             IdDiagnostic(
                 at = at,
-                titles = (g.titles + learned).map { IdDiagnostic.Item(it.text, it.from) },
+                titles = (g.titles + learned).map { IdDiagnostic.Item(it.text, it.from, TitleKeys.spanish(it.text).label) },
                 queries = run.queries,
                 pending = pendingList,
                 candidates = verdict.candidates.take(MAX_CANDIDATES).map { c ->
@@ -269,6 +297,8 @@ class MalIdentifier(
                 notes = run.notes,
                 requests = run.requests,
                 result = result,
+                engine = ENGINE,
+                mode = run.mode,
             )
         }
         val queried = run.queried.joinToString("\n")
@@ -305,7 +335,7 @@ class MalIdentifier(
                 else "No se pudo consultar MangaDex o MangaUpdates (pueden saber otros títulos): se volverá a intentar."
                 MalIdentifyEntity(workId, IdStatus.INCOMPLETE.name, 0, "", "", why, finalKey, at, rejected, ENGINE, queried, diagnosticBase(why, emptyList()).encode())
             }
-            external.isEmpty() && (g.titles + learned).none { !TitleKeys.looksSpanish(it.text) } -> {
+            external.isEmpty() && verdict.candidates.isEmpty() && (g.titles + learned).none { !TitleKeys.looksSpanish(it.text) && !it.from.startsWith(HINT_FROM) } -> {
                 val why = "Solo se conocen títulos en español y ningún catálogo los relaciona con el nombre original. " +
                     "Vincúlala a mano buscando su título en inglés u original, o por su número o enlace de MyAnimeList."
                 MalIdentifyEntity(workId, IdStatus.INSUFFICIENT.name, 0, "", "", why, finalKey, at, rejected, ENGINE, queried, diagnosticBase(why, emptyList()).encode())
@@ -430,6 +460,38 @@ class MalIdentifier(
         if (learned.size > before) mangaDexRound()
     }
 
+    /**
+     * M4.3 §6: busca el título de la obra en unas pocas fuentes instaladas (las más usadas, sin las suyas) y, de las
+     * que tengan exactamente ese título, lee la ficha: sus nombres alternativos se consultan en MyAnimeList como pistas.
+     */
+    private suspend fun otherSources(g: Gathered, learned: MutableList<KnownTitle>, run: Run) {
+        val own = g.refs.mapNotNull { ExtIds.sourceId(it) }.toSet()
+        val sources = try {
+            repository.extensionSourcesByUse().filter { it.id !in own }.take(MAX_OTHER_SOURCES)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (sources.isEmpty()) return
+        val names = WorkMatcher.names(g.titles.map { it.text })
+        val answers = repository.searchSources(sources, g.title, perSourceMs = OTHER_SOURCE_MS)
+        run.requests += sources.size
+        val same = answers.flatMap { (src, items) -> items.orEmpty().map { src to it } }
+            .filter { (_, m) -> m.id !in g.refs && WorkMatcher.sameTitle(m, names) }.distinctBy { it.second.id }.take(MAX_OTHER_SOURCES)
+        run.queries += IdDiagnostic.Query(
+            "Otras fuentes instaladas", g.title,
+            "${same.size} con el mismo título en ${answers.count { it.second != null }} de ${sources.size} fuentes",
+        )
+        for ((src, m) in same) {
+            repository.extensions.remember(m)
+            val d = details(m.id, true, "otra fuente instalada (${src.name})", run.notes) ?: continue
+            run.requests++
+            (listOf(d.title) + d.altTitles).filter { t -> (g.titles + learned).none { TitleKeys.exact(it.text) == TitleKeys.exact(t) } }
+                .forEach { learned.addTitle(it, "$HINT_FROM (${src.name})") }
+        }
+    }
+
     /** Lo encontrado en un intento (para decidir, para el diagnóstico y para la búsqueda manual). */
     private class Found(
         val learned: List<KnownTitle>,
@@ -447,13 +509,75 @@ class MalIdentifier(
     private suspend fun find(g: Gathered, run: Run, workId: String?, first: List<String> = emptyList()): Found {
         val learned = mutableListOf<KnownTitle>()
         val external = LinkedHashSet(g.external)
+        val results = LinkedHashMap<Int, MalEntry>()
+        var verdict = IdentityScorer.evaluate(g.facts(), emptyList())
+        var pending = emptyList<String>()
+        // Lo escrito en la búsqueda manual se consulta siempre (quieres ver sus resultados); lo demás, hasta encontrarla.
+        val must = first.map(TitleQueries::simple).toSet()
+
+        /** Consulta [plan] en MyAnimeList por orden, hasta encontrarla o agotar el límite del intento. */
+        suspend fun malRound(plan: List<String>, facts: WorkFacts) {
+            pending = plan.distinctBy(TitleQueries::simple).filter { "mal:${TitleQueries.simple(it)}" !in run.queried }
+            while (pending.isNotEmpty() && run.failure == null && (verdict.confidence != IdConfidence.HIGH || TitleQueries.simple(pending.first()) in must)) {
+                if (run.mal >= run.budget.mal) break
+                val q = pending.first()
+                pending = pending.drop(1)
+                val k = "mal:${TitleQueries.simple(q)}"
+                val cached = if (run.force) null else cachedSearch(q)
+                var pages = 0
+                val found = cached ?: try {
+                    // M4.3 §8: si la primera página está llena y ninguna tiene sus títulos, se miran las siguientes
+                    // (con un límite: los títulos muy comunes devuelven cientos).
+                    val all = ArrayList<MalEntry>()
+                    var more = true
+                    while (more && pages < run.budget.pages) {
+                        val (page, next) = search(q, all.size)
+                        pages++
+                        run.requests++
+                        all += page
+                        delay(spacingMs)
+                        // Una candidata que no es la obra (mismo autor, pista, homónima con otros autores) no corta.
+                        more = next && page.isNotEmpty() && IdentityScorer.evaluate(facts, all).candidates
+                            .none { (it.exactTitle && !it.conflict) || it.byExternalId }
+                    }
+                    run.mal++
+                    all.also { remember(q, it) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val (status, message) = classify(e)
+                    run.failure = status
+                    run.failureMessage = message
+                    run.queries += IdDiagnostic.Query("MyAnimeList", q, "error: $message")
+                    pending = listOf(q) + pending
+                    break
+                }
+                run.queried += k
+                // M4.3 §8: el texto que se consultó de verdad (MyAnimeList corta las búsquedas largas).
+                val sent = MalClient.searchText(q)
+                run.queries += IdDiagnostic.Query(
+                    "MyAnimeList", q,
+                    "${found.size} resultados" + (if (pages > 1) " ($pages páginas)" else "") + (if (sent != q.trim()) " — consultado como «$sent»" else ""),
+                    cached = cached != null,
+                )
+                found.forEach { results.putIfAbsent(it.id, it) }
+                verdict = IdentityScorer.evaluate(facts, results.values.toList())
+            }
+        }
+
+        // M4.3 §11: lo que escribes va directamente a MyAnimeList, antes que los catálogos puente (antes esperaba a
+        // MangaDex y MangaUpdates, y con un título en español podía no llegar a buscarse lo escrito).
+        if (first.isNotEmpty()) malRound(first, g.facts())
+        val leftFirst = pending
         if (external.isNotEmpty()) run.notes += "Número de MyAnimeList que ya da otro catálogo: ${external.joinToString()}."
         // Puentes: MangaDex (da el número de MyAnimeList) y MangaUpdates (da los nombres en otros idiomas).
-        if (external.isEmpty()) bridges(g, learned, external, run)
+        if (external.isEmpty() && run.failure == null) bridges(g, learned, external, run)
         if (learned.isNotEmpty() && workId != null) rememberTitles(workId, learned.map { it.text }, WorkTitleEntity.PROVIDER)
+        // M4.3 §6: si sigue sin conocerse ningún título que no sea español, las fuentes instaladas que más usas pueden
+        // tener la obra con sus otros nombres. Solo lo que pides tú (cuesta consultas a esas fuentes).
+        if (run.force && run.failure == null && external.isEmpty() && (g.titles + learned).all { TitleKeys.looksSpanish(it.text) }) otherSources(g, learned, run)
 
         val facts = g.facts(learned, external)
-        val results = LinkedHashMap<Int, MalEntry>()
         // Por número (el que da otro catálogo).
         for (id in external.take(2)) {
             if (id in facts.rejected) continue
@@ -469,43 +593,12 @@ class MalIdentifier(
             run.requests++
             delay(spacingMs)
         }
-        var verdict = IdentityScorer.evaluate(facts, results.values.toList())
-        // Por texto, en el orden que mejor entiende MyAnimeList.
-        val plan = (first + malPlan(g.titles + learned)).distinctBy(TitleQueries::simple)
+        verdict = IdentityScorer.evaluate(facts, results.values.toList())
         // M4.2 §1.8: los nombres que no se consultan, con el motivo (el diagnóstico no los da por consultados).
         (g.titles + learned).map { it.text }.filter { it.trim().length < 3 }.takeIf { it.isNotEmpty() }
             ?.let { run.notes += "No se buscan en MyAnimeList (menos de 3 caracteres, no lo admite): ${it.joinToString(", ")}." }
-        var pending = plan.filter { "mal:${TitleQueries.simple(it)}" !in run.queried }
-        // Lo escrito en la búsqueda manual se consulta siempre (quieres ver sus resultados); lo demás, hasta encontrarla.
-        val must = first.map(TitleQueries::simple).toSet()
-        while (pending.isNotEmpty() && run.failure == null && (verdict.confidence != IdConfidence.HIGH || TitleQueries.simple(pending.first()) in must)) {
-            if (run.mal >= run.budget.mal) break
-            val q = pending.first()
-            pending = pending.drop(1)
-            val k = "mal:${TitleQueries.simple(q)}"
-            val cached = if (run.force) null else cachedSearch(q)
-            val found = cached ?: try {
-                search(q).also {
-                    run.requests++
-                    run.mal++
-                    remember(q, it)
-                    delay(spacingMs)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val (status, message) = classify(e)
-                run.failure = status
-                run.failureMessage = message
-                run.queries += IdDiagnostic.Query("MyAnimeList", q, "error: $message")
-                pending = listOf(q) + pending
-                break
-            }
-            run.queried += k
-            run.queries += IdDiagnostic.Query("MyAnimeList", q, "${found.size} resultados", cached = cached != null)
-            found.forEach { results.putIfAbsent(it.id, it) }
-            verdict = IdentityScorer.evaluate(facts, results.values.toList())
-        }
+        // Por texto, en el orden que mejor entiende MyAnimeList.
+        if (run.failure == null) malRound(leftFirst + malPlan(g.titles + learned), facts) else pending = leftFirst + malPlan(g.titles + learned)
         return Found(learned, external, results.values.toList(), verdict, pending)
     }
 
@@ -515,18 +608,45 @@ class MalIdentifier(
      * eliges tú. Devuelve las candidatas que se parecen (las mejores primero) y el resto de resultados.
      */
     suspend fun candidates(workId: String, typed: String, shown: List<String> = emptyList()): Pair<List<IdCandidate>, List<MalEntry>> = gate.withLock {
-        val g = gather(workId, fetchDetails = true, notes = mutableListOf(), allLinked = true) ?: return@withLock emptyList<IdCandidate>() to emptyList()
+        val notes = mutableListOf<String>()
+        val g = gather(workId, fetchDetails = true, notes = notes, allLinked = true) ?: return@withLock emptyList<IdCandidate>() to emptyList()
         val extra = (listOf(KnownTitle(typed.trim(), "Lo que escribiste")) + shown.map { KnownTitle(it, "Ficha abierta") })
             .filter { it.text.isNotBlank() }.distinctBy { TitleKeys.exact(it.text) }
             .filter { t -> g.titles.none { TitleKeys.exact(it.text) == TitleKeys.exact(t.text) } }
-        val withTyped = Gathered(g.title, g.titles + extra, g.origin, g.authors, g.year, g.external, g.rejected)
+        val withTyped = Gathered(g.title, g.titles + extra, g.origin, g.authors, g.year, g.external, g.rejected, g.missingDetails, g.refs)
         // M4.2: lo pides tú: consulta de nuevo (sin las respuestas guardadas de los últimos 30 minutos).
-        val run = Run(MANUAL, emptySet(), force = true)
+        val run = Run(MANUAL, emptySet(), force = true, mode = "manual: «${typed.trim()}»")
+        run.notes += notes
         val found = find(withTyped, run, workId = null, first = TitleQueries.variants(typed).take(2))
-        run.failureMessage?.takeIf { found.results.isEmpty() }?.let { throw java.io.IOException(it) }
+        // M4.3 §12: la búsqueda manual deja su propio diagnóstico (no se guarda en la obra: no cambia su estado).
         val ids = found.verdict.candidates.map { it.entry.id }.toSet()
-        found.verdict.candidates to found.results.filter { it.id !in ids && it.id !in g.rejected }
+        val rest = found.results.filter { it.id !in ids && it.id !in g.rejected }
+        manualDiagnostics[workId] = IdDiagnostic(
+            at = now(),
+            titles = (withTyped.titles + found.learned).map { IdDiagnostic.Item(it.text, it.from, TitleKeys.spanish(it.text).label) },
+            queries = run.queries,
+            pending = found.pending,
+            candidates = found.verdict.candidates.take(MAX_CANDIDATES).map { c ->
+                IdDiagnostic.Candidate(c.entry.id, c.entry.title, "${c.score} puntos: ${c.reasons.joinToString(", ")}")
+            } + found.verdict.discarded.map { (e, why) -> IdDiagnostic.Candidate(e.id, e.title, "descartada: $why") }.take(MAX_DISCARDED),
+            notes = run.notes,
+            requests = run.requests,
+            result = run.failureMessage ?: "${found.verdict.candidates.size} candidatas y ${rest.size} resultados más para elegir.",
+            engine = ENGINE,
+            mode = run.mode,
+        )
+        run.failureMessage?.takeIf { found.results.isEmpty() }?.let { throw java.io.IOException(it) }
+        found.verdict.candidates to rest
     }
+
+    /** M4.3 §12: el diagnóstico de la última búsqueda manual de cada obra (solo mientras la app sigue abierta). */
+    private val manualDiagnostics = java.util.Collections.synchronizedMap(
+        object : LinkedHashMap<String, IdDiagnostic>() {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, IdDiagnostic>?) = size > 20
+        },
+    )
+
+    fun manualDiagnosis(workId: String): IdDiagnostic? = manualDiagnostics[workId]
 
     /** ¿Lo guardado sigue valiendo sin volver a buscar (intentos automáticos)? */
     private fun fresh(record: MalIdentifyEntity): Boolean {
@@ -568,12 +688,14 @@ class MalIdentifier(
     ): Outcome {
         val diagnostic = IdDiagnostic(
             at = now(),
-            titles = (g.titles + learned).map { IdDiagnostic.Item(it.text, it.from) },
+            titles = (g.titles + learned).map { IdDiagnostic.Item(it.text, it.from, TitleKeys.spanish(it.text).label) },
             queries = run.queries,
             pending = pending,
             notes = run.notes,
             requests = run.requests,
             result = message,
+            engine = ENGINE,
+            mode = run.mode,
         )
         // Un fallo no borra lo que ya se sabía (una candidata por confirmar, un conflicto): solo lo que no terminó.
         if (previous == null || previous.engine < ENGINE || previous.statusOf.unfinished || previous.statusOf == IdStatus.NOT_FOUND || previous.statusOf == IdStatus.INSUFFICIENT) {
@@ -696,7 +818,8 @@ class MalIdentifier(
     companion object {
         /** Versión del motor (M4 = 0; M4.1 = 2). Lo guardado por una versión anterior se vuelve a buscar. */
         /** 3: M4.2 (nombres de la descripción en cualquier formato, MangaDex en todos los idiomas): repite lo anterior. */
-        const val ENGINE = 3
+        /** 4: M4.3 (listas largas de nombres, fichas no leídas que antes contaban como leídas): repite los negativos. */
+        const val ENGINE = 4
         private const val DETAILS_FAILED = "No se pudo leer la ficha completa"
         const val RETRY_NOT_FOUND_MS = 7 * 24 * 60 * 60 * 1000L
         const val RETRY_INCOMPLETE_MS = 6 * 60 * 60 * 1000L
@@ -705,11 +828,15 @@ class MalIdentifier(
         private const val QUERY_CACHE_MS = 30 * 60 * 1000L
 
         /** Consultas por intento automático (al añadir una obra o abrir su ficha). */
-        val AUTOMATIC = Budget(mal = 6, mangaDex = 3, mangaUpdates = 2)
+        val AUTOMATIC = Budget(mal = 6, mangaDex = 3, mangaUpdates = 2, pages = 2)
         /** Consultas por intento pedido por ti («Volver a buscar coincidencias», revisión de vinculaciones). */
-        val MANUAL = Budget(mal = 12, mangaDex = 10, mangaUpdates = 6)
+        val MANUAL = Budget(mal = 12, mangaDex = 10, mangaUpdates = 6, pages = 4)
 
         private const val MAX_LINKED_DETAILS = 2
+        /** M4.3 §6: fuentes instaladas que se miran (y fichas que se leen) cuando solo se conocen títulos en español. */
+        private const val MAX_OTHER_SOURCES = 3
+        private const val OTHER_SOURCE_MS = 10_000L
+        const val HINT_FROM = "Pista de otra fuente instalada"
         private const val MAX_CANDIDATES = 5
         private const val MAX_DISCARDED = 8
         private const val MAX_SAVED_TITLES = 20

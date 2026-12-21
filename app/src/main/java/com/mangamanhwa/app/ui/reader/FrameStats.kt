@@ -77,3 +77,35 @@ class FrameStats(private val capacity: Int = 3_000) {
         const val HITCH_MS = 50.0
     }
 }
+
+/**
+ * Apunta en [frames] la duración de cada fotograma que dibuja Android (FrameMetrics, en un hilo aparte para no cargar el
+ * de la pantalla) mientras esté en pantalla. [context] dice qué más pasaba; null = ese fotograma no se apunta.
+ */
+@androidx.compose.runtime.Composable
+fun RecordFrames(frames: FrameStats, context: () -> FrameStats.Context? = { FrameStats.Context() }) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val current = androidx.compose.runtime.rememberUpdatedState(context)
+    androidx.compose.runtime.DisposableEffect(ctx, frames) {
+        var activity: android.content.Context? = ctx
+        while (activity is android.content.ContextWrapper && activity !is android.app.Activity) activity = activity.baseContext
+        val window = (activity as? android.app.Activity)?.window ?: return@DisposableEffect onDispose { }
+        val thread = android.os.HandlerThread("shiori-frames").apply { start() }
+        runCatching { window.decorView.display?.refreshRate }.getOrNull()?.takeIf { it >= 30f }?.let { frames.budgetMs = 1000.0 / it }
+        val listener = android.view.Window.OnFrameMetricsAvailableListener { _, m, _ ->
+            if (m.getMetric(android.view.FrameMetrics.FIRST_DRAW_FRAME) == 1L) return@OnFrameMetricsAvailableListener
+            val what = current.value() ?: return@OnFrameMetricsAvailableListener
+            // Desde Android 12 cada fotograma trae su plazo real (la pantalla puede cambiar de 60 a 120 Hz).
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                val deadline = m.getMetric(android.view.FrameMetrics.DEADLINE)
+                if (deadline > 0) frames.budgetMs = deadline / 1_000_000.0
+            }
+            frames.add(m.getMetric(android.view.FrameMetrics.TOTAL_DURATION) / 1_000_000.0, what)
+        }
+        val attached = runCatching { window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(thread.looper)) }.isSuccess
+        onDispose {
+            if (attached) runCatching { window.removeOnFrameMetricsAvailableListener(listener) }
+            thread.quitSafely()
+        }
+    }
+}

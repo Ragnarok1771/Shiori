@@ -193,6 +193,10 @@ Se instala y se usa. Shiori no trae ni recomienda repositorios de extensiones: d
 
 <sub>Colecciones · Colección inteligente · Editor de condiciones · Elegir la portada · Más filtros</sub>
 
+<img src="docs/img/capturas/mal-revision.webp" width="200" alt="Resumen de la revisión de vinculaciones con MyAnimeList">
+
+<sub>Revisión de vinculaciones con MyAnimeList (por grupos)</sub>
+
 </div>
 
 ## Documentación

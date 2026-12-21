@@ -53,6 +53,10 @@ object AltTitleParser {
         RegexOption.IGNORE_CASE,
     )
 
+    /** M4.3 §12: ¿la descripción tiene algo que parece una etiqueta de nombres? (solo para el diagnóstico). */
+    fun mentionsNames(text: String): Boolean =
+        text.lineSequence().take(MAX_BLOCK_LINES * 4).any { HEADER.matches(it.trim()) || INLINE.containsMatchIn(it) }
+
     private const val LANGS =
         "english|ingl[eé]s|japanese|japon[eé]s|korean|coreano|chinese|chino(?:\\s+(?:simplificado|tradicional))?|" +
             "simplified\\s+chinese|traditional\\s+chinese|cantonese|cantones|vietnamese|vietnamita|thai|tailand[eé]s|" +
@@ -80,12 +84,22 @@ object AltTitleParser {
             "fecha|date|actualizaci[oó]n|updated?)\\b\\s*[^:：]{0,20}[:：]",
         RegexOption.IGNORE_CASE,
     )
+    /** Un encabezado de sección solo, sin «:» («Sinopsis»): lo que sigue ya no son nombres. */
+    private val SECTION = Regex("^[^\\p{L}\\p{N}]{0,4}(?:sinopsis|synopsis|descripci[oó]n|description|resumen|summary|rese[nñ]a)[^\\p{L}\\p{N}]*$", RegexOption.IGNORE_CASE)
     private val STRONG = Regex("\\s*(?:;|；|\\||｜|•|●|▪|、|，|／|\\s/\\s|\\s·\\s)\\s*")
     private val ONLY_LANGUAGE = Regex("^(?:$LANGS|$CODES)$", RegexOption.IGNORE_CASE)
     private val SLASH = Regex("(?<=\\S)/(?=\\S)")
     private val DASH = Regex("\\s+[-–—]\\s+")
     private val BULLET = Regex("^(?:[-*•·●▪◦>→»+]+|\\d{1,2}[.)])\\s+")
     private val NOT_NAMES = setOf("n/a", "na", "none", "ninguno", "ninguna", "no tiene", "desconocido", "unknown", "updating", "actualizando", "-", "?", "tbd", "...")
+    /**
+     * Un punto tras una palabra seguido de otra frase («…el mal. Luego…»): texto corrido, no un nombre. Las abreviaturas
+     * («Dr. Stone», «Mr. Villain») y los «!» o «?» de un título («Hello! Pretty») no cuentan.
+     */
+    private val MID_SENTENCE = Regex("\\p{Ll}{3,}\\.\\s+\\p{Lu}|。\\s*\\S")
+    private val SENTENCE_END = Regex("[.!?。！？]\"?$")
+    private val CONJUNCTION = Regex("^(?:and|or|but|then|y|e|o|u|pero|luego|después|despues|mientras)\\s", RegexOption.IGNORE_CASE)
+    private const val LIST_ITEM_WORDS = 14
     private const val MAX = 40
     private const val MAX_BLOCK_LINES = 40
 
@@ -101,7 +115,8 @@ object AltTitleParser {
             if (header != null) {
                 val inline = names(header)
                 found += inline
-                i = block(lines, i + 1, plainAllowed = inline.isEmpty(), found)
+                // M4.3: también «Alt names: A» con los demás debajo (sin línea en blanco entre medias).
+                i = block(lines, i + 1, afterInline = inline.isNotEmpty(), found)
                 continue
             }
             INLINE.find(line)?.let { found += names(it.groupValues[1]) }
@@ -120,26 +135,33 @@ object AltTitleParser {
     private fun header(line: String): String? {
         val m = HEADER.find(line) ?: return null
         val rest = m.groupValues[2]
-        return rest.takeIf { (m.groupValues[1].isNotEmpty() || names(it).isEmpty()) && !looksLikeSentence(it) }
+        // M4.3: una lista separada como tal («A · B · C / D») no es una frase por larga que sea; la longitud solo
+        // decide en un texto sin separadores de lista.
+        return rest.takeIf { (m.groupValues[1].isNotEmpty() || names(it).isEmpty()) && (isList(it) || !looksLikeSentence(it)) }
     }
 
     /** Las líneas de nombres debajo de una etiqueta; devuelve dónde sigue la lectura. */
-    private fun block(lines: List<String>, start: Int, plainAllowed: Boolean, out: MutableList<String>): Int {
+    private fun block(lines: List<String>, start: Int, afterInline: Boolean, out: MutableList<String>): Int {
         var j = start
         var seen = 0
         while (j < lines.size && j < start + MAX_BLOCK_LINES) {
             val line = lines[j]
             if (line.isBlank()) {
                 // Una línea en blanco justo después de la etiqueta se tolera; después, termina la lista.
-                if (seen == 0 && plainAllowed) { j++; continue } else break
+                if (seen == 0 && !afterInline) { j++; continue } else break
             }
             if (FIELD.containsMatchIn(line) && LANG_LINE.find(line) == null) break
+            if (SECTION.matches(line.trim())) break
             if (header(line) != null) break
             val lang = LANG_LINE.find(line) ?: CODE_LINE.find(line)
             val bullet = BULLET.containsMatchIn(line)
             when {
                 lang != null -> out += names(lang.groupValues[1])
-                bullet || plainAllowed -> if (looksLikeSentence(line)) break else out += names(line)
+                // Una lista con punto final es una frase con «;» («Un herrero forja espadas; cada noche…»): no sigue.
+                isList(line) && !SENTENCE_END.containsMatchIn(line.trim()) -> out += names(line)
+                bullet || !afterInline -> if (looksLikeSentence(line)) break else out += names(line)
+                // Tras «Etiqueta: A», una línea suelta solo sigue la lista si no tiene forma de frase.
+                !looksLikeSentence(line) && !SENTENCE_END.containsMatchIn(line) -> out += names(line)
                 else -> break
             }
             seen++
@@ -151,7 +173,20 @@ object AltTitleParser {
     /** Los nombres de un trozo de texto (ya sin etiqueta). */
     private fun names(content: String): List<String> = content.trim().let { c ->
         // Una sinopsis por idiomas («English: A young hunter…») no es una lista de nombres, salvo que esté separada como tal.
-        if (!STRONG.containsMatchIn(c) && looksLikeSentence(c)) emptyList() else split(c)
+        if (!isList(c) && looksLikeSentence(c)) emptyList() else split(c)
+    }
+
+    /**
+     * M4.3: el texto es una lista de nombres por su forma, no por su longitud: separadores fuertes («·», «|», «;», « / »…)
+     * o tres o más trozos separados por comas, ninguno con forma de frase, sin puntos de frase entre medias.
+     */
+    private fun isList(text: String): Boolean {
+        if (STRONG.containsMatchIn(text)) return true
+        val pieces = text.split(Regex(",\\s+")).filter { it.isNotBlank() }
+        // «…, gains power, and rises to the top.» es una frase con comas: conjunciones entre los trozos o punto final.
+        return pieces.size >= 3 && !MID_SENTENCE.containsMatchIn(text) && !SENTENCE_END.containsMatchIn(text.trim()) &&
+            pieces.drop(1).none { CONJUNCTION.containsMatchIn(it.trim()) } &&
+            pieces.all { p -> p.split(Regex("\\s+")).count { it.isNotBlank() } <= LIST_ITEM_WORDS }
     }
 
     internal fun split(content: String): List<String> {
@@ -174,7 +209,9 @@ object AltTitleParser {
                 else -> listOf(content)
             }
         }
-        return parts.map(::tidy).filter(::acceptable)
+        // Cada nombre se valida por separado; dentro de una lista, un título largo no es una frase por su longitud.
+        val list = parts.size > 1
+        return parts.map(::tidy).filter { acceptable(it, list) }
     }
 
     /** Un separador que también aparece dentro de títulos («Fate/Zero», «Re:Zero - Kara…»): solo parte si los trozos son nombres completos. */
@@ -196,9 +233,10 @@ object AltTitleParser {
         return t.trim('"', '“', '”', '«', '»', '\'', '‘', '’', '「', '」', '『', '』', '.', ',', ';', ':', '*', '_', ' ').trim()
     }
 
-    private fun acceptable(p: String): Boolean =
+    private fun acceptable(p: String, inList: Boolean = false): Boolean =
         p.length in 2..150 && p.count { it.isLetterOrDigit() } >= 2 && "://" !in p && "www." !in p.lowercase() &&
-            p.lowercase() !in NOT_NAMES && !looksLikeSentence(p) && !ONLY_LANGUAGE.matches(p)
+            p.lowercase() !in NOT_NAMES && !ONLY_LANGUAGE.matches(p) &&
+            (if (inList) !MID_SENTENCE.containsMatchIn(p) else !looksLikeSentence(p))
 
     /** Una frase de la sinopsis, no un nombre: muchas palabras, o termina en punto con bastantes. */
     private fun looksLikeSentence(text: String): Boolean {
@@ -298,15 +336,27 @@ object TitleKeys {
      * M4.1: el título parece español (traducción de una web en español). MyAnimeList casi nunca guarda títulos en
      * español, así que esos se consultan después de los ingleses, romanizados y originales (no se descartan).
      */
-    fun looksSpanish(title: String): Boolean {
-        if (!isLatin(title)) return false
-        if (title.any { it in "ñÑ¿¡" }) return true
+    fun looksSpanish(title: String): Boolean = spanish(title).let { it == Spanish.YES || it == Spanish.PROBABLE }
+
+    /** M4.3 §7: qué se sabe del idioma de un título. Nunca se descarta un título por su idioma: solo se ordena. */
+    enum class Spanish(val label: String) {
+        YES("español (seguro)"), PROBABLE("español (probable)"), UNKNOWN("idioma desconocido"),
+        OTHER_PROBABLE("otro idioma (probable)"), OTHER("otro idioma (seguro)"),
+    }
+
+    fun spanish(title: String): Spanish {
+        if (!isLatin(title)) return Spanish.OTHER
+        if (title.any { it in "ñÑ¿¡" }) return Spanish.YES
         val w = words(title)
-        if (w.isEmpty()) return false
+        if (w.isEmpty()) return Spanish.UNKNOWN
         val es = w.count { it in SPANISH_WORDS }
         val en = w.count { it in ENGLISH_WORDS }
         val accents = Regex("[áéíóúÁÉÍÓÚ]").containsMatchIn(title)
-        return (es >= 2 && es > en) || (accents && es >= 1 && en == 0)
+        return when {
+            (es >= 2 && es > en) || (accents && es >= 1 && en == 0) -> Spanish.PROBABLE
+            en >= 1 && en > es && !accents -> Spanish.OTHER_PROBABLE
+            else -> Spanish.UNKNOWN
+        }
     }
 }
 
@@ -324,6 +374,8 @@ data class WorkFacts(
     val externalIds: Set<Int> = emptySet(),
     /** Candidatas que el usuario ya dijo que no son esta obra: nunca se vuelven a proponer. */
     val rejected: Set<Int> = emptySet(),
+    /** M4.3 §6: nombres que solo sirven para buscar (de otras fuentes): una coincidencia con ellos se confirma a mano. */
+    val hints: List<String> = emptyList(),
 )
 
 enum class IdConfidence(val label: String) {
@@ -365,6 +417,7 @@ data class IdVerdict(
 object IdentityScorer {
     fun evaluate(facts: WorkFacts, results: List<MalEntry>): IdVerdict {
         val exactKeys = facts.titles.map(TitleKeys::exact).filter { it.length >= 2 }.toSet()
+        val hintKeys = facts.hints.map(TitleKeys::exact).filter { it.length >= 2 }.toSet() - exactKeys
         val looseByKey = facts.titles.filter { TitleKeys.loose(it).length >= 6 }.groupBy(TitleKeys::loose)
         var novelsOnly = false
         // Rechazadas por el usuario con el mismo título: no se proponen, pero la duda sigue (no se vincula sola otra).
@@ -382,7 +435,11 @@ object IdentityScorer {
                 looseByKey[TitleKeys.loose(n)]?.any { mine -> TitleKeys.markers(mine) == TitleKeys.markers(n) } == true
             }
             val external = entry.id in facts.externalIds
-            if (!exact && !loose && !external) {
+            // M4.3 §9: sin ningún título igual, solo la proponen los autores con el nombre completo (un apellido no
+            // basta), y nunca se vincula sola: queda para que la confirmes.
+            val hinted = !exact && !loose && names.any { TitleKeys.exact(it) in hintKeys }
+            val byAuthors = !exact && !loose && !external && !hinted && WorkMatcher.authorsStrong(facts.authors, entry.authors)
+            if (!exact && !loose && !external && !byAuthors && !hinted) {
                 discarded += entry to "Ningún título coincide"
                 return@mapNotNull null
             }
@@ -397,6 +454,8 @@ object IdentityScorer {
             var conflict = false
             if (external) { score += 100; reasons += "Otro catálogo (MangaDex) la identifica con este número" }
             if (exact) { score += 40; reasons += "Coincide un título" } else if (loose) { score += 20; reasons += "Título casi igual" }
+            if (byAuthors) reasons += BY_AUTHORS
+            if (hinted) { score += 15; reasons += BY_HINT }
             when (WorkMatcher.authorsAgree(facts.authors, entry.authors)) {
                 true -> { score += 30; reasons += "Mismos autores" }
                 false -> { score -= 60; conflict = true; reasons += "Autores distintos" }
@@ -417,9 +476,13 @@ object IdentityScorer {
             return IdVerdict(
                 IdConfidence.NONE, null, emptyList(),
                 when {
-                    novelsOnly -> "En MyAnimeList solo aparece una novela con ese título (no es la obra que lees)."
+                    // M4.3 §9: «solo una novela» únicamente si no hubo otros descartes (si no, se dan todos los motivos).
+                    novelsOnly && discarded.all { it.second.startsWith("Es ") } -> "En MyAnimeList solo aparece una novela con ese título (no es la obra que lees)."
                     // M4.2: distinguir «no hay nada» de «hay resultados, pero ninguno es esta obra».
-                    discarded.isNotEmpty() -> "MyAnimeList devolvió ${if (discarded.size == 1) "1 obra" else "${discarded.size} obras"}, pero ninguna tiene uno de sus títulos: se descartaron (ver diagnóstico)."
+                    // M4.3 §13: todas las que devolvió las habías rechazado tú (no es que no tengan sus títulos).
+                    discarded.isNotEmpty() && discarded.all { it.second.startsWith("La rechazaste") } ->
+                        "Todas las obras que devolvió MyAnimeList (${discarded.size}) las rechazaste tú para esta obra. Si es otra, búscala a mano."
+                    discarded.isNotEmpty() -> "MyAnimeList devolvió ${if (discarded.size == 1) "1 obra" else "${discarded.size} obras"}, pero se descartaron: ${breakdown(discarded)} (ver diagnóstico)."
                     else -> "MyAnimeList no devolvió ninguna obra con sus títulos."
                 },
                 discarded = discarded,
@@ -448,13 +511,15 @@ object IdentityScorer {
             }
         }
         // 4. Título casi igual respaldado por los autores (y sin otras candidatas).
-        val looseOk = candidates.filter { !it.exactTitle && !it.conflict && "Mismos autores" in it.reasons }
+        val looseOk = candidates.filter { !it.exactTitle && !it.conflict && "Título casi igual" in it.reasons && "Mismos autores" in it.reasons }
         if (clean.isEmpty() && otherExact == 0 && looseOk.size == 1 && candidates.size == 1) {
             return IdVerdict(IdConfidence.HIGH, looseOk.single(), candidates, "Título casi igual y mismos autores.", discarded = discarded)
         }
         val why = when {
             rejectedExact > 0 && clean.size == 1 -> "Descartaste otra con el mismo título: confirma si es esta."
             clean.size > 1 -> "Hay ${clean.size} obras con el mismo título en MyAnimeList."
+            BY_AUTHORS in candidates.first().reasons -> "Ningún título coincide, pero tiene los mismos autores: confírmala tú."
+            BY_HINT in candidates.first().reasons -> "Coincide un nombre sacado de otra fuente instalada (sin confirmar): confírmala tú."
             candidates.any { it.conflict } -> "El título coincide, pero hay datos que no cuadran (${candidates.first().reasons.filter { it.startsWith("Autores") || it.startsWith("Otro") }.joinToString(", ").ifEmpty { "otra candidata" }})."
             else -> "El título se parece, pero no es igual: confírmalo tú."
         }
@@ -462,6 +527,22 @@ object IdentityScorer {
     }
 
     private fun key(lang: String) = if (lang.startsWith("zh")) "zh" else lang.substringBefore('-')
+
+    private const val BY_AUTHORS = "Ningún título coincide: la proponen solo los autores"
+    private const val BY_HINT = "Coincide un nombre de otra fuente instalada (sin confirmar)"
+
+    /** M4.3 §9: cuántas se descartaron por cada motivo («3 sin ningún título igual, 1 novela u otro formato»). */
+    fun breakdown(discarded: List<Pair<MalEntry, String>>): String {
+        val noTitle = discarded.count { it.second == "Ningún título coincide" }
+        val format = discarded.count { it.second.startsWith("Es ") }
+        val rejected = discarded.count { it.second.startsWith("La rechazaste") }
+        return listOfNotNull(
+            noTitle.takeIf { it > 0 }?.let { "$it sin ningún título igual" },
+            format.takeIf { it > 0 }?.let { "$it ${if (it == 1) "novela u otro formato" else "novelas u otros formatos"}" },
+            rejected.takeIf { it > 0 }?.let { "$it ${if (it == 1) "rechazada" else "rechazadas"} por ti" },
+            (discarded.size - noTitle - format - rejected).takeIf { it > 0 }?.let { "$it por otros motivos" },
+        ).joinToString(", ")
+    }
 }
 
 /** Resultado guardado de identificar una obra (para no repetir búsquedas y para la revisión). */
@@ -536,9 +617,12 @@ data class IdDiagnostic(
     val notes: List<String> = emptyList(),
     val requests: Int = 0,
     val result: String = "",
+    /** M4.3 §12: versión del motor y tipo de búsqueda (automática, a petición, manual). */
+    val engine: Int = 0,
+    val mode: String = "",
 ) {
     @kotlinx.serialization.Serializable
-    data class Item(val text: String, val from: String)
+    data class Item(val text: String, val from: String, val lang: String = "")
 
     @kotlinx.serialization.Serializable
     data class Query(val service: String, val text: String, val outcome: String, val cached: Boolean = false)
@@ -554,10 +638,12 @@ data class IdDiagnostic(
         status?.let { appendLine("Resultado: ${it.label}") }
         if (result.isNotBlank()) appendLine("Motivo: $result")
         if (at > 0) appendLine("Fecha: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(java.util.Date(at))}")
+        if (engine > 0) appendLine("Motor de identificación: versión $engine")
+        if (mode.isNotBlank()) appendLine("Tipo de búsqueda: $mode")
         appendLine("Peticiones: $requests")
         appendLine()
         appendLine("Títulos conocidos (${titles.size}):")
-        titles.forEach { appendLine("  • ${it.text} — ${it.from}") }
+        titles.forEach { appendLine("  • ${it.text} — ${it.from}${if (it.lang.isNotBlank()) " [${it.lang}]" else ""}") }
         if (queries.isNotEmpty()) {
             appendLine()
             appendLine("Consultas (${queries.size}):")

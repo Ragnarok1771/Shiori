@@ -180,6 +180,11 @@ fun DetailScreen(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     var highlighted by remember { mutableStateOf<String?>(null) }
+    var openingReport by remember { mutableStateOf<String?>(null) }
+    // M4.3 §16: los fotogramas de los primeros segundos de la apertura, medidos por Android en este móvil.
+    com.mangamanhwa.app.ui.reader.RecordFrames(viewModel.opening.frames) {
+        if (viewModel.opening.measuring()) com.mangamanhwa.app.ui.reader.FrameStats.Context() else null
+    }
 
     /** Lleva la lista al capítulo por el que se va (sin abrirlo), centrado y resaltado un momento. */
     // «Ahora no» en la corrección de capítulos sin marcar (vuelve a salir si aparecen más).
@@ -380,12 +385,12 @@ fun DetailScreen(
                                 link,
                                 onConfirm = viewModel::confirmMalProposal,
                                 onReject = viewModel::rejectMalProposal,
-                                onChoose = { malDialog = true; viewModel.malSearch(manga.title) },
+                                onChoose = { malDialog = true; viewModel.malOpen() },
                             )
                         } else {
                             MalRow(link, showScore = state.showMalScore) {
                                 malDialog = true
-                                viewModel.malSearch(manga.title)
+                                viewModel.malOpen()
                             }
                         }
                     }
@@ -410,7 +415,7 @@ fun DetailScreen(
                     }
                 }
                 state.identity?.let { identity ->
-                    item { TechnicalInfo(identity, state.diagnosing, onDiagnose = viewModel::diagnose) }
+                    item { TechnicalInfo(identity, state.diagnosing, onDiagnose = viewModel::diagnose, onOpening = { openingReport = FichaOpening.report() }) }
                 }
                 val ended = state.endedUnmarked()
                 if (ended.isNotEmpty() && endedDismissed != ended.size) {
@@ -513,6 +518,7 @@ fun DetailScreen(
     }
 
     state.diagnosis?.let { DiagnosisDialog(it, onDismiss = viewModel::closeDiagnosis) }
+    openingReport?.let { DiagnosisDialog(it, onDismiss = { openingReport = null }, title = "Medición de apertura") }
     state.pubDiagnosis?.let { DiagnosisDialog(it, onDismiss = viewModel::closePubDiagnosis, title = "Diagnóstico de publicaciones") }
 
     if (otherDialog) {
@@ -571,7 +577,8 @@ fun DetailScreen(
 
     if (malDialog) {
         MalLinkDialog(
-            initialQuery = state.manga?.title.orEmpty(),
+            initialQuery = state.malChips.firstOrNull()?.title ?: state.manga?.title.orEmpty(),
+            chips = state.malChips,
             results = state.malResults,
             searching = state.malSearching,
             error = state.malError,

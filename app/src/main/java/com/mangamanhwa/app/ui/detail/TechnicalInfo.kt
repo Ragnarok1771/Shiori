@@ -43,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+internal const val OPENING_TAG = "medicion-apertura"
+
 /** El texto de "Información técnica" (también lo que se copia con "Copiar todo"). */
 internal fun technicalText(identity: WorkIdentity): String = buildString {
     appendLine("Identificador de Shiori: ${identity.workId}")
@@ -73,7 +75,7 @@ internal fun malMetaText(meta: com.mangamanhwa.app.data.mal.MalMetaEntity?): Str
  * diagnóstico de capítulos y fuentes.
  */
 @Composable
-internal fun TechnicalInfo(identity: WorkIdentity, diagnosing: String?, onDiagnose: () -> Unit) {
+internal fun TechnicalInfo(identity: WorkIdentity, diagnosing: String?, onDiagnose: () -> Unit, onOpening: () -> Unit = {}) {
     var open by rememberSaveable { mutableStateOf(false) }
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -128,6 +130,7 @@ internal fun TechnicalInfo(identity: WorkIdentity, diagnosing: String?, onDiagno
                             Text("Diagnóstico de capítulos")
                         }
                     }
+                    TextButton(onClick = onOpening, modifier = Modifier.testTag(OPENING_TAG)) { Text("Medición de apertura") }
                     if (diagnosing != null) {
                         LinearProgressIndicator(Modifier.fillMaxWidth().padding(end = 8.dp))
                         Text(diagnosing, style = MaterialTheme.typography.labelSmall)

@@ -450,9 +450,13 @@ object PublicationPattern {
      */
     fun observations(history: List<ReleaseEntity>): List<Observation> {
         val retro = retroactive(history)
+        // M4.3 §17: los capítulos sin número (avisos, extras) no marcan el ritmo si hay bastantes numerados: uno subido
+        // en un día suelto no convierte en irregular una obra semanal.
+        val numberedEnough = history.count { it.chapterNumber != null } >= 3
         return history.mapNotNull { r ->
             when {
                 r.id in retro -> null
+                numberedEnough && r.chapterNumber == null -> null
                 r.publishedAt != null -> Observation(
                     Instant.ofEpochMilli(r.publishedAt),
                     real = true,
@@ -582,8 +586,9 @@ object PublicationPattern {
             // Tres publicaciones coherentes (cada semana, el mismo día): estimación provisional, no confirmada.
             median in 5L..9L && n == 3 && gaps.all { it in 5L..9L } && topShare >= 0.99 ->
                 PatternResult(Frequency.WEEKLY, setOf(topDay), Confidence.LOW, origin, n, "Estimación provisional: solo 3 publicaciones, las tres en ${dayName(topDay)}.", last, median)
+            // M4.3 §17: pocas publicaciones no son un ritmo irregular, sino falta de datos.
             median in 5L..9L && n < 4 ->
-                PatternResult(Frequency.IRREGULAR, emptySet(), Confidence.NONE, origin, n, "Solo $n publicaciones: hacen falta más para un ritmo semanal.", last, median)
+                PatternResult(Frequency.UNKNOWN, emptySet(), Confidence.NONE, origin, n, "Solo $n publicaciones: hacen falta más para un ritmo semanal.", last, median)
             median in 12L..17L && n >= 3 && topShare >= 0.6 ->
                 PatternResult(Frequency.BIWEEKLY, setOf(topDay), confidence(topShare, 3), origin, n, "$n publicaciones, cada dos semanas.", last, median)
             median in 25L..35L && n >= 3 ->
@@ -597,7 +602,7 @@ object PublicationPattern {
                     PatternResult(Frequency.IRREGULAR, emptySet(), Confidence.NONE, origin, n, "Publica a menudo, pero en días variables.", last, median)
                 }
             }
-            n < 3 -> PatternResult(Frequency.IRREGULAR, emptySet(), Confidence.NONE, origin, n, "Solo $n publicaciones: no basta para fijar un día.", last, median)
+            n < 3 -> PatternResult(Frequency.UNKNOWN, emptySet(), Confidence.NONE, origin, n, "Solo $n publicaciones: no basta para fijar un día.", last, median)
             else -> PatternResult(Frequency.IRREGULAR, emptySet(), Confidence.NONE, origin, n, "$n publicaciones en días y plazos variables.", last, median)
         }
     }

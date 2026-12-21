@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.flowOf
 import com.mangamanhwa.app.data.works.WorkIds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.Mutex
@@ -755,6 +756,38 @@ class MangaRepository(
         else -> mangaCache[id]
     }
 
+    /**
+     * M4.3 §16: lo que la ficha de [id] puede mostrar en su primer fotograma sin leer la base de datos: lo de la fuente en
+     * memoria, lo último que mostró en esta sesión o la tarjeta de la Biblioteca que se está viendo. Así la ficha se monta
+     * entera al empezar a abrirse y no a mitad de la animación (desde la Biblioteca se abre por la identidad de Shiori, que
+     * [cachedManga] no tiene).
+     */
+    fun shownManga(id: String): Manga? = shownInSession(id) ?: libraryMemory[id]?.let { libraryManga(it, null, id) }
+
+    /** Lo que ya se mostró de [id] en esta sesión (sin la tarjeta de la Biblioteca). */
+    fun shownInSession(id: String): Manga? = cachedManga(id) ?: shown[id]
+
+    /** Lo que mostró la ficha de una obra de Shiori (solo en memoria, las 200 últimas). */
+    fun rememberShown(id: String, manga: Manga) {
+        if (WorkIds.isWork(id)) shown[id] = manga
+    }
+
+    // Acotada como [mangaCache]: las fichas abiertas hace poco, no toda la sesión.
+    private val shown = boundedCache<String, Manga>(200)
+    @Volatile private var libraryMemory: Map<String, LibraryEntity> = emptyMap()
+
+    private fun libraryManga(e: LibraryEntity, asked: String?, workId: String) = Manga(
+        id = asked ?: e.sourceId ?: workId,
+        title = e.title,
+        coverUrl = e.coverUrl,
+        description = "",
+        status = null,
+        year = null,
+        originalLanguage = e.originalLanguage,
+        genres = e.genreList,
+        authors = emptyList(),
+    )
+
     /** M4.1: como [cachedManga], pero solo una ficha completa (un resultado de búsqueda de extensión no trae la descripción). */
     fun cachedDetails(id: String): Manga? = if (ExtIds.isExt(id)) extensions.cachedDetails(id) else cachedManga(id)
 
@@ -765,19 +798,7 @@ class MangaRepository(
     private suspend fun libraryHint(id: String): Manga? {
         val workId = works.workIdOf(id) ?: return null
         val asked = id.takeIf { hasReadingSource(it) }
-        db.libraryDao().get(workId)?.let { e ->
-            return Manga(
-                id = asked ?: e.sourceId ?: workId,
-                title = e.title,
-                coverUrl = e.coverUrl,
-                description = "",
-                status = null,
-                year = null,
-                originalLanguage = e.originalLanguage,
-                genres = e.genreList,
-                authors = emptyList(),
-            )
-        }
+        db.libraryDao().get(workId)?.let { e -> return libraryManga(e, asked, workId) }
         val w = works.work(workId) ?: return null
         return Manga(
             id = asked ?: works.readRef(workId) ?: workId,
@@ -1036,6 +1057,7 @@ class MangaRepository(
     // ---- Biblioteca ----
 
     fun observeLibrary(): Flow<List<LibraryEntity>> = db.libraryDao().observeAll()
+        .onEach { library -> libraryMemory = library.associateBy { it.mangaId } }
 
     fun observeLibraryEntry(id: String): Flow<LibraryEntity?> =
         works.observeWorkId(id).flatMapLatest { workId -> workId?.let { db.libraryDao().observe(it) } ?: flowOf(null) }
@@ -1234,7 +1256,7 @@ class MangaRepository(
     /** Fuentes de las extensiones, primero las que más se usan en la biblioteca. */
     suspend fun extensionSourcesByUse(): List<com.mangamanhwa.app.data.extensions.SourceInfo> {
         // Las suspendidas por fallos temporales seguidos no se consultan en búsquedas en muchas fuentes.
-        val all = extensions.sources.first().filter { (!it.adult || ContentPrefs.adult.value) && !extensions.isSuspended(it.id) }
+        val all = (extensions.testSourceList ?: extensions.sources.first()).filter { (!it.adult || ContentPrefs.adult.value) && !extensions.isSuspended(it.id) }
         val use = db.libraryDao().getAll().mapNotNull { e -> e.sourceId?.let { ExtIds.sourceId(it) } }.groupingBy { it }.eachCount()
         return all.sortedByDescending { use[it.id] ?: 0 }
     }

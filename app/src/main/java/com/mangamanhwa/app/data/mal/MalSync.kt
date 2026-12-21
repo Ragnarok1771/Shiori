@@ -109,7 +109,7 @@ class MalSync(
 
     /** M4: identifica las obras en el catálogo de MyAnimeList con todos sus títulos (ver [MalIdentifier]). */
     val identifier = MalIdentifier(
-        db, repository, search = { client.search(it) }, byId = { client.byId(it) }, spacingMs = spacingMs,
+        db, repository, search = { q, offset -> client.searchPage(q, offset) }, byId = { client.byId(it) }, spacingMs = spacingMs,
         mangaDex = { providers.mangaDexTitlesOrFail(it) },
     )
 
@@ -390,6 +390,29 @@ class MalSync(
             }
         }
         return exact.values.toList() + others.values.toList()
+    }
+
+    /**
+     * M4.3 §11: los títulos conocidos de la obra [id] para elegir qué buscar a mano (chips), con su tipo. El primero es
+     * el que se busca al abrir: el internacional (inglés o romanizado) o el original antes que el de tu Biblioteca, que
+     * suele ser una traducción al español que MyAnimeList no tiene.
+     */
+    suspend fun titleChips(id: String, shown: List<String> = emptyList()): List<TitleChip> {
+        val workId = works.workIdOf(id)
+        val library = workId?.let { db.libraryDao().get(it)?.title }
+        val saved = workId?.let { db.workTitleDao().of(it) }.orEmpty()
+        fun kind(t: String) = when {
+            !TitleKeys.isLatin(t) -> TitleChip.ORIGINAL
+            TitleKeys.looksSpanish(t) -> TitleChip.ALTERNATIVE
+            else -> TitleChip.INTERNATIONAL
+        }
+        val all = buildList {
+            saved.forEach { add(TitleChip(it.title, if (it.kind == WorkTitleEntity.USER) TitleChip.ALIAS else kind(it.title))) }
+            shown.forEach { add(TitleChip(it, kind(it))) }
+            library?.let { add(TitleChip(it, TitleChip.LIBRARY)) }
+        }.filter { it.title.isNotBlank() }.distinctBy { TitleQueries.norm(it.title) }
+        val order = listOf(TitleChip.INTERNATIONAL, TitleChip.ORIGINAL, TitleChip.ALIAS, TitleChip.ALTERNATIVE, TitleChip.LIBRARY)
+        return all.sortedBy { order.indexOf(it.kind) }.take(MAX_CHIPS)
     }
 
     /** Un alias que merece guardarse: no es un número ni un enlace, y tiene letras. */
@@ -1227,12 +1250,14 @@ class MalSync(
      * más la tiene) la recibe. Si otra obra tiene ese número no se toca (es un conflicto que decides tú).
      * Devuelve cuántas se repararon.
      */
-    private suspend fun repairLinks(account: Int, library: Collection<String>): Int {
-        var fixed = 0
+    private suspend fun repairLinks(account: Int, library: Map<String, String>): List<ReviewItem> {
+        val fixed = mutableListOf<ReviewItem>()
         for (link in dao.all()) {
             if (link.account != account || link.malId <= 0 || link.mangaId !in library) continue
             if (works.malRef(link.mangaId) != null) continue
-            if (works.attach(link.mangaId, MalIds.of(link.malId), prefer = false)) fixed++
+            if (works.attach(link.mangaId, MalIds.of(link.malId), prefer = false)) {
+                fixed += ReviewItem(link.mangaId, library.getValue(link.mangaId), "Ya estaba vinculada en tu cuenta con «${link.malTitle}»: se completó la identidad.")
+            }
         }
         return fixed
     }
@@ -1249,11 +1274,15 @@ class MalSync(
      * cambia la cuenta o se pierde la conexión. Solo identifica: no cambia fuente, progreso, descargas,
      * valoraciones, reseñas, colecciones ni tu estado, y no añade nada a tu lista.
      */
-    fun startReview(): Boolean {
+    fun startReview(resume: Boolean = false): Boolean {
         if (!client.connected) return false
+        val before: LinkReviewState
         synchronized(_linkReview) {
             if (_linkReview.value.running) return false
-            _linkReview.value = LinkReviewState(running = true)
+            before = _linkReview.value
+            // M4.3 §10: reanudar sigue por las obras que faltaban, con los resultados que ya había.
+            _linkReview.value = if (resume && before.canResume) before.copy(running = true, finished = false, stopped = null, waitUntil = null, resumed = true)
+            else LinkReviewState(running = true)
         }
         reviewJob = scope.launch {
             val account = try {
@@ -1266,49 +1295,61 @@ class MalSync(
             }
             try {
                 val library = db.libraryDao().getAll().sortedBy { it.title.lowercase() }
-                val repaired = repairLinks(account, library.mapTo(HashSet()) { it.mangaId })
+                if (!_linkReview.value.resumed) {
+                    val repaired = repairLinks(account, library.associate { it.mangaId to it.title })
+                    _linkReview.update { it.copy(repaired = repaired.size, repairedItems = repaired) }
+                }
                 // Todas las obras sin vinculación válida, sin mirar los filtros de la Biblioteca (el mismo criterio que el botón).
                 val withMal = db.workDao().observeMalStatuses().first().mapTo(HashSet()) { it.workId }
                 val mine = dao.all().filter { it.account == account }.associateBy { it.mangaId }
-                val pending = library.filter { !effectivelyLinked(it.mangaId, withMal, mine) }
-                _linkReview.update { it.copy(total = pending.size, libraryTotal = library.size, repaired = repaired) }
-                for (entry in pending) {
-                    val stop = when {
-                        !client.connected -> "Se desconectó MyAnimeList: revisión detenida. Se conservan los resultados."
-                        client.knownAccountId != account -> "Cambió la cuenta de MyAnimeList: revisión detenida. Se conservan los resultados."
-                        !repository.isOnline() -> "Sin conexión: revisión detenida. Se conservan los resultados; puedes reanudarla después."
-                        else -> null
-                    }
-                    if (stop != null) {
-                        _linkReview.update { it.copy(stopped = stop) }
-                        break
-                    }
-                    _linkReview.update { it.copy(current = entry.title) }
-                    val outcome = identifier.identify(entry.mangaId, force = true)
-                    lock.withLock { linkFromIdentity(entry.mangaId, entry.title, account) }
-                    val item = ReviewItem(entry.mangaId, entry.title, outcome.message)
-                    _linkReview.update { s ->
-                        when (outcome.status) {
-                            IdStatus.LINKED -> s.copy(done = s.done + 1, linked = s.linked + item)
-                            IdStatus.TO_CONFIRM, IdStatus.MULTIPLE -> s.copy(done = s.done + 1, toConfirm = s.toConfirm + item)
-                            IdStatus.NOT_FOUND -> s.copy(done = s.done + 1, notFound = s.notFound + item)
-                            IdStatus.INCOMPLETE, IdStatus.RATE_LIMITED -> s.copy(done = s.done + 1, incomplete = s.incomplete + item)
-                            IdStatus.INSUFFICIENT -> s.copy(done = s.done + 1, insufficient = s.insufficient + item)
-                            IdStatus.CONFLICT -> s.copy(done = s.done + 1, conflicts = s.conflicts + item)
-                            IdStatus.ERROR, IdStatus.CONNECTION -> s.copy(done = s.done + 1, errors = s.errors + item)
+                val seen = _linkReview.value.reviewed
+                val pending = library.filter { !effectivelyLinked(it.mangaId, withMal, mine) && it.mangaId !in seen }
+                _linkReview.update { it.copy(total = it.done + pending.size, libraryTotal = library.size) }
+                // M4.3 §10: por etapas. La primera pasa por todas; las siguientes solo por las que quedaron incompletas y
+                // avanzaron (hicieron alguna consulta): así nunca da vueltas sin fin. MyAnimeList que pide esperar no
+                // detiene la revisión: espera y sigue sola (con un límite de esperas seguidas).
+                var queue = pending.map { it.mangaId to it.title }
+                var round = 1
+                while (queue.isNotEmpty() && round <= REVIEW_ROUNDS) {
+                    _linkReview.update { it.copy(round = round, roundTotal = queue.size, roundDone = 0) }
+                    val again = mutableListOf<Pair<String, String>>()
+                    for ((workId, title) in queue) {
+                        reviewStop(account)?.let { stop ->
+                            _linkReview.update { it.stoppedWith(stop) }
+                            return@launch
                         }
+                        _linkReview.update { it.copy(current = title) }
+                        var outcome = identifier.identify(workId, force = true)
+                        var waits = 0
+                        while (outcome.status == IdStatus.RATE_LIMITED && waits < REVIEW_MAX_WAITS) {
+                            waits++
+                            _linkReview.update { it.copy(waitUntil = System.currentTimeMillis() + REVIEW_WAIT_MS) }
+                            delay(REVIEW_WAIT_MS)
+                            _linkReview.update { it.copy(waitUntil = null) }
+                            reviewStop(account)?.let { stop ->
+                                _linkReview.update { it.stoppedWith(stop) }
+                                return@launch
+                            }
+                            outcome = identifier.identify(workId, force = true)
+                        }
+                        // Sin contarla: al reanudar se vuelve a buscar esta misma obra.
+                        if (outcome.status == IdStatus.RATE_LIMITED) {
+                            _linkReview.update { it.stoppedWith("MyAnimeList sigue pidiendo esperar: revisión detenida. Reanúdala más tarde; seguirá por donde iba.") }
+                            return@launch
+                        }
+                        lock.withLock { linkFromIdentity(workId, title, account) }
+                        val item = ReviewItem(workId, title, outcome.message)
+                        _linkReview.update { s -> s.place(item, outcome.status, first = round == 1) }
+                        if (outcome.status == IdStatus.INCOMPLETE && outcome.requests > 0) again += workId to title
                     }
-                    // MyAnimeList pide esperar: se para (sin insistir) y se puede reanudar más tarde por donde iba.
-                    if (outcome.status == IdStatus.RATE_LIMITED) {
-                        _linkReview.update { it.copy(stopped = "MyAnimeList pide esperar: revisión detenida. Reanúdala en unos minutos.") }
-                        break
-                    }
+                    queue = again
+                    round++
                 }
             } catch (e: CancellationException) {
-                _linkReview.update { it.copy(stopped = "Revisión cancelada. Se conservan los resultados obtenidos.") }
+                _linkReview.update { it.stoppedWith("Revisión detenida. Se conservan los resultados; puedes reanudarla.") }
                 throw e
             } finally {
-                _linkReview.update { it.copy(running = false, finished = true, current = null) }
+                _linkReview.update { it.copy(running = false, finished = true, current = null, waitUntil = null) }
                 // M4.1 §3: la última revisión se recuerda (el panel la enseña aunque se cierre la app).
                 val r = _linkReview.value
                 prefs.edit { putLong(KEY_LAST_REVIEW_AT, System.currentTimeMillis()); putString(KEY_LAST_REVIEW, reviewLine(r)) }
@@ -1316,6 +1357,19 @@ class MalSync(
             }
         }
         return true
+    }
+
+    /** Detiene la revisión con [why]; pasada la primera etapa ya no hay obras sin revisar, y no se promete reanudar. */
+    private fun LinkReviewState.stoppedWith(why: String) = copy(
+        stopped = if (done < total) why else "Revisión detenida en la etapa $round: todas las obras ya se revisaron una vez. Se conservan los resultados.",
+    )
+
+    /** Por qué hay que parar la revisión ahora (null si puede seguir). */
+    private fun reviewStop(account: Int): String? = when {
+        !client.connected -> "Se desconectó MyAnimeList: revisión detenida. Se conservan los resultados."
+        client.knownAccountId != account -> "Cambió la cuenta de MyAnimeList: revisión detenida. Se conservan los resultados."
+        !repository.isOnline() -> "Sin conexión: revisión detenida. Se conservan los resultados; puedes reanudarla después."
+        else -> null
     }
 
     /** La cuenta conectada (null sin cuenta o si no se puede comprobar ahora). */
@@ -1341,6 +1395,13 @@ class MalSync(
      */
     suspend fun diagnosis(id: String): String {
         val workId = works.workIdOf(id) ?: id
+        val manual = identifier.manualDiagnosis(workId)?.let { d ->
+            "\n\n— Última búsqueda manual —\n" + com.mangamanhwa.app.data.extensions.ExtensionHealth.sanitize(d.toText(db.libraryDao().get(workId)?.title ?: workId, null))
+        }.orEmpty()
+        return storedDiagnosis(workId) + manual
+    }
+
+    private suspend fun storedDiagnosis(workId: String): String {
         val title = db.libraryDao().get(workId)?.title ?: db.workDao().work(workId)?.title ?: workId
         works.malRef(workId)?.let { malId ->
             val record = db.malIdentifyDao().get(workId)
@@ -1425,6 +1486,12 @@ class MalSync(
         private const val MAX_LINK_SEARCHES = 3
         private const val MAX_LINK_MANGADEX = 3
         private const val MAX_ERRORS = 5
+        /** M4.3 §10: pasadas de la revisión (la 2.ª y la 3.ª, solo por las incompletas que avanzaron). */
+        private const val REVIEW_ROUNDS = 3
+        /** M4.3 §10: si MyAnimeList pide esperar, la revisión espera esto y sigue sola (como mucho estas veces seguidas). */
+        internal var REVIEW_WAIT_MS = 60_000L
+        private const val REVIEW_MAX_WAITS = 5
+        private const val MAX_CHIPS = 10
         /** Pausa antes de identificar en segundo plano (para no competir con lo que se acaba de abrir). */
         private const val IDENTIFY_DELAY_MS = 3_000L
 
@@ -1737,7 +1804,50 @@ data class LinkReviewState(
     val finished: Boolean = false,
     /** Por qué se detuvo antes de terminar (cancelada, sin conexión, otra cuenta…). */
     val stopped: String? = null,
-)
+    /** M4.3 §13: las obras reparadas (para abrirlas desde el resumen). */
+    val repairedItems: List<ReviewItem> = emptyList(),
+    /** M4.3 §10: pasada actual y su avance (la 2.ª y la 3.ª repiten solo las incompletas). */
+    val round: Int = 1,
+    val roundTotal: Int = 0,
+    val roundDone: Int = 0,
+    /** M4.3 §10: MyAnimeList pidió esperar; la revisión sigue sola a esta hora. */
+    val waitUntil: Long? = null,
+    /** M4.3 §10: obras ya revisadas en esta revisión (reanudar sigue por las demás). */
+    val reviewed: Set<String> = emptySet(),
+    /** Se reanudó (no se vuelven a reparar vínculos). */
+    val resumed: Boolean = false,
+) {
+    /** Se detuvo antes de terminar y se puede seguir por donde iba. */
+    val canResume: Boolean get() = !running && stopped != null && done < total
+
+    /**
+     * Pone [item] en su grupo. En una pasada posterior, la obra ya estaba contada (en «incompletas»): se cambia de grupo
+     * sin contarla otra vez.
+     */
+    fun place(item: ReviewItem, status: IdStatus, first: Boolean): LinkReviewState {
+        val base = if (first) copy(done = done + 1, reviewed = reviewed + item.workId) else copy(incomplete = incomplete.filter { it.workId != item.workId })
+        return when (status) {
+            IdStatus.LINKED -> base.copy(linked = base.linked + item)
+            IdStatus.TO_CONFIRM, IdStatus.MULTIPLE -> base.copy(toConfirm = base.toConfirm + item)
+            IdStatus.NOT_FOUND -> base.copy(notFound = base.notFound + item)
+            IdStatus.INCOMPLETE, IdStatus.RATE_LIMITED -> base.copy(incomplete = base.incomplete + item)
+            IdStatus.INSUFFICIENT -> base.copy(insufficient = base.insufficient + item)
+            IdStatus.CONFLICT -> base.copy(conflicts = base.conflicts + item)
+            IdStatus.ERROR, IdStatus.CONNECTION -> base.copy(errors = base.errors + item)
+        }.copy(roundDone = roundDone + 1)
+    }
+}
+
+/** M4.3 §11: un título conocido de la obra para buscarlo a mano, con su tipo («Internacional», «Original»…). */
+data class TitleChip(val title: String, val kind: String) {
+    companion object {
+        const val INTERNATIONAL = "Internacional"
+        const val ORIGINAL = "Original"
+        const val ALIAS = "Alias"
+        const val ALTERNATIVE = "Alternativo"
+        const val LIBRARY = "Biblioteca"
+    }
+}
 
 /** Resultado de «Volver a buscar coincidencias». */
 data class IdentifyResult(

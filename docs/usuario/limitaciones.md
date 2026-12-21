@@ -82,6 +82,19 @@
   descartaron» sin precisar que fuiste tú: el diagnóstico lo detalla. Un autor solo confirma una coincidencia
   dudosa si el nombre completo es igual (un apellido compartido no basta), así que una romanización distinta
   del nombre deja la obra para que la confirmes tú.
+- **Corrección M4.3 sin comprobar en el teléfono.** La identificación nueva tiene pruebas de principio a fin con
+  datos ficticios y MyAnimeList simulado (no se consulta de verdad desde las pruebas). Las mediciones de apertura
+  de fichas se hicieron en la JVM con una fuente simulada: comparan versiones, pero no dicen cuánto tarda en tu
+  móvil; para eso está «Medición de apertura» en Información técnica.
+- **Sin traducción automática de títulos (M4.3).** Se evaluó traducir en el móvil los títulos que solo están en
+  español: las bibliotecas gratuitas necesitan descargar modelos de terceros (Shiori no instala componentes por su
+  cuenta) y una traducción literal rara vez coincide con el título oficial. Se usan en su lugar los nombres de la
+  fuente, de los catálogos y de tus otras extensiones (estos, solo como pista).
+- **MyAnimeList no busca por autor (M4.3).** Su API no lo permite, así que los autores solo sirven para confirmar
+  una coincidencia que ya salió por título; una obra que solo apoyan los autores queda «por confirmar». La
+  búsqueda por autor sigue retirada de Explorar.
+- **Pistas de otras extensiones (M4.3).** Solo en la búsqueda que pides tú, como mucho 3 extensiones y sin cambiar
+  la fuente de lectura; lo que se encuentre así nunca se vincula solo.
 - **Copia previa a la actualización de la base de datos (M4.1).** Se hace al abrir la base de datos, fuera
   del hilo principal, y se comprueba antes de darla por buena. Si falla (poco espacio, archivo dañado),
   Ajustes › Copias de seguridad lo avisa y la actualización sigue dentro de una transacción. Si la base de

@@ -60,6 +60,13 @@ ritmo real de capítulos se queda en su día (el Calendario muestra cuándo lleg
 - Al vincular una obra con MyAnimeList, su estado cambia al momento en etiquetas, filtros, colecciones
   inteligentes, ficha y Calendario.
 
+### Corrección M4.3
+
+- «Sin día fijo» (irregular) solo se dice cuando el historial lo es de verdad. Con 2 o 3 publicaciones la obra
+  queda «Sin datos suficientes», a la espera de más.
+- Los capítulos sin número (avisos, extras) subidos en un día suelto no cuentan para el ritmo si la obra tiene al
+  menos 3 capítulos numerados. Si ninguno tiene número, cuentan todos.
+
 Mientras se revisa, el Calendario no se vacía: se mantiene lo último calculado.
 
 Al cambiar una obra de estado (por ejemplo, de Plan para leer a Leyendo) se revisa enseguida y aparece

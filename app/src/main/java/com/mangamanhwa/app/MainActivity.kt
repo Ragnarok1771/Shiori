@@ -24,12 +24,11 @@ import com.mangamanhwa.app.data.extensions.SafeMode
 import com.mangamanhwa.app.data.extensions.EngineProbe
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
@@ -310,22 +309,8 @@ private fun App() {
 
     val malReview = androidx.compose.runtime.remember { container.malSync.reviewSource() }
     Scaffold(
-        topBar = {
-            // Inicio no lleva barra superior: la ruleta de destacados llega hasta arriba.
-            if (currentTop != null && currentTop.route != HomeRoute) {
-                CenterAlignedTopAppBar(
-                    title = { Text(currentTop.label) },
-                    // M4.2 §3: el botón de MyAnimeList, arriba a la derecha de «Biblioteca» (solo con una cuenta conectada).
-                    actions = {
-                        if (currentTop.route == LibraryRoute) {
-                            com.mangamanhwa.app.ui.library.MalReviewButton(malReview) { id ->
-                                navController.currentBackStackEntry?.let { e -> NavGuard.navigate(navController, e, DetailRoute(id)) }
-                            }
-                        }
-                    },
-                )
-            }
-        },
+        // M4.3 §15: sin barra superior común: cada pestaña lleva la suya ([TabTop]) y aparece con su contenido (antes la
+        // barra llegaba antes que la pantalla al salir de Inicio). Inicio no lleva barra: la ruleta llega hasta arriba.
         bottomBar = {
             if (currentTop != null) {
                 NavigationBar {
@@ -406,7 +391,13 @@ private fun App() {
                 )
             }
             composable<LibraryRoute> { entry ->
-                TabTop {
+                TabTop(
+                    "Biblioteca",
+                    // M4.2 §3: el botón de MyAnimeList, arriba a la derecha de «Biblioteca» (solo con una cuenta conectada).
+                    actions = {
+                        com.mangamanhwa.app.ui.library.MalReviewButton(malReview) { id -> NavGuard.navigate(navController, entry, DetailRoute(id)) }
+                    },
+                ) {
                     LibraryScreen(
                         viewModel = viewModel {
                             val installedAt = runCatching {
@@ -424,7 +415,7 @@ private fun App() {
                 }
             }
             composable<ExploreRoute> { entry ->
-                TabTop {
+                TabTop("Explorar") {
                     ExploreScreen(
                         viewModel = viewModel { ExploreViewModel(container.repository, container.settings) },
                         onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
@@ -432,7 +423,7 @@ private fun App() {
                 }
             }
             composable<CalendarRoute> { entry ->
-                TabTop {
+                TabTop("Calendario") {
                     CalendarScreen(
                         viewModel = viewModel { CalendarViewModel(container.repository) },
                         onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
@@ -440,7 +431,7 @@ private fun App() {
                 }
             }
             composable<SettingsRoute> { entry ->
-                TabTop {
+                TabTop("Ajustes") {
                     SettingsScreen(
                         settingsRepository = container.settings,
                         updateViewModel = updateViewModel,
@@ -592,13 +583,16 @@ private fun SafeModeDialog(onOpenExtensions: () -> Unit) {
 }
 
 /**
- * M4.2 §5: el hueco de la barra superior (barra de estado + 64 dp de [CenterAlignedTopAppBar]) lo pone cada pestaña
- * que la lleva, siempre igual, así no se mueve nada mientras la pestaña anterior se desvanece.
+ * M4.3 §15: la barra superior de una pestaña forma parte de su pantalla: entra y sale con ella en la misma transición
+ * (no hay una barra común que aparezca antes, ni franjas ni saltos). Ocupa siempre lo mismo (barra de estado + 64 dp),
+ * así el contenido no se mueve mientras la pestaña anterior se desvanece.
  */
 @Composable
-private fun TabTop(content: @Composable () -> Unit) {
-    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
-    androidx.compose.foundation.layout.Box(Modifier.padding(top = top)) { content() }
+private fun TabTop(title: String, actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().testTag("tab-top:$title")) {
+        CenterAlignedTopAppBar(title = { Text(title) }, actions = actions)
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { content() }
+    }
 }
 
 /** Cambia de pestaña conservando el estado de cada una (como al tocar la barra inferior). */

@@ -1295,34 +1295,12 @@ private fun FrameMonitor(metrics: ReaderMetrics) {
         val added = runCatching { power.addThermalStatusListener(listener) }.isSuccess
         onDispose { if (added) runCatching { power.removeThermalStatusListener(listener) } }
     }
-    DisposableEffect(context) {
-        var activity: android.content.Context? = context
-        while (activity is android.content.ContextWrapper && activity !is android.app.Activity) activity = activity.baseContext
-        val window = (activity as? android.app.Activity)?.window ?: return@DisposableEffect onDispose { }
-        val thread = android.os.HandlerThread("shiori-frames").apply { start() }
-        val frames = metrics.frames
-        runCatching { window.decorView.display?.refreshRate }.getOrNull()?.takeIf { it >= 30f }?.let { frames.budgetMs = 1000.0 / it }
-        val listener = android.view.Window.OnFrameMetricsAvailableListener { _, m, _ ->
-            if (m.getMetric(android.view.FrameMetrics.FIRST_DRAW_FRAME) == 1L) return@OnFrameMetricsAvailableListener
-            // Desde Android 12 cada fotograma trae su plazo real (la pantalla puede cambiar de 60 a 120 Hz).
-            if (android.os.Build.VERSION.SDK_INT >= 31) {
-                val deadline = m.getMetric(android.view.FrameMetrics.DEADLINE)
-                if (deadline > 0) frames.budgetMs = deadline / 1_000_000.0
-            }
-            frames.add(
-                m.getMetric(android.view.FrameMetrics.TOTAL_DURATION) / 1_000_000.0,
-                FrameStats.Context(
-                    visibleLoading = com.mangamanhwa.app.data.ReaderPriority.visibleLoads > 0,
-                    prefetching = com.mangamanhwa.app.data.ReaderPriority.prefetching,
-                    downloading = com.mangamanhwa.app.data.ReaderPriority.downloading,
-                ),
-            )
-        }
-        val attached = runCatching { window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(thread.looper)) }.isSuccess
-        onDispose {
-            if (attached) runCatching { window.removeOnFrameMetricsAvailableListener(listener) }
-            thread.quitSafely()
-        }
+    RecordFrames(metrics.frames) {
+        FrameStats.Context(
+            visibleLoading = com.mangamanhwa.app.data.ReaderPriority.visibleLoads > 0,
+            prefetching = com.mangamanhwa.app.data.ReaderPriority.prefetching,
+            downloading = com.mangamanhwa.app.data.ReaderPriority.downloading,
+        )
     }
 }
 
