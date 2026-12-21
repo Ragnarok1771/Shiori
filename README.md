@@ -39,7 +39,7 @@ Lector y biblioteca de manga, manhwa y manhua para Android
 <td width="50%" valign="top">
 
 **📚 Biblioteca personal**<br>
-Cinco pestañas (Biblioteca, Colecciones, Historial, Descargas y Resumen). Cinco estados con su recuento, búsqueda también por títulos alternativos y alias, filtros combinables (estado, formato, publicación, pendientes, descargas, géneros, autor o artista y tu valoración), orden en los dos sentidos y vista en cuadrícula o lista con el estado de publicación, los capítulos por leer y los descargados.
+Cinco pestañas (Biblioteca, Colecciones, Historial, Descargas y Resumen). Cinco estados con su recuento, búsqueda también por títulos alternativos y alias, filtros combinables (estado, formato, publicación, pendientes, descargas, géneros y tu valoración), orden en los dos sentidos y vista en cuadrícula o lista con el estado de publicación, los capítulos por leer y los descargados.
 
 </td>
 <td width="50%" valign="top">
@@ -129,7 +129,7 @@ Manuales, con las obras y el orden que tú elijas, o inteligentes, que se llenan
 <td valign="top">
 
 **🖼️ Portadas y autores**<br>
-Las portadas no se pierden entre pantallas y puedes elegir otra sin cambiar de fuente. Busca y filtra por autor o dibujante, primero en tu Biblioteca y, si quieres, en otros sitios.
+Las portadas no se pierden entre pantallas y puedes elegir otra sin cambiar de fuente.
 
 </td>
 </tr>

@@ -105,8 +105,10 @@ import kotlinx.serialization.Serializable
 /** [downloaded]: se abre desde Descargas (empieza mostrando solo los capítulos descargados). */
 /** M4: obras de un autor o artista ([personId]: su número en una fuente, si se conoce). */
 /** [artOnly]: solo donde dibuja; [auto]: buscar fuera al abrir (nombre escrito en Explorar). */
-@Serializable data class PersonRoute(val name: String, val personId: String? = null, val artOnly: Boolean = false, val auto: Boolean = false)
 @Serializable data class DetailRoute(val mangaId: String, val downloaded: Boolean = false)
+
+/** M4.1 §8: las listas desde las que la ficha se abre como una hoja que sube (Colecciones e Historial van en la Biblioteca). */
+private val SHEET_ORIGINS = listOf(HomeRoute::class, LibraryRoute::class, ExploreRoute::class, CalendarRoute::class, DownloadsRoute::class)
 /** Centro de tutoriales; [category]/[topic]: dónde empezar (null: la portada). */
 @Serializable data class TutorialsRoute(val category: String? = null, val topic: String? = null)
 /** [page]/[offset]: abrir en esa página y altura (un marcador); -1 = donde toque. */
@@ -328,15 +330,21 @@ private fun App() {
             }
         },
     ) { padding ->
+        val sheetMotion = remember {
+            NavGuard.SheetMotion(
+                isSheet = { it.hasRoute(DetailRoute::class) },
+                isOrigin = { d -> SHEET_ORIGINS.any { d.hasRoute(it) } },
+            )
+        }
         NavHost(
             navController = navController,
             startDestination = HomeRoute,
-            enterTransition = NavGuard.enter,
-            exitTransition = NavGuard.exit,
-            popEnterTransition = NavGuard.popEnter,
-            popExitTransition = NavGuard.popExit,
-            predictivePopEnterTransition = NavGuard.predictivePopEnter,
-            predictivePopExitTransition = NavGuard.predictivePopExit,
+            enterTransition = sheetMotion.enter,
+            exitTransition = sheetMotion.exit,
+            popEnterTransition = sheetMotion.popEnter,
+            popExitTransition = sheetMotion.popExit,
+            predictivePopEnterTransition = sheetMotion.predictivePopEnter,
+            predictivePopExitTransition = sheetMotion.predictivePopExit,
             // Las pantallas de detalle y lector gestionan su propio espacio (barras del sistema).
             modifier = when {
                 currentTop == null -> Modifier
@@ -402,7 +410,6 @@ private fun App() {
                 ExploreScreen(
                     viewModel = viewModel { ExploreViewModel(container.repository, container.settings) },
                     onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
-                    onOpenPerson = { name, art -> NavGuard.navigate(navController, entry, PersonRoute(name, artOnly = art, auto = true)) },
                 )
             }
             composable<CalendarRoute> { entry ->
@@ -431,20 +438,6 @@ private fun App() {
                     onOpenWork = { NavGuard.navigate(navController, entry, DetailRoute(it, downloaded = true)) },
                 )
             }
-            composable<PersonRoute> { entry ->
-                val route = entry.toRoute<PersonRoute>()
-                com.mangamanhwa.app.ui.people.PersonScreen(
-                    viewModel = viewModel { com.mangamanhwa.app.ui.people.PersonViewModel(container.repository, route.name, route.personId, route.artOnly, route.auto) },
-                    onBack = { NavGuard.back(navController, entry) },
-                    onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
-                    onSearchTitle = { title ->
-                        if (NavGuard.isActive(navController, entry)) {
-                            ExploreRequests.query.value = title
-                            navController.goToTab(ExploreRoute)
-                        }
-                    },
-                )
-            }
             composable<DetailRoute> { entry ->
                 val route = entry.toRoute<DetailRoute>()
                 DetailScreen(
@@ -452,7 +445,6 @@ private fun App() {
                         DetailViewModel(route.mangaId, container.repository, container.malSync, container.settings, route.downloaded)
                     },
                     onBack = { NavGuard.back(navController, entry) },
-                    onOpenPerson = { name, id -> NavGuard.navigate(navController, entry, PersonRoute(name, id)) },
                     onRead = { chapterId -> NavGuard.navigate(navController, entry, ReaderRoute(route.mangaId, chapterId)) },
                     onReadAt = { sourceId, chapterId, page, offset ->
                         NavGuard.navigate(navController, entry, ReaderRoute(sourceId, chapterId, page = page, offset = offset))

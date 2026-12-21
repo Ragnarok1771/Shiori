@@ -163,8 +163,6 @@ private fun LibraryTab(
     var confirmDelete by remember { mutableStateOf(false) }
     var addToCollection by remember { mutableStateOf(false) }
     var showMoreFilters by remember { mutableStateOf(false) }
-    var pickPerson by remember { mutableStateOf(false) }
-    val peopleIndex by viewModel.people.collectAsStateWithLifecycle()
     val selecting = selection != null
     BackHandler(enabled = selecting) { viewModel.endSelection() }
 
@@ -214,7 +212,6 @@ private fun LibraryTab(
                             onPending = viewModel::setPending,
                             onDownloads = viewModel::setDownloads,
                             onRating = viewModel::setRating,
-                            onRemovePerson = viewModel::removePerson,
                         )
                     }
                     item(key = "count", span = { GridItemSpan(maxLineSpan) }) {
@@ -355,16 +352,6 @@ private fun LibraryTab(
             onRating = viewModel::setRating,
             onClear = viewModel::clearFilters,
             onDismiss = { showMoreFilters = false },
-            onPickPerson = { pickPerson = true },
-            onRemovePerson = viewModel::removePerson,
-        )
-    }
-    if (pickPerson) {
-        PersonPickerDialog(
-            index = peopleIndex,
-            chosen = state.filters.people,
-            onPick = { viewModel.addPerson(it) },
-            onDismiss = { pickPerson = false },
         )
     }
 
@@ -677,7 +664,7 @@ internal fun LibraryCard(
         )
         FixedLinesText(
             // M4: si la obra sale por su autor (y no por el título), se dice quién coincide.
-            item.cardLine,
+            item.progressText,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             lines = if (compact) 2 else 1,
@@ -812,7 +799,7 @@ private fun LibraryListRow(
                 }
                 CardFacts(item, PillSize.REGULAR, list = true)
             }
-            Text(item.cardLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            Text(item.progressText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             if (selected == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

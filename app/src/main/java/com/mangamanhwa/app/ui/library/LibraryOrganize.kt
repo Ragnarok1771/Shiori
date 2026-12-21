@@ -37,8 +37,6 @@ data class LibraryItem(
     val sourceChapters: SourceChapters? = null,
     /** M4: autores y artistas de la obra (vacío = no hay datos de autor guardados, que no es «otro autor»). */
     val credits: List<com.mangamanhwa.app.data.people.WorkCredit> = emptyList(),
-    /** M4: al buscar, si la obra sale por un autor o artista y no por su título: «Autor: Nombre». */
-    val matchNote: String? = null,
 ) {
     /** La nota de la obra (la de la valoración principal); null = sin valorar (que no es 0). */
     val score: Double? get() = rating?.effective
@@ -80,9 +78,6 @@ data class LibraryItem(
     /** Fecha del último capítulo en español que se conoce (null: no se sabe). */
     val lastReleaseAt: Long? get() = entry.lastChapterAt
 
-    /** Línea bajo el título: el progreso y, si la obra salió por su autor, quién coincide. */
-    val cardLine: String get() = matchNote?.let { "$it · $progressText" } ?: progressText
-
     /** "Cap. 12 · Pág. 5/30", "Cap. 12 · Leído", "Cap. 40 · MyAnimeList" o "Sin empezar". */
     val progressText: String
         get() {
@@ -98,30 +93,6 @@ data class LibraryItem(
     /** Se busca en el título principal, los alternativos y los alias. */
     fun matches(normQuery: String): Boolean =
         normQuery.isEmpty() || normTitle.contains(normQuery) || altTitles.any { it.contains(normQuery) }
-
-    /** M4: el autor o artista cuyo nombre encaja con lo escrito ([query] tal cual), o null. */
-    fun authorMatch(query: String): com.mangamanhwa.app.data.people.WorkCredit? =
-        if (query.isBlank()) null else credits.firstOrNull { com.mangamanhwa.app.data.people.PersonNames.matches(query, it.name) }
-
-    /** M4: hay datos de quién la hizo (si no, no se puede saber si es de un autor). */
-    val hasCredits: Boolean get() = credits.isNotEmpty()
-}
-
-/** M4: filtrar por una persona de la Biblioteca ([id] de [com.mangamanhwa.app.data.people.Person]) y su papel. */
-data class PersonFilter(
-    val id: String,
-    val name: String,
-    val scope: com.mangamanhwa.app.data.people.RoleScope = com.mangamanhwa.app.data.people.RoleScope.ANY,
-) {
-    /** «Autor o artista: Nombre», «Autor: Nombre» o «Artista: Nombre». */
-    val chip: String
-        get() = when (scope) {
-            com.mangamanhwa.app.data.people.RoleScope.ANY -> name
-            com.mangamanhwa.app.data.people.RoleScope.STORY -> "Autor: $name"
-            com.mangamanhwa.app.data.people.RoleScope.ART -> "Artista: $name"
-        }
-
-    fun accepts(item: LibraryItem): Boolean = item.credits.any { it.personId == id && scope.accepts(it.role) }
 }
 
 /**
@@ -286,8 +257,6 @@ data class LibraryFilters(
     val pending: PendingFilter = PendingFilter.ANY,
     val downloads: DownloadFilter = DownloadFilter.ANY,
     val rating: RatingFilter = RatingFilter.ANY,
-    /** M4: obras de cualquiera de estas personas (autor o artista, según cada una). */
-    val people: List<PersonFilter> = emptyList(),
 ) {
     val isAscending: Boolean get() = ascending ?: sort.naturalAscending
 
@@ -295,7 +264,7 @@ data class LibraryFilters(
 
     /** Filtros de "Más filtros" que están puestos (para el número del botón). */
     val extraCount: Int
-        get() = genres.size + people.size +
+        get() = genres.size +
             listOf(pub != null, pending != PendingFilter.ANY, downloads != DownloadFilter.ANY, rating != RatingFilter.ANY).count { it }
 
     /** Hay algún filtro puesto (la búsqueda y el orden no cuentan: tienen su propio botón). */
@@ -304,8 +273,8 @@ data class LibraryFilters(
     /** Sin ningún filtro, con la búsqueda y el orden de antes. */
     fun cleared(): LibraryFilters = LibraryFilters(query = query, sort = sort, ascending = ascending)
 
-    fun accepts(item: LibraryItem, normQuery: String, rawQuery: String = query): Boolean =
-        acceptsFilters(item) && (item.matches(normQuery) || item.authorMatch(rawQuery) != null)
+    fun accepts(item: LibraryItem, normQuery: String): Boolean =
+        acceptsFilters(item) && item.matches(normQuery)
 
     /** Todo menos la búsqueda. */
     fun acceptsFilters(item: LibraryItem): Boolean =
@@ -315,8 +284,7 @@ data class LibraryFilters(
             (pub == null || item.pub == pub) &&
             pending.accepts(item.pending) &&
             downloads.accepts(item.offlineChapters) &&
-            rating.accepts(item.score) &&
-            (people.isEmpty() || people.any { it.accepts(item) })
+            rating.accepts(item.score)
 }
 
 /** El orden de [filters] (ver [LibrarySort]). [today] y [zone], para la etiqueta "NUEVO" de hoy. */
@@ -361,22 +329,9 @@ fun organizeLibrary(
 ): List<LibrarySection> {
     val query = normalizeTitle(filters.query)
     val comparator = libraryComparator(filters, today, zone)
-    // M4: con búsqueda, lo que sale por un autor o artista (y no por su título) lo dice en su tarjeta.
-    val grouped = all.asSequence().filter { filters.acceptsFilters(it) }.mapNotNull { item ->
-        when {
-            item.matches(query) -> item
-            else -> item.authorMatch(filters.query)?.let { c -> item.copy(matchNote = "${roleWord(c.role)}: ${c.name}") }
-        }
-    }.groupBy { it.status }
+    // M4.1 §9: se busca solo por títulos (principal, alternativos y alias), ya no por autor.
+    val grouped = all.asSequence().filter { filters.acceptsFilters(it) && it.matches(query) }.groupBy { it.status }
     return statusOrder.mapNotNull { status -> grouped[status]?.sortedWith(comparator)?.let { LibrarySection(status, it) } }
-}
-
-/** «Autor», «Artista» o «Autor y artista» (o «Autor o artista», si la fuente no dice el papel). */
-fun roleWord(role: com.mangamanhwa.app.data.people.CreditRole): String = when (role) {
-    com.mangamanhwa.app.data.people.CreditRole.STORY -> "Autor"
-    com.mangamanhwa.app.data.people.CreditRole.ART -> "Artista"
-    com.mangamanhwa.app.data.people.CreditRole.STORY_ART -> "Autor y artista"
-    com.mangamanhwa.app.data.people.CreditRole.UNKNOWN -> "Autor o artista"
 }
 
 /** Cuántas obras hay de cada opción de los filtros, en toda la Biblioteca (para los menús). */
@@ -389,8 +344,6 @@ data class LibraryCounts(
     val byPending: Map<PendingFilter, Int> = emptyMap(),
     val byDownloads: Map<DownloadFilter, Int> = emptyMap(),
     val byRating: Map<RatingFilter, Int> = emptyMap(),
-    /** M4: obras sin ningún dato de autor (no se pueden filtrar por autor: no es que sean de otro). */
-    val withoutCredits: Int = 0,
 ) {
     companion object {
         fun of(all: List<LibraryItem>): LibraryCounts = LibraryCounts(
@@ -401,7 +354,6 @@ data class LibraryCounts(
             byPending = PendingFilter.entries.associateWith { f -> all.count { f.accepts(it.pending) } },
             byDownloads = DownloadFilter.entries.associateWith { f -> all.count { f.accepts(it.offlineChapters) } },
             byRating = RatingFilter.entries.associateWith { f -> all.count { f.accepts(it.score) } },
-            withoutCredits = all.count { !it.hasCredits },
         )
 
         /** Cada género con sus obras (sin distinguir mayúsculas), de más a menos obras y después por nombre. */

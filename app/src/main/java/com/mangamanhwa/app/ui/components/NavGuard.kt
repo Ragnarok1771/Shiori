@@ -3,10 +3,15 @@ package com.mangamanhwa.app.ui.components
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination
 import androidx.navigation.NavController
 
 /**
@@ -58,4 +63,49 @@ object NavGuard {
      */
     val predictivePopEnter: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> EnterTransition = { popEnter() }
     val predictivePopExit: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> ExitTransition = { popExit() }
+
+    /** M4.1 §8: subida de la ficha (desacelera al llegar) y bajada al cerrarla (sin pausa al final). */
+    const val SHEET_OPEN_MS = 240
+    const val SHEET_CLOSE_MS = 200
+
+    /** Fundido secundario y discreto: la ficha nunca llega a transparentarse del todo. */
+    private const val SHEET_ALPHA = 0.6f
+
+    /**
+     * M4.1 §8: la ficha de una obra abierta desde una lista ([isOrigin]: Inicio, Biblioteca con Colecciones e
+     * Historial, Explorar, Calendario y Descargas) sube desde abajo, sin escala, y al cerrarla (botón, «atrás» o
+     * gesto, que la arrastra) baja. La lista se queda quieta debajo, con su posición, búsqueda, filtros y pestaña.
+     * Las demás navegaciones siguen con los fundidos cortos de arriba.
+     */
+    class SheetMotion(
+        private val isSheet: (NavDestination) -> Boolean,
+        private val isOrigin: (NavDestination) -> Boolean,
+    ) {
+        private fun AnimatedContentTransitionScope<NavBackStackEntry>.opening() =
+            isSheet(targetState.destination) && isOrigin(initialState.destination)
+
+        private fun AnimatedContentTransitionScope<NavBackStackEntry>.closing() =
+            isSheet(initialState.destination) && isOrigin(targetState.destination)
+
+        val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+            if (opening()) {
+                slideInVertically(tween(SHEET_OPEN_MS, easing = LinearOutSlowInEasing)) { it } +
+                    fadeIn(tween(SHEET_OPEN_MS), initialAlpha = SHEET_ALPHA)
+            } else NavGuard.enter(this)
+        }
+        val exit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+            if (opening()) ExitTransition.KeepUntilTransitionsFinished else NavGuard.exit(this)
+        }
+        val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+            if (closing()) EnterTransition.None else NavGuard.popEnter(this)
+        }
+        val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+            if (closing()) {
+                slideOutVertically(tween(SHEET_CLOSE_MS, easing = FastOutLinearInEasing)) { it } +
+                    fadeOut(tween(SHEET_CLOSE_MS), targetAlpha = SHEET_ALPHA)
+            } else NavGuard.popExit(this)
+        }
+        val predictivePopEnter: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> EnterTransition = { popEnter() }
+        val predictivePopExit: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> ExitTransition = { popExit() }
+    }
 }

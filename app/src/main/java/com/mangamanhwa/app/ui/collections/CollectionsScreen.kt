@@ -26,7 +26,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.Button
+import com.mangamanhwa.app.ui.explore.normalizeTitle
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -624,6 +631,7 @@ private fun CollectionDetail(
     var confirmDelete by remember { mutableStateOf(false) }
     var showExcluded by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
+    var addingWorks by remember { mutableStateOf(false) }
     val selection = remember { mutableStateListOf<String>() }
     var selecting by remember { mutableStateOf(false) }
     BackHandler(enabled = selecting || reordering) {
@@ -642,6 +650,9 @@ private fun CollectionDetail(
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Opciones de la colección") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Editar nombre, icono y color") }, onClick = { menu = false; onEdit(c) })
+                    if (state.isManual) {
+                        DropdownMenuItem(text = { Text("Añadir obras") }, onClick = { menu = false; addingWorks = true })
+                    }
                     if (!state.isManual) {
                         DropdownMenuItem(text = { Text("Editar condiciones") }, onClick = { menu = false; onEditRules(c) })
                         DropdownMenuItem(text = { Text("Obras excluidas (${state.content.excluded.size})") }, onClick = { menu = false; showExcluded = true })
@@ -732,7 +743,7 @@ private fun CollectionDetail(
                         val all by model.library.collectAsStateWithLifecycle()
                         val text = when {
                             state.content.count > 0 -> "No hay obras con estos filtros."
-                            state.isManual -> "Esta colección está vacía. Para añadir obras: en la Biblioteca, mantén pulsada una obra, marca las que quieras y pulsa «Añadir a colección» (el icono de lista con un +); o desde la ficha de una obra, en «Colecciones»."
+                            state.isManual -> "Esta colección está vacía. Pulsa «Añadir obras» para elegirlas de tu Biblioteca. También puedes, en la Biblioteca, mantener pulsada una obra, marcar las que quieras y pulsar «Añadir a colección», o hacerlo desde la ficha de una obra, en «Colecciones»."
                             else -> SmartPreview.of(c.smartRules, all, state.content.excluded.mapTo(HashSet()) { it.entry.mangaId }).emptyReason
                                 ?: "Ninguna obra cumple las condiciones."
                         }
@@ -742,6 +753,12 @@ private fun CollectionDetail(
                                 TextButton(onClick = { model.updateFilters { LibraryFilters() } }) { Text("Quitar filtros") }
                             } else if (!state.isManual) {
                                 TextButton(onClick = { onEditRules(c) }) { Text("Editar condiciones") }
+                            } else {
+                                Button(onClick = { addingWorks = true }, modifier = Modifier.padding(top = 8.dp).testTag(ADD_WORKS_TAG)) {
+                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Añadir obras")
+                                }
                             }
                         }
                     }
@@ -797,6 +814,18 @@ private fun CollectionDetail(
             confirmDelete = false
             model.delete(c.id)
         }
+    }
+    if (addingWorks) {
+        val all by model.library.collectAsStateWithLifecycle()
+        AddWorksDialog(
+            library = all,
+            already = remember(state.content.visible) { state.content.visible.mapTo(HashSet()) { it.entry.mangaId } },
+            onDismiss = { addingWorks = false },
+            onAdd = { ids ->
+                addingWorks = false
+                model.addWorks(c.id, ids)
+            },
+        )
     }
     if (showExcluded) {
         ExcludedSheet(
@@ -965,11 +994,12 @@ internal fun SmartRulesEditor(
     val initial = remember(collection.id) { collection.smartRules }
     var matchAll by remember { mutableStateOf(initial.matchAll) }
     val conditions = remember(collection.id) { mutableStateListOf<RuleCondition>().apply { addAll(initial.conditions) } }
+    // M4.1 §7: qué tarjetas están desplegadas (en paralelo a [conditions]). Las que ya había empiezan contraídas.
+    val expanded = remember(collection.id) { mutableStateListOf<Boolean>().apply { repeat(initial.conditions.size) { add(false) } } }
     var addMenu by remember { mutableStateOf(false) }
     val rules = SmartRules(matchAll, conditions.toList())
     val preview = remember(rules, library, excludedIds) { SmartPreview.of(rules, library, excludedIds) }
     val genres = remember(library) { LibraryCounts.genreCounts(library).map { it.first } }
-    val people = remember(library) { peopleOf(library) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize().testTag(RULES_EDITOR_TAG)) {
@@ -993,22 +1023,19 @@ internal fun SmartRulesEditor(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    // M4.1 §7: fila 1, todas | cualquiera (mitad y mitad); fila 2, «Añadir condición» a todo el ancho y
+                    // encima de las condiciones, con el recuento de la vista previa, para no tener que bajar al final.
                     item {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = matchAll, onClick = { matchAll = true }, label = { Text("Cumplir todas") }, modifier = Modifier.testTag("rules-all"))
-                            FilterChip(selected = !matchAll, onClick = { matchAll = false }, label = { Text("Cumplir cualquiera") }, modifier = Modifier.testTag("rules-any"))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            listOf(true to "Cumplir todas", false to "Cumplir cualquiera").forEach { (all, label) ->
+                                FilterChip(
+                                    selected = matchAll == all,
+                                    onClick = { matchAll = all },
+                                    label = { Text(label, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+                                    modifier = Modifier.weight(1f).testTag(if (all) "rules-all" else "rules-any"),
+                                )
+                            }
                         }
-                    }
-                    items(conditions.size) { index ->
-                        val c = conditions[index]
-                        ConditionCard(
-                            condition = c,
-                            genres = genres,
-                            people = people,
-                            stat = preview.stats.firstOrNull { it.condition == c },
-                            onChange = { conditions[index] = it },
-                            onRemove = { conditions.removeAt(index) },
-                        )
                     }
                     item {
                         Box {
@@ -1018,14 +1045,34 @@ internal fun SmartRulesEditor(
                                 Text("Añadir condición")
                             }
                             DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
-                                RuleField.entries.forEach { field ->
+                                ADDABLE_FIELDS.forEach { field ->
                                     DropdownMenuItem(text = { Text(field.label) }, onClick = {
                                         addMenu = false
-                                        conditions.add(defaultCondition(field))
+                                        // Arriba y desplegada: se ve sin bajar.
+                                        conditions.add(0, defaultCondition(field))
+                                        expanded.add(0, true)
                                     })
                                 }
                             }
                         }
+                        Text(
+                            if (preview.items.size == 1) "1 obra entraría ahora" else "${preview.items.size} obras entrarían ahora",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 6.dp).testTag(RULES_COUNT_TAG),
+                        )
+                    }
+                    items(conditions.size) { index ->
+                        val c = conditions[index]
+                        ConditionCard(
+                            condition = c,
+                            genres = genres,
+                            stat = preview.stats.firstOrNull { it.condition == c },
+                            expanded = expanded.getOrElse(index) { false },
+                            onExpand = { expanded[index] = !expanded[index] },
+                            onChange = { conditions[index] = it },
+                            onRemove = { conditions.removeAt(index); expanded.removeAt(index) },
+                        )
                     }
                     item { PreviewCard(preview) }
                 }
@@ -1047,17 +1094,58 @@ internal fun defaultCondition(field: RuleField): RuleCondition = when (field) {
 private fun ConditionCard(
     condition: RuleCondition,
     genres: List<String>,
-    people: List<RulePerson> = emptyList(),
     stat: ConditionStat?,
+    expanded: Boolean,
+    onExpand: () -> Unit,
     onChange: (RuleCondition) -> Unit,
     onRemove: () -> Unit,
 ) {
     val field = condition.fieldOf ?: return
+    val statText = stat?.let {
+        "${worksCount(it.matching)} la cumplen" + if (it.unknown > 0) " · ${it.unknown} sin saberse (${CollectionRules.unknownText(field)})" else ""
+    }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.testTag("rule-${field.name}")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(field.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                IconButton(onClick = onRemove) { Icon(Icons.Outlined.Delete, contentDescription = "Quitar condición ${field.label}") }
+            // M4.1 §7: contraída, el resumen («Formato · Manga») con incluir/excluir; desplegada, todo para cambiarla.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClickLabel = if (expanded) "Contraer" else "Desplegar") { onExpand() }
+                    .testTag(RULE_HEADER_TAG),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        CollectionRules.summary(condition),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = if (expanded) Int.MAX_VALUE else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!expanded && statText != null) {
+                        Text(statText, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                if (expanded) {
+                    IconButton(onClick = onRemove) { Icon(Icons.Outlined.Delete, contentDescription = "Quitar condición ${field.label}") }
+                } else {
+                    FilterChip(
+                        selected = condition.exclude,
+                        onClick = { onChange(condition.copy(exclude = !condition.exclude)) },
+                        label = { Text(if (condition.exclude) "Excluir" else "Incluir") },
+                        modifier = Modifier.padding(start = 6.dp).testTag(RULE_INCLUDE_TAG),
+                    )
+                }
+                Icon(
+                    if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
+            if (!expanded) {
+                if (!condition.isCompleteForUi()) {
+                    Text("Elige al menos una opción para que cuente.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                return@Column
             }
             fun toggle(value: String) {
                 val values = if (value in condition.values) condition.values - value else condition.values + value
@@ -1081,23 +1169,17 @@ private fun ConditionCard(
                 RuleField.DOWNLOADS -> YesNo(condition, "Con descargas", "Sin descargas", onChange)
                 RuleField.UP_TO_DATE -> Text("Obras sin capítulos por leer en su fuente.", style = MaterialTheme.typography.bodySmall)
                 RuleField.NO_CHAPTER_DATA -> Text("Obras de las que no se sabe cuántos capítulos tiene su fuente.", style = MaterialTheme.typography.bodySmall)
-                RuleField.PERSON -> PersonRule(condition, people, onChange)
+                RuleField.PERSON -> RetiredPersonRule(condition)
             }
             hintFor(field)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Excluir", style = MaterialTheme.typography.bodyMedium)
+                    Text("Invertir (excluir)", style = MaterialTheme.typography.bodyMedium)
                     Text("Las obras NO deben cumplirla", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = condition.exclude, onCheckedChange = { onChange(condition.copy(exclude = it)) }, modifier = Modifier.testTag("rule-exclude"))
             }
-            stat?.let {
-                Text(
-                    "${worksCount(it.matching)} la cumplen" + if (it.unknown > 0) " · ${it.unknown} sin saberse (${CollectionRules.unknownText(field)})" else "",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+            statText?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
             if (!condition.isCompleteForUi()) {
                 Text("Elige al menos una opción para que cuente.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
@@ -1113,7 +1195,7 @@ private fun hintFor(field: RuleField): String? = when (field) {
     RuleField.PUB -> "Si no se sabe el estado de publicación, solo entra si eliges «Estado por confirmar»."
     RuleField.FORMAT -> "Las obras de formato desconocido no cumplen esta condición ni su contraria."
     RuleField.PROGRESS -> "Porcentaje leído del último capítulo conocido."
-    RuleField.PERSON -> "Entra si es de cualquiera de las personas elegidas. Las obras sin autores guardados no cumplen esta condición ni su contraria."
+    RuleField.PERSON -> "Condición antigua de autor: entra si es de cualquiera de esas personas. Las obras sin autores guardados no la cumplen ni su contraria."
     else -> null
 }
 
@@ -1194,6 +1276,77 @@ private fun PreviewCard(preview: SmartPreview) {
 }
 
 private const val PREVIEW_TITLES = 12
+
+internal const val ADD_WORKS_TAG = "anadir-obras"
+internal const val ADD_WORKS_PICKER_TAG = "anadir-obras-selector"
+
+/**
+ * M4.1 §7: «Añadir obras» de una colección manual: la Biblioteca con búsqueda (por títulos y alias) y selección
+ * múltiple. Las que ya están se ven marcadas y no se pueden quitar desde aquí (eso se hace en la colección).
+ */
+@Composable
+internal fun AddWorksDialog(
+    library: List<LibraryItem>,
+    already: Set<String>,
+    onDismiss: () -> Unit,
+    onAdd: (List<String>) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val chosen = remember { mutableStateListOf<String>() }
+    val sorted = remember(library) { library.sortedBy { it.normTitle } }
+    val norm = normalizeTitle(query)
+    val shown = remember(sorted, norm) { sorted.filter { it.matches(norm) } }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = Modifier.fillMaxSize().testTag(ADD_WORKS_PICKER_TAG)) {
+            Column(Modifier.fillMaxSize()) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
+                    IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "Cancelar") }
+                    Text("Añadir obras", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { onAdd(chosen.toList()) }, enabled = chosen.isNotEmpty(), modifier = Modifier.testTag("anadir-obras-confirmar")) {
+                        Text(if (chosen.isEmpty()) "Añadir" else "Añadir (${chosen.size})")
+                    }
+                }
+                Box(Modifier.padding(horizontal = 16.dp)) { SearchBox(query, { query = it }, "Buscar en tu Biblioteca") }
+                if (shown.isEmpty()) {
+                    Text(
+                        if (library.isEmpty()) "Tu Biblioteca está vacía." else "Ninguna obra de tu Biblioteca coincide.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(24.dp),
+                    )
+                }
+                LazyColumn(contentPadding = PaddingValues(vertical = 8.dp), modifier = Modifier.fillMaxSize()) {
+                    items(shown, key = { it.entry.mangaId }) { item ->
+                        val id = item.entry.mangaId
+                        val inside = id in already
+                        val checked = inside || id in chosen
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .toggleable(value = checked, enabled = !inside, role = Role.Checkbox) {
+                                    if (id in chosen) chosen.remove(id) else chosen.add(id)
+                                }
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .testTag("anadir-obra-$id"),
+                        ) {
+                            Checkbox(checked = checked, onCheckedChange = null, enabled = !inside)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(item.entry.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    if (inside) "Ya está en la colección" else item.status.label,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Añadir obras (desde la Biblioteca) y colecciones de una obra (desde la ficha)
@@ -1390,74 +1543,29 @@ fun WorkCollectionsRow(manualCount: Int, onClick: () -> Unit) {
 }
 
 
-/** M4: una persona de la Biblioteca para las condiciones (sale de los autores guardados de las obras). */
-internal data class RulePerson(val id: String, val name: String, val works: Int, val writes: Boolean, val draws: Boolean)
+internal const val RETIRED_RULE_TAG = "condicion-retirada"
+internal const val RULE_HEADER_TAG = "rule-header"
+internal const val RULE_INCLUDE_TAG = "rule-include"
+internal const val RULES_COUNT_TAG = "rules-count"
 
-internal fun peopleOf(library: List<com.mangamanhwa.app.ui.library.LibraryItem>): List<RulePerson> =
-    library.flatMap { item -> item.credits.map { item.entry.mangaId to it } }
-        .groupBy { it.second.personId }
-        .map { (id, list) ->
-            RulePerson(
-                id = id,
-                name = list.first().second.name,
-                works = list.map { it.first }.distinct().size,
-                writes = list.any { it.second.role.writes },
-                draws = list.any { it.second.role.draws },
-            )
-        }
-        .sortedWith(compareByDescending<RulePerson> { it.works }.thenBy { it.name.lowercase() })
+/** M4.1 §9: condiciones que se pueden añadir. Sin las de autor: las que ya había se conservan, pero no se crean nuevas. */
+internal val ADDABLE_FIELDS = RuleField.entries.filter { it != RuleField.PERSON }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * M4.1 §9: la búsqueda por autor se retiró. Una colección inteligente que ya tenía esta condición la sigue usando
+ * tal como está (su contenido no cambia sin avisar); se puede quitar, pero no editar ni crear otra nueva.
+ */
 @Composable
-private fun PersonRule(condition: RuleCondition, people: List<RulePerson>, onChange: (RuleCondition) -> Unit) {
-    if (people.isEmpty() && condition.values.isEmpty()) {
-        Text(
-            "Tus obras aún no tienen autores guardados. Se guardan al abrir sus fichas y al vincularlas con MyAnimeList.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        return
-    }
-    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    val chosen = condition.values.map(CollectionRules::personValue)
-    if (chosen.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            chosen.forEach { (id, name) ->
-                androidx.compose.material3.InputChip(
-                    selected = true,
-                    onClick = { onChange(condition.copy(values = condition.values.filterNot { CollectionRules.personValue(it).first == id })) },
-                    label = { Text(name) },
-                    trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Quitar $name", modifier = Modifier.size(18.dp)) },
-                )
-            }
-        }
-    }
-    androidx.compose.material3.OutlinedTextField(
-        value = query,
-        onValueChange = { query = it },
-        singleLine = true,
-        label = { Text("Buscar persona") },
-        modifier = Modifier.fillMaxWidth(),
+private fun RetiredPersonRule(condition: RuleCondition) {
+    Text(
+        CollectionRules.describe(condition),
+        style = MaterialTheme.typography.bodyMedium,
     )
-    val shown = remember(people, query) {
-        (if (query.isBlank()) people else people.filter { com.mangamanhwa.app.data.people.PersonNames.matches(query, it.name) }).take(20)
-    }
-    Chips(
-        shown.map { CollectionRules.personRaw(it.id, it.name) to "${it.name} (${it.works})" },
-        condition.values,
-    ) { raw ->
-        val id = CollectionRules.personValue(raw).first
-        val values = if (chosen.any { it.first == id }) condition.values.filterNot { CollectionRules.personValue(it).first == id } else condition.values + raw
-        onChange(condition.copy(values = values))
-    }
-    Text("Papel", style = MaterialTheme.typography.labelLarge)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        val current = com.mangamanhwa.app.data.people.RoleScope.from(condition.scope)
-        com.mangamanhwa.app.data.people.RoleScope.entries.forEach { scope ->
-            FilterChip(
-                selected = scope == current,
-                onClick = { onChange(condition.copy(scope = scope.name.takeIf { scope != com.mangamanhwa.app.data.people.RoleScope.ANY })) },
-                label = { Text(scope.label) },
-            )
-        }
-    }
+    Text(
+        "La búsqueda por autor o dibujante se retiró. Esta condición se sigue aplicando tal como está para no cambiar la " +
+            "colección sin avisar; puedes quitarla con la papelera, pero ya no se pueden crear condiciones de autor nuevas.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag(RETIRED_RULE_TAG),
+    )
 }

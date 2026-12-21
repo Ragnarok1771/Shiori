@@ -102,19 +102,15 @@ class LibraryViewModel(
         repository.ratings.observeAll(),
     ) { (read, chapters), offline, titles, pub, ratings -> Facts(read, offline, titles, pub, ratings, chapters) }
 
-    /** M4: los autores y artistas de las obras de la Biblioteca (se calcula una vez cuando cambian los datos). */
-    private val _people = MutableStateFlow(com.mangamanhwa.app.data.people.PeopleIndex.EMPTY)
-    val people: StateFlow<com.mangamanhwa.app.data.people.PeopleIndex> = _people.asStateFlow()
-
     private val items = combine(
-        // El índice de personas solo depende de la Biblioteca y de los autores: no se rehace con cada cambio de
-        // progreso (con 2000 obras con autores, ~36 ms cada vez).
+        // Los créditos de cada obra (solo para las colecciones inteligentes antiguas con condiciones de autor, M4.1 §9):
+        // dependen de la Biblioteca y de los autores, no se rehacen con cada cambio de progreso.
         combine(repository.observeLibrary(), repository.people.observeByWork()) { library, credits ->
             val ids = library.mapTo(HashSet()) { it.mangaId }
             library to com.mangamanhwa.app.data.people.PeopleIndex.build(
                 credits.filterKeys { it in ids },
                 library.associate { it.mangaId to it.title },
-            ).also { _people.value = it }
+            )
         },
         repository.observeLatestProgress(),
         repository.observeMalRead(),
@@ -268,12 +264,6 @@ class LibraryViewModel(
     fun setPending(pending: PendingFilter) = filters.update { it.copy(pending = pending) }
     fun setDownloads(downloads: DownloadFilter) = filters.update { it.copy(downloads = downloads) }
     fun setRating(rating: RatingFilter) = filters.update { it.copy(rating = rating) }
-
-    /** M4: añade (o cambia el papel de) una persona al filtro. */
-    fun addPerson(filter: PersonFilter) = filters.update { f -> f.copy(people = f.people.filterNot { it.id == filter.id } + filter) }
-
-    /** M4: quita una persona del filtro (las demás se quedan). */
-    fun removePerson(id: String) = filters.update { f -> f.copy(people = f.people.filterNot { it.id == id }) }
 
     /** Quita todos los filtros (la búsqueda y el orden se quedan como están). */
     fun clearFilters() = filters.update { it.cleared() }

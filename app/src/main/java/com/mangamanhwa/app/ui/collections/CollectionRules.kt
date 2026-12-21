@@ -117,6 +117,9 @@ object CollectionRules {
         return if (c.exclude) "No: $body" else body
     }
 
+    /** M4.1 §7: el resumen de una tarjeta contraída, sin el «No:» (eso lo dice su incluir/excluir): «Formato · Manga». */
+    fun summary(c: RuleCondition): String = describe(c.copy(exclude = false)).replaceFirst(": ", " · ")
+
     private fun List<String>.joinOr(): String = when (size) {
         0 -> "(nada elegido)"
         1 -> first()

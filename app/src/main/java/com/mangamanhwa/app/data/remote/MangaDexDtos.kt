@@ -94,6 +94,3 @@ data class MdAtHomeChapter(
     val data: List<String> = emptyList(),
     val dataSaver: List<String> = emptyList(),
 )
-
-/** M4: una persona (autor o artista) de MangaDex. */
-data class MdPerson(val id: String, val name: String)

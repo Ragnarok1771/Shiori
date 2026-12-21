@@ -96,7 +96,6 @@ fun DetailScreen(
     onBack: () -> Unit,
     onRead: (chapterId: String) -> Unit,
     /** M4: abre las obras de un autor o artista (nombre y su número en una fuente, si se conoce). */
-    onOpenPerson: (name: String, personId: String?) -> Unit = { _, _ -> },
     /** Abre otra obra en lugar de esta (tras cambiarla de fuente). */
     onReplace: (mangaId: String) -> Unit = {},
     /** Abre un capítulo de una fuente en una página y altura (marcadores y notas, M2 §13-14). */
@@ -323,7 +322,7 @@ fun DetailScreen(
                     Header(
                         manga, schedule, format, manual = manga.id in manualFormats, onFormat = viewModel::setFormat,
                         cover = state.shownCover, coverManual = state.cover?.manual == true, onCover = viewModel::openCovers,
-                        credits = credits, onPerson = onOpenPerson,
+                        credits = credits,
                     )
                 }
                 if (state.detailsRefreshing || state.detailsError != null) {
@@ -692,7 +691,6 @@ private fun Header(
     coverManual: Boolean = false,
     onCover: () -> Unit = {},
     credits: List<com.mangamanhwa.app.data.people.Credit> = manga.people,
-    onPerson: (String, String?) -> Unit = { _, _ -> },
 ) {
     Row(Modifier.padding(16.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -735,17 +733,16 @@ private fun Header(
         Column {
             Text(manga.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
-            // M4: cada autor o artista se puede tocar para ver sus otras obras; con su papel si se sabe.
-            if (credits.isNotEmpty()) {
-                CreditLinks(credits, onPerson)
-            }
-            Spacer(Modifier.height(6.dp))
             Text(
                 listOfNotNull(statusLabel(manga.status), manga.year?.toString(), manga.sourceName).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary,
             )
             FormatChip(format, manual, onFormat)
+            // M4.1 §10: los créditos, después de título, estado y formato (dato secundario).
+            if (credits.isNotEmpty()) {
+                CreditsBlock(credits)
+            }
             if (scheduleText != null) {
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -1416,29 +1413,49 @@ private fun FormatChip(
 
 
 internal const val CREDIT_TAG = "credito"
+internal const val CREDITS_MORE_TAG = "creditos-ver-mas"
 
-/** M4: autores y artistas de la ficha, cada uno pulsable, con su papel (historia, arte) si la fuente lo dice. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/**
+ * M4.1 §10: autores y artistas como dato secundario (no se pulsan: la búsqueda por autor se retiró). Una línea por
+ * función (historia, arte…), sin repetir a la misma persona aunque la den varios proveedores; si son muchos, «Ver más».
+ */
+internal fun creditLines(credits: List<com.mangamanhwa.app.data.people.Credit>): List<Pair<String, List<String>>> {
+    val merged = com.mangamanhwa.app.data.people.Credit.merged(credits)
+    return com.mangamanhwa.app.data.people.CreditRole.entries.mapNotNull { role ->
+        merged.filter { it.role == role }.map { it.name }.takeIf { it.isNotEmpty() }?.let { role.label to it }
+    }
+}
+
 @Composable
-private fun CreditLinks(credits: List<com.mangamanhwa.app.data.people.Credit>, onPerson: (String, String?) -> Unit) {
-    androidx.compose.foundation.layout.FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        credits.take(MAX_CREDITS).forEach { c ->
-            val role = com.mangamanhwa.app.ui.people.roleText(c.role)
-            val label = com.mangamanhwa.app.data.people.PersonNames.clean(c.name) + (role?.let { " · $it" } ?: "")
+private fun CreditsBlock(credits: List<com.mangamanhwa.app.data.people.Credit>) {
+    val lines = remember(credits) { creditLines(credits) }
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val many = lines.size > 2 || lines.any { it.second.size > MAX_NAMES }
+    val shown = if (expanded || !many) lines else lines.take(2)
+    Column(Modifier.testTag(CREDIT_TAG)) {
+        shown.forEach { (label, names) ->
+            val list = if (expanded || names.size <= MAX_NAMES) names else names.take(MAX_NAMES) + "+${names.size - MAX_NAMES}"
             Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
+                "$label: ${list.joinToString(", ")}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = if (expanded) Int.MAX_VALUE else 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+        if (many) {
+            Text(
+                if (expanded) "Ver menos" else "Ver más",
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .clickable(onClickLabel = "Ver obras de ${c.name}") { onPerson(com.mangamanhwa.app.data.people.PersonNames.clean(c.name), c.personId) }
-                    .padding(horizontal = 2.dp, vertical = 4.dp)
-                    .testTag(CREDIT_TAG),
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { expanded = !expanded }
+                    .padding(vertical = 4.dp)
+                    .testTag(CREDITS_MORE_TAG),
             )
         }
     }
 }
 
-private const val MAX_CREDITS = 6
+private const val MAX_NAMES = 3

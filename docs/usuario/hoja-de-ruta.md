@@ -9,7 +9,7 @@ está en [docs/documento-maestro.md](../documento-maestro.md) y [docs/hoja-de-ru
 | Área | Qué incluye |
 |---|---|
 | Biblioteca y lectura | Cinco estados, historial, lector de páginas y vertical, regreso exacto a la página, capítulos leídos fiables |
-| Colecciones y portadas (M4) | Colecciones manuales e inteligentes con condiciones, vista previa y exclusiones; portadas que no se pierden y elegidas a mano; estado de publicación en las tarjetas y en el Calendario; búsqueda y filtro por autor o dibujante; identificación con MyAnimeList por todos los títulos; zoom solo con dos dedos; cierre rápido de las fichas |
+| Colecciones y portadas (M4) | Colecciones manuales e inteligentes con condiciones, vista previa y exclusiones; portadas que no se pierden y elegidas a mano; estado de publicación en las tarjetas y en el Calendario; búsqueda y filtro por autor o dibujante (retirados en M4.1); identificación con MyAnimeList por todos los títulos; zoom solo con dos dedos; cierre rápido de las fichas |
 | Biblioteca avanzada (M3) | Pestañas Biblioteca, Historial, Descargas y Resumen; filtros combinables y orden en los dos sentidos; valoración rápida y avanzada con pesos; reseñas con spoilers ocultos; quitar de Shiori, de MyAnimeList o de los dos conservando tus datos; todo en las copias |
 | Lector avanzado (M2) | Modo automático explicado, doble página, ajuste de página, orientación, brillo, pantalla completa, zoom en vertical, tarjeta de fin, marcadores y notas; ajustes por obra, generales o solo ahora |
 | Fuentes | MangaDex y extensiones compatibles con Mihon (repositorios que añades tú), comparación de proveedores y cambio de fuente |

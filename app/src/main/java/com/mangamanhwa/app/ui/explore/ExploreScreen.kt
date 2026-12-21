@@ -87,13 +87,9 @@ fun ExploreScreen(
     viewModel: ExploreViewModel,
     onOpenManga: (String) -> Unit,
     /** M4: abre las obras de un autor ([art] = false) o de un dibujante ([art] = true). */
-    onOpenPerson: (name: String, art: Boolean) -> Unit = { _, _ -> },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // M4: buscar por título (lo normal), autor o dibujante. Lo escrito para una persona no lanza la búsqueda por título.
-    var searchBy by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(SearchBy.TITLE) }
-    var personQuery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    val submitPerson = { if (personQuery.trim().length >= 2) onOpenPerson(personQuery.trim(), searchBy == SearchBy.ART) }
     val metas by viewModel.extMeta.known.collectAsStateWithLifecycle()
     val chapterStatus by viewModel.extMeta.chapterStatus.collectAsStateWithLifecycle()
     val failedChecks by viewModel.extMeta.failed.collectAsStateWithLifecycle()
@@ -163,59 +159,24 @@ fun ExploreScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        val byPerson = searchBy != SearchBy.TITLE
+        // M4.1 §9: la búsqueda por autor o dibujante se retiró; solo se busca por título.
         OutlinedTextField(
-            value = if (byPerson) personQuery else state.query,
-            onValueChange = { if (byPerson) personQuery = it else viewModel.onQueryChange(it) },
-            placeholder = { Text(searchBy.placeholder, maxLines = 1) },
-            leadingIcon = { Icon(if (byPerson) Icons.Default.Person else Icons.Default.Search, contentDescription = null) },
+            value = state.query,
+            onValueChange = viewModel::onQueryChange,
+            placeholder = { Text("Buscar…", maxLines = 1) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
-                if ((if (byPerson) personQuery else state.query).isNotEmpty()) {
-                    IconButton(onClick = { if (byPerson) personQuery = "" else viewModel.onQueryChange("") }) {
+                if (state.query.isNotEmpty()) {
+                    IconButton(onClick = { viewModel.onQueryChange("") }) {
                         Icon(Icons.Default.Close, contentDescription = "Borrar")
                     }
                 }
             },
             singleLine = true,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { if (byPerson) submitPerson() }),
             shape = MaterialTheme.shapes.extraLarge,
             modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp).testTag(EXPLORE_SEARCH_FIELD_TAG),
         )
-        androidx.compose.material3.SingleChoiceSegmentedButtonRow(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp).testTag(SEARCH_BY_TAG),
-        ) {
-            SearchBy.entries.forEachIndexed { i, option ->
-                SegmentedButton(
-                    selected = searchBy == option,
-                    onClick = { searchBy = option },
-                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, SearchBy.entries.size),
-                ) { Text(option.label, maxLines = 1) }
-            }
-        }
-        if (byPerson) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                androidx.compose.material3.Button(
-                    onClick = submitPerson,
-                    enabled = personQuery.trim().length >= 2,
-                    modifier = Modifier.fillMaxWidth().testTag(PERSON_SEARCH_TAG),
-                ) {
-                    Text(
-                        if (personQuery.isBlank()) "Escribe un nombre" else "Buscar obras de «${personQuery.trim()}»",
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    )
-                }
-                Text(
-                    "Da igual el orden, las tildes o los guiones. Se busca en tu Biblioteca, en MangaDex, en MangaUpdates y en las fuentes de tu Biblioteca que buscan por autor" +
-                        (if (searchBy == SearchBy.ART) ", quedándose con las obras en las que dibuja." else "."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            return@Column
-        }
 
         // Filtros como desplegables: tipo, estado, géneros y orden.
         LazyRow(
@@ -685,14 +646,4 @@ internal fun AdultFilterSelector(current: com.mangamanhwa.app.data.AdultFilter, 
 internal const val ADULT_SELECTOR_TAG = "adult-selector"
 
 
-internal const val PERSON_SEARCH_TAG = "buscar-por-autor"
-
-/** M4: qué se busca con el texto de Explorar. */
-internal enum class SearchBy(val label: String, val placeholder: String) {
-    TITLE("Título", "Buscar…"),
-    AUTHOR("Autor", "Nombre del autor…"),
-    ART("Dibujante", "Nombre del dibujante…"),
-}
-
-internal const val SEARCH_BY_TAG = "buscar-por"
 internal const val EXPLORE_SEARCH_FIELD_TAG = "explorar-buscar"
