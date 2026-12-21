@@ -1,6 +1,10 @@
 package com.mangamanhwa.app.data
 
 import com.mangamanhwa.app.data.mal.AltTitleParser
+import com.mangamanhwa.app.data.mal.IdConfidence
+import com.mangamanhwa.app.data.mal.IdentityScorer
+import com.mangamanhwa.app.data.mal.MalEntry
+import com.mangamanhwa.app.data.mal.WorkFacts
 import com.mangamanhwa.app.data.mal.MalClient
 import com.mangamanhwa.app.data.mal.WorkMatcher
 import org.junit.Assert.assertFalse
@@ -107,5 +111,42 @@ class AltTitleParserM42Test {
         assertEquals(true, WorkMatcher.authorsAgree(listOf("Chu-Gong"), listOf("Chugong")))
         assertEquals(true, WorkMatcher.authorsAgree(listOf("Kim Ji Hoon"), listOf("Jihoon Kim")))
         assertFalse(WorkMatcher.authorsAgree(listOf("Park Minho"), listOf("Lee Seojun"))!!)
+    }
+
+    // ---- Revisión de código M4.2 ----
+
+    /** «Obra - Historia paralela»: la primera parte es el título de otra obra; solo se parte entre alfabetos distintos. */
+    @Test fun dashKeepsSpinOffTitleWhole() {
+        assertEquals(listOf("Iron Blood Knight - Side Stories"), AltTitleParser.split("Iron Blood Knight - Side Stories"))
+        assertEquals(listOf("Iron Blood Knight", "철혈의 기사"), AltTitleParser.split("Iron Blood Knight - 철혈의 기사"))
+    }
+
+    /** Una sinopsis por idiomas no aporta nombres; una lista separada sí. */
+    @Test fun perLanguageSynopsisIsNotNames() {
+        val found = p("English: A young hunter wakes up in a dungeon, fights monsters, gains power, and slowly rises to the top of the guild.\nKorean: 철혈의 기사")
+        assertTrue(found.toString(), found.none { "hunter" in it || it == "gains power" })
+        assertTrue(found.toString(), "철혈의 기사" in found)
+    }
+
+    /** Un apellido compartido no confirma autores; el nombre completo, en cualquier orden o junto, sí. */
+    @Test fun strongAuthorsNeedTheWholeName() {
+        assertFalse(WorkMatcher.authorsStrong(listOf("Kim Minsu"), listOf("Kim Taeho")))
+        assertTrue(WorkMatcher.authorsStrong(listOf("Kim Ji-hoon"), listOf("Jihoon Kim")))
+        assertTrue(WorkMatcher.authorsStrong(listOf("Chu-Gong", "Dubu"), listOf("Chugong")))
+    }
+
+    private fun mal(id: Int, title: String, authors: List<String>, year: Int? = null) =
+        MalEntry(id, title, emptyList(), null, 0, mediaType = "manhwa", authors = authors, startYear = year)
+
+    /** Homónimos de otra gente: se elige la de los mismos autores; un remake (otro año) o un apellido suelto no basta. */
+    @Test fun sameTitleRuleNeedsOnlyAuthorConflicts() {
+        val facts = WorkFacts(listOf("Iron Blood Knight"), "ko", authors = listOf("Kim Minsu"), year = 2020)
+        val homonym = IdentityScorer.evaluate(facts, listOf(mal(1, "Iron Blood Knight", listOf("Kim Minsu"), 2020), mal(2, "Iron Blood Knight", listOf("Park Seojun"), 2020)))
+        assertEquals(IdConfidence.HIGH, homonym.confidence)
+        assertEquals(1, homonym.best!!.entry.id)
+        val remake = IdentityScorer.evaluate(facts, listOf(mal(1, "Iron Blood Knight", listOf("Kim Minsu"), 2020), mal(3, "Iron Blood Knight", listOf("Park Seojun"), 2009)))
+        assertEquals(IdConfidence.MEDIUM, remake.confidence)
+        val surname = IdentityScorer.evaluate(facts.copy(authors = listOf("Kim")), listOf(mal(1, "Iron Blood Knight", listOf("Kim Minsu"), 2020), mal(2, "Iron Blood Knight", listOf("Park Seojun"), 2020)))
+        assertEquals(IdConfidence.MEDIUM, surname.confidence)
     }
 }

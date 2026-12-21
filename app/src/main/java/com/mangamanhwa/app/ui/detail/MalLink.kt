@@ -168,7 +168,7 @@ internal fun MalLinkDialog(
             text = {
                 Text(
                     "«${conflict.otherTitle}» dejará de estar vinculada con «${conflict.malTitle.ifBlank { "nº ${conflict.malId}" }}» y esta obra quedará vinculada. " +
-                        "La otra conserva su progreso, historial, descargas y todo lo demás. No se envía nada a MyAnimeList.",
+                        "La otra conserva su progreso, historial, descargas y todo lo demás. Ahora no se envía nada a MyAnimeList; después esta obra se sincroniza como cualquier otra vinculada.",
                 )
             },
             confirmButton = { TextButton(onClick = { confirmMove = false; onMoveHere() }, modifier = Modifier.testTag(MAL_MOVE_CONFIRM_TAG)) { Text("Pasar aquí") } },

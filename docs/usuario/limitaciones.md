@@ -78,7 +78,10 @@
 - **Identificación (M4.2).** Una obra que la descripción lista junto a su secuela u otra temporada queda con
   varias coincidencias para que elijas tú (no se adivina cuál es). El idioma de cada nombre alternativo no se
   guarda. Dos fichas que son la misma obra no se fusionan: se puede pasar la vinculación de una a otra y quitar
-  la sobrante.
+  la sobrante. Si todas las coincidencias se descartaron porque las rechazaste tú, el mensaje dice «se
+  descartaron» sin precisar que fuiste tú: el diagnóstico lo detalla. Un autor solo confirma una coincidencia
+  dudosa si el nombre completo es igual (un apellido compartido no basta), así que una romanización distinta
+  del nombre deja la obra para que la confirmes tú.
 - **Copia previa a la actualización de la base de datos (M4.1).** Se hace al abrir la base de datos, fuera
   del hilo principal, y se comprueba antes de darla por buena. Si falla (poco espacio, archivo dañado),
   Ajustes › Copias de seguridad lo avisa y la actualización sigue dentro de una transacción. Si la base de

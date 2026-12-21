@@ -432,7 +432,9 @@ base de datos (v27). Ninguna regla depende de títulos concretos ni de la biblio
   quedan títulos o puentes por consultar; búsqueda manual y «Volver a buscar» sin caché.
 - Un solo criterio de «vinculada» (Biblioteca, revisión, diagnóstico); reparación de vínculos de cuenta
   inequívocos; conflictos con obras quitadas: ver la otra, recuperarla, dejarlo o pasar la vinculación con
-  confirmación (sin enviar nada a MyAnimeList).
+  confirmación (en ese momento no se envía nada a MyAnimeList; después se sincroniza como cualquier obra
+  vinculada). Revisión de código de M4.2: reanudación sin repetir puentes, autores solo por nombre completo,
+  « - » solo entre alfabetos distintos y sinopsis por idiomas excluidas.
 - Pruebas de identificación de principio a fin (conjunto de control y reservado, datos ficticios): 0 vínculos
   erróneos.
 - Botón MyAnimeList arriba a la derecha de la barra «Biblioteca».

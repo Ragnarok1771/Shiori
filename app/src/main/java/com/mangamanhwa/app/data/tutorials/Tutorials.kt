@@ -910,7 +910,7 @@ object Tutorials {
             steps(
                 "«Ver la ficha de «…»»: abre la otra obra para comparar. Si la quitaste, desde ahí puedes recuperarla añadiéndola de nuevo.",
                 "Dejarlo como está: no cambia nada.",
-                "«Pasar la vinculación a esta obra»: pide confirmación y mueve el número a esta obra; la otra queda sin vincular. No se envía nada a MyAnimeList ni se quita nada de tu lista.",
+                "«Pasar la vinculación a esta obra»: pide confirmación y mueve el número a esta obra; la otra queda sin vincular. En ese momento no se envía nada a MyAnimeList ni se quita nada de tu lista; después, esta obra se sincroniza como cualquier otra vinculada (si el estado difiere, se queda el de MyAnimeList).",
             )
             p("Nada se desvincula sin que lo pidas.")
         }

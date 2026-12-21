@@ -149,13 +149,18 @@ object AltTitleParser {
     }
 
     /** Los nombres de un trozo de texto (ya sin etiqueta). */
-    private fun names(content: String): List<String> = split(content.trim())
+    private fun names(content: String): List<String> = content.trim().let { c ->
+        // Una sinopsis por idiomas («English: A young hunter…») no es una lista de nombres, salvo que esté separada como tal.
+        if (!STRONG.containsMatchIn(c) && looksLikeSentence(c)) emptyList() else split(c)
+    }
 
     internal fun split(content: String): List<String> {
         if (content.isBlank()) return emptyList()
         var parts = content.split(STRONG)
         if (parts.size == 1) parts = ambiguous(content, SLASH, minWords = 2)
-        if (parts.size == 1) parts = ambiguous(content, DASH, minWords = 2)
+        // Con « - » solo se parte entre alfabetos distintos: «Obra - Historia paralela» es el título de otra obra, y su
+        // primera parte no puede quedar como nombre de esta.
+        if (parts.size == 1) parts = ambiguous(content, DASH, minWords = Int.MAX_VALUE)
         // Sin otros separadores, la coma separa nombres («A, B, C») solo si de verdad es una lista: tres o más,
         // o nombres en alfabetos distintos («Solo Leveling, 나 혼자만 레벨업»). Con dos trozos del mismo alfabeto puede
         // ser un título con coma («Yes, My Lord»): se guarda entero y, si los dos trozos son largos, también por
@@ -432,7 +437,12 @@ object IdentityScorer {
         }
         // 3. Varias con el mismo título: si solo una tiene además los mismos autores, es esa. M4.2: también si las
         // demás con ese título tienen autores distintos (homónimos de otra gente).
-        if (clean.size > 1 || (clean.size == 1 && otherExact > 0 && rejectedExact == 0)) {
+        // La ampliación exige que las demás solo choquen por autores (no por año o formato: un remake) y que los
+        // autores de esta coincidan en un nombre completo, no solo en un apellido.
+        val homonyms = clean.size == 1 && otherExact > 0 && rejectedExact == 0 &&
+            candidates.filter { it.exactTitle && it.conflict }.all { c -> "Autores distintos" in c.reasons && c.reasons.none { it.startsWith("Otro") } } &&
+            WorkMatcher.authorsStrong(facts.authors, clean.single().entry.authors)
+        if (clean.size > 1 || homonyms) {
             clean.filter { "Mismos autores" in it.reasons }.singleOrNull()?.let {
                 return IdVerdict(IdConfidence.HIGH, it, candidates, "Hay varias con el mismo título; solo esta tiene los mismos autores.", discarded = discarded)
             }

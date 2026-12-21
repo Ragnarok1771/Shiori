@@ -8,6 +8,7 @@ import com.mangamanhwa.app.data.extensions.ExtIds
 import com.mangamanhwa.app.data.local.AppDatabase
 import com.mangamanhwa.app.data.meta.CatalogMatcher
 import com.mangamanhwa.app.data.meta.CatalogQuery
+import com.mangamanhwa.app.data.people.WorkPersonEntity
 import com.mangamanhwa.app.data.calendar.Confidence
 import com.mangamanhwa.app.data.works.RefKind
 import com.mangamanhwa.app.data.works.TitleQueries
@@ -138,7 +139,8 @@ class MalIdentifier(
             if (year == null) year = meta.year
         }
         // M4.2: sin ficha a mano (la fuente no responde tras reiniciar), los autores que se guardaron de ella.
-        if (authors.isEmpty()) authors += repository.people.of(workId).map { it.name }
+        // Sin los de MyAnimeList: un candidato de MyAnimeList no puede confirmarse con sus propios autores.
+        if (authors.isEmpty()) authors += db.workPeopleDao().of(workId).filter { it.source != WorkPersonEntity.SOURCE_MAL }.map { it.name }
         val previous = dao.get(workId)
         val rejected = previous?.rejectedIds.orEmpty() +
             listOfNotNull(db.malLinkDao().get(workId)?.proposedMalId?.takeIf { it < 0 }?.let { -it })
@@ -227,12 +229,13 @@ class MalIdentifier(
         // aprendieron (títulos y número de MyAnimeList) no se guarda.
         // M4.2: de los puentes solo se saltan las consultas que no encontraron nada («mdx:», «mux:»); las que encontraron
         // la obra se repiten porque su número de MyAnimeList no se guarda.
-        val resume = current?.takeIf { it.statusOf.unfinished }?.queriedKeys.orEmpty().mapNotNullTo(LinkedHashSet()) { k ->
+        // Se guarda también la clave «mdx:»/«mux:» original: si no, el siguiente intento la perdería y repetiría la consulta.
+        val resume = current?.takeIf { it.statusOf.unfinished }?.queriedKeys.orEmpty().flatMapTo(LinkedHashSet()) { k ->
             when {
-                k.startsWith("mal:") -> k
-                k.startsWith("mdx:") -> "md:" + k.removePrefix("mdx:")
-                k.startsWith("mux:") -> "mu:" + k.removePrefix("mux:")
-                else -> null
+                k.startsWith("mal:") -> listOf(k)
+                k.startsWith("mdx:") -> listOf(k, "md:" + k.removePrefix("mdx:"))
+                k.startsWith("mux:") -> listOf(k, "mu:" + k.removePrefix("mux:"))
+                else -> emptyList()
             }
         }
         val run = Run(if (force) MANUAL else AUTOMATIC, resume, force)
@@ -240,7 +243,7 @@ class MalIdentifier(
         val earlierDiscarded = if (resume.isEmpty()) emptyList() else current?.diagnosis?.candidates.orEmpty().filter { it.verdict.startsWith("descartada") }
         run.notes += gatherNotes
         if (g.missingDetails) run.bridgeFailed = true
-        if (resume.isNotEmpty()) run.notes += "Se continúa una búsqueda anterior incompleta (${resume.size} consultas ya hechas)."
+        if (resume.isNotEmpty()) run.notes += "Se continúa una búsqueda anterior incompleta (${resume.count { !it.startsWith("md:") && !it.startsWith("mu:") }} consultas ya hechas)."
         if (!online()) {
             return@withLock fail(workId, previous, key, IdStatus.CONNECTION, "Sin conexión a internet: se intentará más tarde.", g, run, emptyList())
         }
@@ -359,7 +362,7 @@ class MalIdentifier(
                 val close = if (exact.isNotEmpty()) emptyList() else found.filter { r ->
                     all(r).any { a -> looseKeys[TitleKeys.loose(a)]?.let { k -> TitleKeys.loose(a).length >= 4 && TitleKeys.markers(a) == TitleKeys.markers(k) } == true }
                 }
-                val confirmed = close.filter { WorkMatcher.authorsAgree(g.authors, it.manga.authors) == true }
+                val confirmed = close.filter { WorkMatcher.authorsStrong(g.authors, it.manga.authors) }
                 val same = exact.ifEmpty { confirmed }
                 run.queries += IdDiagnostic.Query(
                     "MangaDex", t,

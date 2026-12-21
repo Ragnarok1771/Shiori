@@ -248,8 +248,13 @@ class MalSync(
         val entry = client.byId(c.malId) ?: return false
         works.reassign(workId, MalIds.of(c.malId))
         dao.get(c.otherWorkId)?.takeIf { it.malId == c.malId }?.let { dao.upsert(it.copy(malId = 0, malTitle = "", dirty = false)) }
-        dao.upsert(MalLinkEntity(workId, entry.id, entry.title, entry.chaptersRead, System.currentTimeMillis(), dirty = false, account = account))
+        // Con el estado local como ya sincronizado: la próxima sincronización no envía el estado de Shiori como si fuera
+        // un cambio tuyo (si difiere, gana el de MyAnimeList, como en cualquier obra vinculada).
+        val local = db.libraryDao().get(workId)?.status
+        dao.upsert(MalLinkEntity(workId, entry.id, entry.title, entry.chaptersRead, System.currentTimeMillis(), dirty = false, account = account, syncedStatus = local))
         identifier.markLinked(workId, entry)
+        // La otra deja de contar como vinculada en el diagnóstico y no se le vuelve a proponer ese número.
+        identifier.reject(c.otherWorkId, c.malId)
         refreshQueue()
         return true
     }

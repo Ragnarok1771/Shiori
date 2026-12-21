@@ -124,6 +124,20 @@ object WorkMatcher {
     }
 
     /**
+     * M4.2: coincidencia fuerte de autores: un nombre completo igual, en cualquier orden o junto («Kim Jihoon» =
+     * «Jihoon Kim» = «Kim Ji-hoon»). Un apellido compartido («Kim», «Lee») no basta.
+     */
+    fun authorsStrong(a: List<String>, b: List<String>): Boolean {
+        // Las letras del nombre entero, ordenadas: igual sea cual sea el orden o la separación de sus partes.
+        fun whole(name: String) = Normalizer.normalize(name.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+            .split(Regex("[^\\p{L}\\p{N}]+")).filter { p -> p.isNotEmpty() && p !in NOT_NAMES }
+            .joinToString("").takeIf { w -> w.length >= 5 && w.all { it in 'a'..'z' || it in '0'..'9' } }
+            ?.toCharArray()?.sorted()?.joinToString("")
+        val left = a.mapNotNull(::whole).toSet()
+        return b.any { whole(it) in left }
+    }
+
+    /**
      * Partes de los nombres en alfabeto latino (un nombre en coreano y su romanización no se pueden
      * comparar), sin palabras que no son nombres ("Studio", "Desconocido"…).
      */

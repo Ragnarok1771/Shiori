@@ -490,6 +490,20 @@ class MalIdentifyM41Test {
         assertEquals(177452, malOf(w))
     }
 
+    /** Revisión de código M4.2: una consulta de puente sin resultado no se repite en el tercer intento (ni en los siguientes). */
+    @Test fun m42_resumeKeepsBridgeMissesOnEveryAttempt() = runBlocking {
+        val w = add("k8d", "Bridge Miss Kept")
+        searchCode = 429
+        val bridged = (1..3).map {
+            val o = sync.identifier.identify(w, force = true)
+            assertTrue(o.message, o.status.unfinished)
+            o.diagnostic!!.queries.count { it.service == "MangaDex" }
+        }
+        // Solo el primer intento consulta MangaDex; el segundo y el tercero siguen por donde iba.
+        assertTrue(bridged.toString(), bridged[0] > 0)
+        assertEquals(bridged.toString(), listOf(0, 0), bridged.drop(1))
+    }
+
     // ---- M4.2 §1.6 y §1.7: un solo criterio de «vinculada» y conflictos con obras quitadas ----
 
     /** El botón, la revisión y el diagnóstico global cuentan igual; las cifras suman el total; lo inequívoco se repara. */
@@ -543,6 +557,12 @@ class MalIdentifyM41Test {
         assertEquals(4204, db.malLinkDao().get(now)!!.malId)
         assertNull(sync.conflict(now))
         assertTrue(patches.toString(), patches.isEmpty())
+        // Revisión de código M4.2: el estado local cuenta como ya sincronizado (no se enviará después como cambio
+        // tuyo) y la otra obra deja de contar como vinculada (no se le vuelve a proponer ese número).
+        assertEquals(ReadingStatus.READING.name, db.malLinkDao().get(now)!!.syncedStatus)
+        val other = db.malIdentifyDao().get(old)!!
+        assertEquals(IdStatus.NOT_FOUND.name, other.status)
+        assertTrue(4204 in other.rejectedIds)
     }
 
     // ---- M4.2 §2: identificación real de principio a fin, desde descripciones con formatos reales ----
