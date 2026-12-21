@@ -86,6 +86,14 @@ object AltTitleParser {
     private val DASH = Regex("\\s+[-–—]\\s+")
     private val BULLET = Regex("^(?:[-*•·●▪◦>→»+]+|\\d{1,2}[.)])\\s+")
     private val NOT_NAMES = setOf("n/a", "na", "none", "ninguno", "ninguna", "no tiene", "desconocido", "unknown", "updating", "actualizando", "-", "?", "tbd", "...")
+    /**
+     * Un punto tras una palabra seguido de otra frase («…el mal. Luego…»): texto corrido, no un nombre. Las abreviaturas
+     * («Dr. Stone», «Mr. Villain») y los «!» o «?» de un título («Hello! Pretty») no cuentan.
+     */
+    private val MID_SENTENCE = Regex("\\p{Ll}{3,}\\.\\s+\\p{Lu}|。\\s*\\S")
+    private val SENTENCE_END = Regex("[.!?。！？]\"?$")
+    private val CONJUNCTION = Regex("^(?:and|or|but|then|y|e|o|u|pero|luego|después|despues|mientras)\\s", RegexOption.IGNORE_CASE)
+    private const val LIST_ITEM_WORDS = 14
     private const val MAX = 40
     private const val MAX_BLOCK_LINES = 40
 
@@ -101,7 +109,8 @@ object AltTitleParser {
             if (header != null) {
                 val inline = names(header)
                 found += inline
-                i = block(lines, i + 1, plainAllowed = inline.isEmpty(), found)
+                // M4.3: también «Alt names: A» con los demás debajo (sin línea en blanco entre medias).
+                i = block(lines, i + 1, afterInline = inline.isNotEmpty(), found)
                 continue
             }
             INLINE.find(line)?.let { found += names(it.groupValues[1]) }
@@ -120,18 +129,20 @@ object AltTitleParser {
     private fun header(line: String): String? {
         val m = HEADER.find(line) ?: return null
         val rest = m.groupValues[2]
-        return rest.takeIf { (m.groupValues[1].isNotEmpty() || names(it).isEmpty()) && !looksLikeSentence(it) }
+        // M4.3: una lista separada como tal («A · B · C / D») no es una frase por larga que sea; la longitud solo
+        // decide en un texto sin separadores de lista.
+        return rest.takeIf { (m.groupValues[1].isNotEmpty() || names(it).isEmpty()) && (isList(it) || !looksLikeSentence(it)) }
     }
 
     /** Las líneas de nombres debajo de una etiqueta; devuelve dónde sigue la lectura. */
-    private fun block(lines: List<String>, start: Int, plainAllowed: Boolean, out: MutableList<String>): Int {
+    private fun block(lines: List<String>, start: Int, afterInline: Boolean, out: MutableList<String>): Int {
         var j = start
         var seen = 0
         while (j < lines.size && j < start + MAX_BLOCK_LINES) {
             val line = lines[j]
             if (line.isBlank()) {
                 // Una línea en blanco justo después de la etiqueta se tolera; después, termina la lista.
-                if (seen == 0 && plainAllowed) { j++; continue } else break
+                if (seen == 0 && !afterInline) { j++; continue } else break
             }
             if (FIELD.containsMatchIn(line) && LANG_LINE.find(line) == null) break
             if (header(line) != null) break
@@ -139,7 +150,10 @@ object AltTitleParser {
             val bullet = BULLET.containsMatchIn(line)
             when {
                 lang != null -> out += names(lang.groupValues[1])
-                bullet || plainAllowed -> if (looksLikeSentence(line)) break else out += names(line)
+                isList(line) -> out += names(line)
+                bullet || !afterInline -> if (looksLikeSentence(line)) break else out += names(line)
+                // Tras «Etiqueta: A», una línea suelta solo sigue la lista si no tiene forma de frase.
+                !looksLikeSentence(line) && !SENTENCE_END.containsMatchIn(line) -> out += names(line)
                 else -> break
             }
             seen++
@@ -151,7 +165,20 @@ object AltTitleParser {
     /** Los nombres de un trozo de texto (ya sin etiqueta). */
     private fun names(content: String): List<String> = content.trim().let { c ->
         // Una sinopsis por idiomas («English: A young hunter…») no es una lista de nombres, salvo que esté separada como tal.
-        if (!STRONG.containsMatchIn(c) && looksLikeSentence(c)) emptyList() else split(c)
+        if (!isList(c) && looksLikeSentence(c)) emptyList() else split(c)
+    }
+
+    /**
+     * M4.3: el texto es una lista de nombres por su forma, no por su longitud: separadores fuertes («·», «|», «;», « / »…)
+     * o tres o más trozos separados por comas, ninguno con forma de frase, sin puntos de frase entre medias.
+     */
+    private fun isList(text: String): Boolean {
+        if (STRONG.containsMatchIn(text)) return true
+        val pieces = text.split(Regex(",\\s+")).filter { it.isNotBlank() }
+        // «…, gains power, and rises to the top.» es una frase con comas: conjunciones entre los trozos o punto final.
+        return pieces.size >= 3 && !MID_SENTENCE.containsMatchIn(text) && !SENTENCE_END.containsMatchIn(text.trim()) &&
+            pieces.drop(1).none { CONJUNCTION.containsMatchIn(it.trim()) } &&
+            pieces.all { p -> p.split(Regex("\\s+")).count { it.isNotBlank() } <= LIST_ITEM_WORDS }
     }
 
     internal fun split(content: String): List<String> {
@@ -174,7 +201,9 @@ object AltTitleParser {
                 else -> listOf(content)
             }
         }
-        return parts.map(::tidy).filter(::acceptable)
+        // Cada nombre se valida por separado; dentro de una lista, un título largo no es una frase por su longitud.
+        val list = parts.size > 1
+        return parts.map(::tidy).filter { acceptable(it, list) }
     }
 
     /** Un separador que también aparece dentro de títulos («Fate/Zero», «Re:Zero - Kara…»): solo parte si los trozos son nombres completos. */
@@ -196,9 +225,10 @@ object AltTitleParser {
         return t.trim('"', '“', '”', '«', '»', '\'', '‘', '’', '「', '」', '『', '』', '.', ',', ';', ':', '*', '_', ' ').trim()
     }
 
-    private fun acceptable(p: String): Boolean =
+    private fun acceptable(p: String, inList: Boolean = false): Boolean =
         p.length in 2..150 && p.count { it.isLetterOrDigit() } >= 2 && "://" !in p && "www." !in p.lowercase() &&
-            p.lowercase() !in NOT_NAMES && !looksLikeSentence(p) && !ONLY_LANGUAGE.matches(p)
+            p.lowercase() !in NOT_NAMES && !ONLY_LANGUAGE.matches(p) &&
+            (if (inList) !MID_SENTENCE.containsMatchIn(p) else !looksLikeSentence(p))
 
     /** Una frase de la sinopsis, no un nombre: muchas palabras, o termina en punto con bastantes. */
     private fun looksLikeSentence(text: String): Boolean {
