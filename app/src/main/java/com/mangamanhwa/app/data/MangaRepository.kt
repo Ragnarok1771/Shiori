@@ -617,7 +617,11 @@ class MangaRepository(
                 }
         }
 
-        override suspend fun mangaDex(workId: String, broad: Boolean): List<com.mangamanhwa.app.data.covers.CoverCandidate> {
+        override suspend fun mangaDex(workId: String, broad: Boolean): List<com.mangamanhwa.app.data.covers.CoverCandidate> = mangaDex(workId, broad, wide = false)
+
+        override suspend fun mangaDexWide(workId: String) = mangaDex(workId, broad = true, wide = true)
+
+        private suspend fun mangaDex(workId: String, broad: Boolean, wide: Boolean): List<com.mangamanhwa.app.data.covers.CoverCandidate> {
             val malId = confirmedMal(workId)
             val out = ArrayList<com.mangamanhwa.app.data.covers.CoverCandidate>()
             // Lo que ya se sabe de la fuente activa (su obra en MangaDex), si es la misma según MyAnimeList.
@@ -627,12 +631,48 @@ class MangaRepository(
                     out += com.mangamanhwa.app.data.covers.CoverCandidate(url, com.mangamanhwa.app.data.covers.CoverOrigin.MANGADEX, null, "MangaDex")
                 }
             }
-            if (malId == null && !broad) return out
-            val title = db.libraryDao().get(workId)?.title ?: works.work(workId)?.title ?: return out
-            val hits = runCatching { api.lookup(title, 5) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault(emptyList())
+            val entry = db.libraryDao().get(workId)
+            val title = entry?.title ?: works.work(workId)?.title ?: return out
+            // M4.1 §6: todos los títulos conocidos (también sin MyAnimeList): los de la obra, los de MyAnimeList si
+            // está confirmado y los de la ficha de la fuente activa. Primero los no españoles (MangaDex los tiene mejor).
+            val titles = buildList {
+                add(title)
+                runCatching { db.workTitleDao().of(workId) }.getOrDefault(emptyList()).mapTo(this) { it.title }
+                malId?.let { id -> runCatching { db.malMetaDao().get(id) }.getOrNull() }?.let { add(it.title); addAll(it.altTitleList) }
+                entry?.sourceId?.let { cachedDetails(it) }?.let { add(it.title); addAll(it.altTitles) }
+            }.filter { it.count(Char::isLetterOrDigit) >= 2 }.distinctBy { com.mangamanhwa.app.ui.explore.normalizeTitle(it) }
+            val queries = titles.sortedBy { if (com.mangamanhwa.app.data.mal.TitleKeys.looksSpanish(it)) 1 else 0 }.take(if (wide) 8 else if (broad) 4 else 2)
             val norm = com.mangamanhwa.app.ui.explore.normalizeTitle(title)
-            hits.mapNotNullTo(out) { hit -> com.mangamanhwa.app.data.covers.CoverCompat.mangaDex(hit.manga, malId, norm, broad, ASIAN_ORIGINS) }
-            return out
+            val others = titles.mapTo(HashSet()) { com.mangamanhwa.app.ui.explore.normalizeTitle(it) }
+            var failure: Exception? = null
+            var answered = false
+            for (q in queries) {
+                val hits = try {
+                    api.lookup(q, if (wide) 10 else 5).also { answered = true }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failure = e
+                    continue
+                }
+                hits.mapNotNullTo(out) { hit ->
+                    com.mangamanhwa.app.data.covers.CoverCompat.mangaDex(hit.manga, malId, norm, broad, ASIAN_ORIGINS, others, entry?.originalLanguage)
+                }
+                if (!broad && out.isNotEmpty()) break
+            }
+            // Ninguna consulta respondió: el selector dice que MangaDex no se pudo consultar (no «sin portadas»).
+            if (!answered && failure != null && out.isEmpty()) throw failure!!
+            return out.distinctBy { it.url }
+        }
+
+        override suspend fun identityNote(workId: String): String? {
+            if (confirmedMal(workId) != null) return null
+            val status = runCatching { db.malIdentifyDao().get(workId) }.getOrNull()?.statusOf ?: return null
+            return if (status.needsChoice || status == com.mangamanhwa.app.data.mal.IdStatus.CONFLICT) {
+                "Identidad con MyAnimeList por confirmar: su portada se ofrecerá cuando confirmes la obra (ficha › MyAnimeList)."
+            } else {
+                null
+            }
         }
     }
 

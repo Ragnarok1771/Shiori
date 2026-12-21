@@ -28,6 +28,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +45,7 @@ internal const val COVER_TAG = "detail-cover"
 internal const val COVER_SHEET_TAG = "cover-sheet"
 internal const val COVER_OPTION_TAG = "cover-option"
 internal const val COVER_AUTO_TAG = "cover-automatic"
+internal const val COVER_RETRY_TAG = "cover-retry"
 
 /**
  * «Portada…» (M4 §5): las portadas compatibles encontradas, cada una con su procedencia, para elegir una.
@@ -60,6 +63,7 @@ internal fun CoverChooser(
     onChoose: (CoverCandidate) -> Unit,
     onAutomatic: () -> Unit,
     onDismiss: () -> Unit,
+    onRetry: () -> Unit = {},
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag(COVER_SHEET_TAG)) {
         Column(Modifier.padding(horizontal = 20.dp)) {
@@ -77,9 +81,15 @@ internal fun CoverChooser(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (manual) {
-                TextButton(onClick = onAutomatic, enabled = !searching, modifier = Modifier.testTag(COVER_AUTO_TAG)) {
-                    Text("Volver a la portada automática")
+            Row {
+                if (manual) {
+                    TextButton(onClick = onAutomatic, enabled = !searching, modifier = Modifier.testTag(COVER_AUTO_TAG)) {
+                        Text("Volver a la portada automática")
+                    }
+                }
+                // M4.1 §6: búsqueda manual más amplia (más títulos y resultados). No cambia la portada elegida.
+                TextButton(onClick = onRetry, enabled = !searching, modifier = Modifier.testTag(COVER_RETRY_TAG)) {
+                    Text("Volver a buscar portadas")
                 }
             }
             if (searching) {
@@ -110,6 +120,7 @@ internal fun CoverChooser(
 
 @Composable
 private fun CoverOption(c: CoverCandidate, selected: Boolean, onClick: () -> Unit) {
+    var broken by androidx.compose.runtime.saveable.rememberSaveable(c.url) { androidx.compose.runtime.mutableStateOf(false) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -135,13 +146,19 @@ private fun CoverOption(c: CoverCandidate, selected: Boolean, onClick: () -> Uni
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
             )
-            AsyncImage(model = c.url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            AsyncImage(
+                model = c.url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                onError = { broken = true }, onSuccess = { broken = false },
+            )
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(originText(c), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             c.note?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (broken) {
+                Text("No se pudo cargar esta imagen (portada inaccesible)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             if (selected) {
                 Text("La que se ve ahora", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)

@@ -639,6 +639,7 @@ fun DetailScreen(
             onChoose = viewModel::chooseCover,
             onAutomatic = viewModel::automaticCover,
             onDismiss = viewModel::closeCovers,
+            onRetry = { viewModel.openCovers(wider = true) },
         )
     }
     if (showStatusSheet) {

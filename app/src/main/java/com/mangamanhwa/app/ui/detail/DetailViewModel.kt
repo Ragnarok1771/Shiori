@@ -450,22 +450,17 @@ class DetailViewModel(
         ?: state.value.manga?.let { m -> runCatching { repository.works.ensure(m.id, m.title, m.coverUrl, m.originalLanguage) }.getOrNull() }
 
     /** Abre «Portada…» y busca las posibles (la actual, la de la fuente, MyAnimeList, otras fuentes vinculadas, MangaDex). */
-    fun openCovers() {
-        remote.update { it.copy(coverCandidates = emptyList(), coverSearching = true, coverNotice = null) }
+    fun openCovers(wider: Boolean = false) {
+        remote.update { it.copy(coverCandidates = it.coverCandidates.orEmpty().takeIf { wider }.orEmpty(), coverSearching = true, coverNotice = null) }
         viewModelScope.launch {
             val workId = coverWorkId()
-            val found = workId?.let { runCatching { repository.covers.candidates(it) }.getOrNull() }
+            val found = workId?.let { runCatching { repository.covers.candidates(it, wider) }.getOrNull() }
             remote.update { s ->
                 if (s.coverCandidates == null) return@update s
                 s.copy(
-                    coverCandidates = found.orEmpty(),
+                    coverCandidates = found?.candidates.orEmpty(),
                     coverSearching = false,
-                    coverNotice = when {
-                        workId == null -> "No se pudo identificar la obra."
-                        found == null -> "No se pudieron consultar las fuentes. Prueba más tarde."
-                        found.isEmpty() -> "No se ha encontrado ninguna portada compatible."
-                        else -> null
-                    },
+                    coverNotice = coverNotice(workId != null, found),
                 )
             }
         }
@@ -1451,4 +1446,17 @@ internal fun mergeCredits(
         else out[i] = out[i].copy(role = out[i].role.merge(c.role), personId = out[i].personId ?: c.personId)
     }
     return out
+}
+
+/**
+ * M4.1 §6: lo que dice el selector de portadas. Distingue no encontrar ninguna compatible de no haber podido buscar
+ * (sin conexión, catálogo inaccesible, búsqueda sin terminar) y de una identidad por confirmar.
+ */
+internal fun coverNotice(identified: Boolean, found: com.mangamanhwa.app.data.covers.CoverSearch?): String? = when {
+    !identified -> "No se pudo identificar la obra."
+    found == null -> "La búsqueda no se completó. Prueba «Volver a buscar portadas»."
+    found.problems.isEmpty() && found.candidates.isEmpty() -> "No hay portadas compatibles en las fuentes consultadas."
+    found.problems.isEmpty() -> null
+    else -> (if (found.candidates.isEmpty()) "No se encontró ninguna portada, pero no se pudo buscar en todo:\n" else "") +
+        found.problems.joinToString("\n") { "· $it" }
 }

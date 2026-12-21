@@ -219,6 +219,13 @@ object CoverErrors {
         return CoverCheck.INVALID
     }
 
+    /** Un corte de red (sin respuesta del servidor), no un error del catálogo (HTTP 4xx/5xx u otro). */
+    fun connection(error: Throwable): Boolean {
+        val chain = generateSequence(error) { it.cause.takeIf { c -> c !== it } }.take(8).toList()
+        return chain.none { httpCode(it) != null || Regex("\\b[45]\\d\\d\\b").containsMatchIn(it.message.orEmpty()) } &&
+            chain.any { it is java.io.IOException }
+    }
+
     /** El código HTTP de una excepción de Coil, OkHttp o las extensiones (sin depender de sus clases). */
     private fun httpCode(t: Throwable): Int? {
         if (!t.javaClass.simpleName.contains("HttpException")) return null
@@ -249,7 +256,19 @@ interface CoverSources {
     suspend fun mal(workId: String): CoverCandidate?
     suspend fun linked(workId: String): List<CoverCandidate>
     suspend fun mangaDex(workId: String, broad: Boolean): List<CoverCandidate>
+
+    /** «Volver a buscar portadas» (M4.1 §6): más títulos y más resultados que la búsqueda normal. Por defecto, la normal. */
+    suspend fun mangaDexWide(workId: String): List<CoverCandidate> = mangaDex(workId, broad = true)
+
+    /** M4.1 §6: por qué no se ofrece la portada de MyAnimeList (p. ej. identidad por confirmar); null = nada que decir. */
+    suspend fun identityNote(workId: String): String? = null
 }
+
+/**
+ * M4.1 §6: lo encontrado al buscar portadas para elegir a mano y lo que no se pudo consultar (error de conexión,
+ * catálogo inaccesible, búsqueda sin terminar, identidad por confirmar), para que el selector diga cada cosa.
+ */
+data class CoverSearch(val candidates: List<CoverCandidate>, val problems: List<String>)
 
 /** Cómo terminó una búsqueda automática de portada. */
 enum class CoverOutcome { KEPT_MANUAL, KEPT, CHANGED, NONE, OFFLINE }
@@ -452,32 +471,41 @@ class CoverResolver(
 
     /**
      * Todas las portadas posibles de la obra, para elegir a mano (M4 §5): la actual y las de cada fuente,
-     * sin repetir. Incluye resultados de MangaDex con el mismo título (avisando de comprobarlos).
+     * sin repetir. Incluye resultados de MangaDex con el mismo título (avisando de comprobarlos). M4.1 §6: dice
+     * también qué fuente no se pudo consultar y por qué (no es lo mismo que «no hay portadas»).
      */
-    suspend fun candidates(workId: String): List<CoverCandidate> {
+    suspend fun candidates(workId: String, wider: Boolean = false): CoverSearch {
         val out = LinkedHashMap<String, CoverCandidate>()
+        val problems = ArrayList<String>()
         val row = dao.get(workId)
         shown(workId)?.takeIf { CoverUrls.usable(it) }?.let { url ->
             out[url] = CoverCandidate(url, row?.originKind ?: CoverOrigin.STORED, row?.originRef)
         }
-        val steps: List<suspend () -> List<CoverCandidate>> = listOf(
-            { listOfNotNull(sources.active(workId)) },
-            { sources.activeAlternatives(workId) },
-            { listOfNotNull(sources.mal(workId)) },
-            { sources.linked(workId) },
-            { sources.mangaDex(workId, broad = true) },
+        if (!online()) return CoverSearch(out.values.toList(), listOf("Sin conexión: no se pudo buscar en las fuentes."))
+        runCatching { sources.identityNote(workId) }.getOrNull()?.let(problems::add)
+        val steps: List<Pair<String, suspend () -> List<CoverCandidate>>> = listOf(
+            "Fuente de lectura" to { listOfNotNull(sources.active(workId)) },
+            "Otras imágenes de la fuente de lectura" to { sources.activeAlternatives(workId) },
+            "MyAnimeList" to { listOfNotNull(sources.mal(workId)) },
+            "Otras fuentes vinculadas" to { sources.linked(workId) },
+            "MangaDex" to { if (wider) sources.mangaDexWide(workId) else sources.mangaDex(workId, broad = true) },
         )
-        for (step in steps) {
+        for ((name, step) in steps) {
+            lookups++
             val list = try {
-                lookup { step() }
+                withTimeoutOrNull(STEP_TIMEOUT_MS) { step() } ?: run {
+                    problems += "$name: la búsqueda no terminó a tiempo."
+                    emptyList()
+                }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                problems += "$name: " + if (CoverErrors.connection(e)) "error de conexión." else "catálogo inaccesible (${e.message?.take(80) ?: e.javaClass.simpleName})."
                 emptyList()
             }
             list.filter { CoverUrls.usable(it.url) }.forEach { c -> out.putIfAbsent(c.url, c) }
         }
-        return out.values.toList()
+        return CoverSearch(out.values.toList(), problems)
     }
 
     /** El usuario elige [candidate]: queda como suya y nada automático la cambia (M4 §5). */
@@ -541,14 +569,29 @@ object CoverCompat {
      * con el mismo número de MyAnimeList, sí; con solo el mismo título, únicamente si se piden todas ([broad]) y
      * avisando de comprobarlo; en cualquier otro caso, no.
      */
-    fun mangaDex(m: com.mangamanhwa.app.data.Manga, malId: Int?, norm: String, broad: Boolean, asianOrigins: Set<String>): CoverCandidate? {
+    fun mangaDex(
+        m: com.mangamanhwa.app.data.Manga,
+        malId: Int?,
+        norm: String,
+        broad: Boolean,
+        asianOrigins: Set<String>,
+        /** M4.1 §6: los demás títulos conocidos de la obra (normalizados), en cualquier idioma. */
+        others: Set<String> = emptySet(),
+        /** Idioma original de la obra si se sabe: con él, un título igual basta aunque no haya MyAnimeList. */
+        workLang: String? = null,
+    ): CoverCandidate? {
         val url = m.coverUrl?.takeIf { CoverUrls.usable(it) } ?: return null
         if (malId != null && m.malId != null && m.malId != malId) return null
         if (com.mangamanhwa.app.data.works.Editions.isNovel(m.title)) return null
         if (m.originalLanguage != null && m.originalLanguage !in asianOrigins) return null
+        val names = others + norm
+        val same = (listOf(m.title) + m.altTitles).firstOrNull { com.mangamanhwa.app.ui.explore.normalizeTitle(it) in names }
         return when {
             malId != null && m.malId == malId -> CoverCandidate(url, CoverOrigin.MANGADEX, m.id, "MangaDex")
-            broad && com.mangamanhwa.app.ui.explore.normalizeTitle(m.title) == norm ->
+            // Sin MyAnimeList (o sin su número en MangaDex): mismo título y mismo idioma original.
+            same != null && workLang != null && m.originalLanguage == workLang ->
+                CoverCandidate(url, CoverOrigin.MANGADEX, m.id, "MangaDex", note = "Coincide «$same» y el idioma original")
+            broad && same != null ->
                 CoverCandidate(url, CoverOrigin.MANGADEX, m.id, "MangaDex", note = "Mismo título en MangaDex: comprueba que es la misma obra")
             else -> null
         }
