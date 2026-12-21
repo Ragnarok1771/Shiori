@@ -227,18 +227,29 @@ class CalendarEligibilityM4Test {
         if (disputed.pub == PubStatus.DISPUTED) {
             assertTrue(disputed.inclusion.review)
             assertEquals(CheckLevel.REDUCED, disputed.inclusion.level)
-            assertEquals(listOf("w:e8b"), calendar(disputed).group("Estado por confirmar"))
+            // M4.2 §4.1 (cambio de regla): con un ritmo fiable y vivo conserva su día aunque el estado esté por confirmar.
+            assertTrue(disputed.keepsDay)
+            assertTrue("w:e8b" in calendar(disputed).dayIds())
+            val quiet = TrackedWork.build(
+                entry("w:e8b"), tracking("w:e8b").copy(lastRelease = now - 60 * 86_400_000L), "finished", now, false, prefs, today, listOf(mu(PubStatus.ONGOING, now)),
+            )
+            assertEquals(listOf("w:e8b"), calendar(quiet).group("Estado por confirmar"))
         } else {
             // Si la resolución da prioridad a uno (fiable y más reciente), se aplica sin inventar nada.
             assertTrue(disputed.pub == PubStatus.FINISHED || disputed.pub == PubStatus.ONGOING)
         }
-        // «Terminada» solo según la extensión de lectura (que a menudo indica el fin de su traducción): sin confirmar,
-        // aparte, aunque tenga ritmo (no se mezcla con las que siguen).
+        // «Terminada» solo según la extensión de lectura (que a menudo indica el fin de su traducción): sin confirmar.
+        // M4.2 §4.1 (cambio de regla): con un ritmo fiable y vivo conserva su día; sin él, aparte (sin fecha inventada).
         val sourceOnly = work("w:e8c", source = PubStatus.FINISHED)
         assertEquals(PubStatus.FINISHED, sourceOnly.pub)
         assertTrue(sourceOnly.inclusion.included)
         assertTrue(sourceOnly.inclusion.review)
-        assertEquals(listOf("w:e8c"), calendar(sourceOnly).group("Estado por confirmar"))
+        assertTrue("w:e8c" in calendar(sourceOnly).dayIds())
+        val stale = TrackedWork.build(
+            entry("w:e8c"), tracking("w:e8c", PubStatus.FINISHED).copy(lastRelease = now - 60 * 86_400_000L), null, null, false, prefs, today,
+        )
+        assertEquals(null, stale.next)
+        assertEquals(listOf("w:e8c"), calendar(stale).group("Estado por confirmar"))
         // Una corrección manual manda.
         val manual = TrackedWork.build(entry("w:e8d"), tracking("w:e8d", manual = PubStatus.ONGOING), "finished", now, false, prefs, today)
         assertTrue(manual.inclusion.included)

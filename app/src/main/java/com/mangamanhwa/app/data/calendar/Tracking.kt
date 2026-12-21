@@ -144,6 +144,14 @@ enum class Frequency(val label: String) {
     /** Tiene días concretos (cada semana o cada dos). */
     val hasDays: Boolean get() = this == WEEKLY || this == BIWEEKLY || this == MULTI_WEEKLY
 
+    /** Días entre publicaciones; null si no hay ritmo. */
+    fun periodDays(): Int? = when (this) {
+        WEEKLY, MULTI_WEEKLY -> 7
+        BIWEEKLY -> 14
+        MONTHLY -> 31
+        else -> null
+    }
+
     companion object {
         fun from(name: String?): Frequency = entries.firstOrNull { it.name == name } ?: UNKNOWN
 

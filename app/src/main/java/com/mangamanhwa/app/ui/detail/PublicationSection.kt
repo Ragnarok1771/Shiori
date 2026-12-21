@@ -53,7 +53,7 @@ fun publicationSummary(work: TrackedWork): String = when {
     !work.inclusion.included && work.pub.ended -> work.pub.label
     !work.inclusion.included -> "No se sigue"
     // Como en el Calendario: estado desconocido pero con ritmo real de capítulos se queda en su día (M4.1 §5: misma etiqueta).
-    work.inclusion.review && !(work.pub == PubStatus.UNKNOWN && work.next != null) -> "Estado por confirmar"
+    work.inclusion.review && !work.keepsDay -> "Estado por confirmar"
     work.pub.paused -> work.pub.label
     work.next != null && work.frequency.hasDays && work.days.isNotEmpty() ->
         work.frequency.label + " · " + work.days.sorted().joinToString(", ") { PublicationPattern.dayName(it) } + kindSuffix(work) + confirmSuffix(work)

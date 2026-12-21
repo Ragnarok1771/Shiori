@@ -145,11 +145,20 @@ class CalendarM41Test {
         )
         // Biblioteca y colecciones inteligentes.
         assertEquals(PubStatus.UNKNOWN, tracker.pubStatuses(listOf(tracking), emptyList(), emptyList())["w:l1"])
-        // Ficha y Calendario: fuera de los días, en «Estado por confirmar».
+        // M4.2 §4.1 (cambio de regla): con un ritmo fiable y vivo (confianza alta, último capítulo hace 5 días) conserva
+        // su día en la ficha y el Calendario, aunque el estado siga por confirmar.
         val w = TrackedWork.build(entry("w:l1"), tracking, null, null, false, prefs, today)
-        assertEquals("Estado por confirmar", publicationSummary(w))
-        val state = CalendarViewModel.build(listOf(w), prefs, today)
+        assertTrue(w.keepsDay)
+        assertTrue(publicationSummary(w), publicationSummary(w).endsWith("· estado por confirmar"))
+        val kept = CalendarViewModel.build(listOf(w), prefs, today)
+        assertTrue(kept.weeks.values.flatten().any { d -> d.items.any { it.work.workId == "w:l1" } })
+        assertTrue(kept.others.none { g -> g.items.any { it.first.workId == "w:l1" } })
+        // Sin ritmo vivo (nada en 60 días): fuera de los días, en «Estado por confirmar» (no se inventa una fecha).
+        val quiet = TrackedWork.build(entry("w:l1"), tracking.copy(lastRelease = System.currentTimeMillis() - 60 * day), null, null, false, prefs, today)
+        assertEquals("Estado por confirmar", publicationSummary(quiet))
+        val state = CalendarViewModel.build(listOf(quiet), prefs, today)
         assertTrue(state.others.first { it.title == "Estado por confirmar" }.items.any { it.first.workId == "w:l1" })
+        assertFalse(state.weeks.values.flatten().any { d -> d.items.any { it.work.workId == "w:l1" } })
         // Confirmada por MyAnimeList: «Finalizada» en todas partes y fuera del Calendario y de «Otros».
         val malRow = com.mangamanhwa.app.data.works.MalStatusRow("w:l1", 0, 1L, "finished", 1L)
         assertEquals(PubStatus.FINISHED, tracker.pubStatuses(listOf(tracking), listOf(malRow), emptyList())["w:l1"])
@@ -169,5 +178,56 @@ class CalendarM41Test {
         db.workDao().upsertRef(WorkRefEntity(ref = "mal:4242", workId = "w:m1", provider = "mal", kind = "mal", addedAt = 1L))
         val next = withTimeout(5_000) { tracker.observeChanges().first { it != first } }
         assertNotEquals(first, next)
+    }
+
+    // ---- M4.2 §4.1 ----
+
+    private fun weekly(id: String, confidence: String, lastDaysAgo: Long, status: String? = null) = WorkTrackingEntity(
+        id, sourceStatus = status, sourceOrigin = Origin.SOURCE.name, sourceStatusAt = 1L,
+        frequency = "WEEKLY", days = DayBits.of(listOf(today.plusDays(2).dayOfWeek)), confidence = confidence, samples = 8,
+        scheduleReason = "8 publicaciones", lastRelease = System.currentTimeMillis() - lastDaysAgo * day, computedAt = 1L,
+    )
+
+    /** Catálogos en desacuerdo: el ritmo de confianza alta conserva el día; uno de confianza media va a «Estado por confirmar». */
+    @Test fun m42_disputedStatusKeepsOnlyAReliableDay() {
+        val mu = com.mangamanhwa.app.data.calendar.StatusClaim(Origin.MANGAUPDATES, PubStatus.ONGOING, Confidence.HIGH)
+        val w = TrackedWork.build(entry("w:d1"), weekly("w:d1", "HIGH", 4), "finished", 1L, false, prefs, today, listOf(mu))
+        assertEquals(PubStatus.DISPUTED, w.pub)
+        assertTrue(w.keepsDay)
+        assertTrue(CalendarViewModel.build(listOf(w), prefs, today).weeks.values.flatten().any { d -> d.items.any { it.work.workId == "w:d1" } })
+        val medium = TrackedWork.build(entry("w:d2"), weekly("w:d2", "MEDIUM", 4), "finished", 1L, false, prefs, today, listOf(mu))
+        assertFalse(medium.keepsDay)
+        val state = CalendarViewModel.build(listOf(medium), prefs, today)
+        assertTrue(state.others.first { it.title == "Estado por confirmar" }.items.any { it.first.workId == "w:d2" })
+        assertTrue(medium.noDay(prefs.showEstimated)!!.first.contains("contradicen"))
+    }
+
+    /** Terminada confirmada por MyAnimeList: fuera aunque tenga un ritmo fiable; en hiatus, en su apartado sin fecha. */
+    @Test fun m42_confirmedEndAndHiatusNeverGetADay() {
+        val done = TrackedWork.build(entry("w:f1"), weekly("w:f1", "HIGH", 3), "finished", 1L, false, prefs, today)
+        assertEquals(null, done.next)
+        assertFalse(done.inclusion.included)
+        val paused = TrackedWork.build(entry("w:h1"), weekly("w:h1", "HIGH", 3), "on_hiatus", 1L, false, prefs, today)
+        assertEquals(null, paused.next)
+        val state = CalendarViewModel.build(listOf(done, paused), prefs, today)
+        assertTrue(state.others.first { it.title == "En pausa o entre temporadas" }.items.any { it.first.workId == "w:h1" })
+        assertTrue(state.others.none { g -> g.items.any { it.first.workId == "w:f1" } })
+        assertTrue(paused.noDay(prefs.showEstimated)!!.first.contains("no se inventa"))
+    }
+
+    /** «Sin día fijo» dice por qué y qué falta; con día no hay motivo. */
+    @Test fun m42_noDayExplainsWhatIsMissing() {
+        val irregular = TrackedWork.build(entry("w:i1"), weekly("w:i1", "LOW", 3, "ongoing").copy(frequency = "IRREGULAR", days = 0), null, null, false, prefs, today)
+        val (why, missing) = irregular.noDay(prefs.showEstimated)!!
+        assertTrue(why, why.contains("irregulares"))
+        assertTrue(missing, missing.contains("ritmo estable"))
+        val few = TrackedWork.build(entry("w:u1"), WorkTrackingEntity("w:u1", sourceStatus = "ongoing", sourceOrigin = Origin.SOURCE.name, scheduleReason = "Solo hay 1 publicación: no basta para fijar un día.", computedAt = 1L), null, null, false, prefs, today)
+        assertTrue(few.noDay(prefs.showEstimated)!!.second.contains("Revisar programación"))
+        val fine = TrackedWork.build(entry("w:ok"), weekly("w:ok", "HIGH", 3), "currently_publishing", 1L, false, prefs, today)
+        assertEquals(null, fine.noDay(prefs.showEstimated))
+        val calendar = CalendarViewModel.build(listOf(irregular, few, fine), prefs, today)
+        val noDay = calendar.others.first { it.title == "Sin día fijo" }.items.toMap()
+        assertTrue(noDay.keys.map { it.workId }.containsAll(listOf("w:i1", "w:u1")))
+        assertEquals("Publica a intervalos irregulares", noDay.entries.first { it.key.workId == "w:i1" }.value)
     }
 }

@@ -45,6 +45,8 @@ data class TrackedWork(
     val pubNote: String? = null,
     /** El último cambio o pérdida del ritmo (ver [WorkTrackingEntity.scheduleChange]). */
     val scheduleChange: String? = null,
+    /** Ritmo puesto a mano, o de confianza alta con la última publicación dentro de tres periodos. */
+    val liveRhythm: Boolean = false,
 ) {
     val workId: String get() = entry.mangaId
 
@@ -53,6 +55,30 @@ data class TrackedWork(
 
     /** Tiene una fecha que mostrar en los días del Calendario. */
     val scheduled: Boolean get() = next != null
+
+    /**
+     * M4.2 §4.1: con el estado por confirmar se queda en su día si hay un ritmo real de capítulos (estado
+     * desconocido) o fiable y vivo ([liveRhythm]). Mismo criterio en el Calendario y la ficha.
+     */
+    val keepsDay: Boolean get() = next != null && (!inclusion.review || pub == PubStatus.UNKNOWN || liveRhythm)
+
+    /**
+     * M4.2 §4.1: por qué no tiene día fijo y qué falta para tenerlo (Calendario y diagnóstico); null si lo tiene.
+     * Nunca propone una fecha: solo dice qué dato falta.
+     */
+    fun noDay(showEstimated: Boolean): Pair<String, String>? = when {
+        keepsDay && (showEstimated || confirmed) -> null
+        !checked -> "Aún no se ha revisado" to "la primera revisión (desliza hacia abajo en el Calendario)"
+        !inclusion.included -> "No sale en el Calendario: ${inclusion.reason}" to "nada (se decide por su estado)"
+        keepsDay -> "Fecha estimada oculta en Ajustes" to "más publicaciones el mismo día para confirmarla, o mostrar las estimadas"
+        pub.paused -> "${pub.label}: no se inventa la fecha de vuelta" to "que vuelva a publicar"
+        pub.ended -> "${pub.label} solo según la fuente de lectura, sin un ritmo fiable reciente" to
+            "confirmarlo en un catálogo (vincular con MyAnimeList) o capítulos nuevos con ritmo"
+        pub == PubStatus.DISPUTED -> "Los catálogos se contradicen y el ritmo no es fiable" to "corregir el estado a mano o un ritmo de confianza alta"
+        pub == PubStatus.UPCOMING -> "Pendiente de publicación (aún no ha empezado)" to "el primer capítulo"
+        frequency == Frequency.IRREGULAR -> "Publica a intervalos irregulares" to "un ritmo estable (o ponerlo a mano en la ficha › Publicación)"
+        else -> scheduleReason to "más publicaciones con fecha («Revisar programación» en la ficha › Publicación busca en las fuentes vinculadas)"
+    }
 
     companion object {
         /** Lo que dice el Calendario de una obra, sin tocar la base de datos (para las pruebas). */
@@ -116,8 +142,13 @@ data class TrackedWork(
                 Frequency.MONTHLY -> if (manual) null else 30L
                 else -> null
             }
-            // En hiatus, fuera del Calendario (p. ej. terminada) o terminada sin confirmar: sin próxima fecha (no se inventa).
-            val next = if (pub.paused || !inclusion.included || pub.ended) {
+            // M4.2 §4.1: «terminada» solo según la extensión (suele ser su traducción), pero con un ritmo fiable que sigue
+            // vivo (puesto a mano, o confianza alta y la última publicación dentro de su periodo): conserva su día.
+            val lastAt = tracking?.lastRelease?.let(Instant::ofEpochMilli)?.atZone(ZoneId.systemDefault())?.toLocalDate()
+            val alive = manual || (confidence == Confidence.HIGH && lastAt != null && frequency.periodDays()?.let { !lastAt.plusDays(it * 3L).isBefore(today) } == true)
+            val unconfirmedEnd = pub.ended && !TrackingPolicy.endConfirmed(origin) && alive
+            // En hiatus, fuera del Calendario (p. ej. terminada) o terminada sin confirmar ni ritmo vivo: sin próxima fecha (no se inventa).
+            val next = if (pub.paused || !inclusion.included || (pub.ended && !unconfirmedEnd)) {
                 null
             } else {
                 PublicationPattern.nextDate(frequency, days, reference, gap, today)
@@ -167,6 +198,7 @@ data class TrackedWork(
                 kind = kind,
                 pubNote = resolution.note,
                 scheduleChange = tracking?.scheduleChange,
+                liveRhythm = alive,
             )
         }
     }

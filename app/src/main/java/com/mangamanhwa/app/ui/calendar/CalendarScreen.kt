@@ -273,7 +273,8 @@ class CalendarViewModel(
             // M4: a los días van las que siguen publicándose; las de estado sin confirmar van aparte («Estado por
             // confirmar»), no mezcladas. Excepción: estado desconocido pero con un ritmo real de capítulos (el
             // Calendario muestra cuándo llegan los capítulos a tu fuente): se queda en su día.
-            val active = included.filter { !it.inclusion.review || (it.pub == PubStatus.UNKNOWN && it.next != null) }
+            // M4.2 §4.1: también un ritmo fiable (a mano o confianza alta) con el estado por confirmar.
+            val active = included.filter { !it.inclusion.review || it.keepsDay }
             // Lo estimado se puede ocultar (Ajustes): entonces va a «Sin día fijo» explicando por qué.
             val dated = active.filter { it.next != null && (prefs.showEstimated || it.confirmed) }
             fun publishedOn(w: TrackedWork, date: LocalDate): Boolean =
@@ -307,13 +308,7 @@ class CalendarViewModel(
                     "Sin día fijo",
                     "Se siguen, pero no hay datos suficientes para dar una fecha (o es irregular). En la ficha › " +
                         "Publicación, «Revisar programación» busca más fechas.",
-                    noDay.map { w ->
-                        w to when {
-                            w.next != null && !prefs.showEstimated -> "Fecha estimada oculta en Ajustes"
-                            w.pub == PubStatus.UPCOMING -> "Pendiente de publicación (aún no ha empezado)"
-                            else -> w.scheduleReason
-                        }
-                    },
+                    noDay.map { w -> w to (w.noDay(prefs.showEstimated)?.first ?: w.scheduleReason) },
                 ),
                 CalendarGroup(
                     "Estado por confirmar",

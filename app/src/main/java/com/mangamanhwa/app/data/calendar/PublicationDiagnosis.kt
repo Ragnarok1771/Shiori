@@ -123,6 +123,11 @@ object PublicationDiagnosis {
             }
             appendLine("Próxima fecha prevista: " + (w.next?.let { dateOnly.format(it) + " (${w.kind.badge.lowercase()})" } ?: "sin fecha"))
             if (!input.prefs.showEstimated && !w.confirmed && w.next != null) appendLine("Las fechas estimadas están ocultas en Ajustes.")
+            w.noDay(input.prefs.showEstimated)?.let { (why, missing) ->
+                appendLine("Sin día fijo: $why.")
+                appendLine("Falta: $missing.")
+                appendLine("Se reintenta: " + (input.nextCheck?.let { time(it, zone) } ?: "solo a mano"))
+            }
             appendLine()
             appendLine("— Comprobaciones")
             appendLine("Última comprobación: ${time(w.entry.lastCheckedAt, zone)}")
