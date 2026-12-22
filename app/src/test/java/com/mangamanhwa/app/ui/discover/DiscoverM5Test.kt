@@ -87,13 +87,16 @@ class DiscoverM5Test {
     /** Hace fallar las búsquedas de MangaDex que cumplan esto (como un error 429 o un corte). */
     @Volatile private var failSearch: (okhttp3.HttpUrl) -> Boolean = { false }
 
-    /** Búsquedas del catálogo que llegan (sin contar las fichas pedidas por número, «ids[]», al añadir una obra). */
+    /**
+     * Búsquedas del catálogo como las de Descubrir (sin título). No cuenta lo que la app pide al añadir una obra: su
+     * ficha por número («ids[]») ni la búsqueda por título con que la identifica.
+     */
     private val catalogSearches = java.util.concurrent.atomic.AtomicInteger()
 
     @Before fun setUp() {
         AppContainer.testInterceptor = okhttp3.Interceptor { chain ->
             val url = chain.request().url
-            if (url.encodedPath == "/manga" && url.queryParameterValues("ids[]").isEmpty()) {
+            if (url.encodedPath == "/manga" && url.queryParameterValues("ids[]").isEmpty() && url.queryParameter("title") == null) {
                 if (failSearch(url)) throw java.io.IOException("fallo simulado")
                 catalogSearches.incrementAndGet()
             }
