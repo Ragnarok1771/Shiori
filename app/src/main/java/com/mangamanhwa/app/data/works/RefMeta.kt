@@ -66,17 +66,18 @@ class RefMetaStore(private val db: AppDatabase) {
         if (title.isBlank() && genres.isEmpty()) return
         val previous = dao.get(ref)
         val own = if (mangaDex) WorkFormat.ofOrigin(origin) else FormatClassifier.classify(null, genres)
-        dao.upsert(
-            RefMetaEntity(
-                ref = ref,
-                title = title.ifBlank { previous?.title.orEmpty() },
-                genres = genres.joinToString("|").ifEmpty { previous?.genres.orEmpty() },
-                format = own?.takeIf { it.known }?.name ?: previous?.format,
-                malId = (if (mangaDex) malId else null) ?: previous?.malId,
-                userVerdict = previous?.userVerdict,
-                checkedAt = System.currentTimeMillis(),
-            ),
+        val next = RefMetaEntity(
+            ref = ref,
+            title = title.ifBlank { previous?.title.orEmpty() },
+            genres = genres.joinToString("|").ifEmpty { previous?.genres.orEmpty() },
+            format = own?.takeIf { it.known }?.name ?: previous?.format,
+            malId = (if (mangaDex) malId else null) ?: previous?.malId,
+            userVerdict = previous?.userVerdict,
+            checkedAt = System.currentTimeMillis(),
         )
+        // M5.1 §5.6: sin cambios no se escribe (cada escritura hace que la Biblioteca de debajo se recalcule mientras sube la ficha).
+        if (previous != null && next.copy(checkedAt = previous.checkedAt) == previous) return
+        dao.upsert(next)
     }
 
     /** «Sí es esta obra» / «No es esta obra» dicho por el usuario; null lo quita. No borra nada más. */

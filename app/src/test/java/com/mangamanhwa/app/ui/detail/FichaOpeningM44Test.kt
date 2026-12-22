@@ -156,7 +156,7 @@ class FichaOpeningM44Test {
         val text = o.describe()
         listOf(
             "desde el toque: modelo 30 ms", "primer fotograma", "fin de la subida", "lista ", "(223, lista guardada en el móvil)",
-            "esperó a la subida 90 ms", "capítulos en pantalla", "leer la lista guardada 12 ms",
+            "esperó a la subida 90 ms", "primera fila compuesta", "leer la lista guardada 12 ms",
             "fotogramas en la subida 1 (con tirón 0", "después 1 (con tirón 1, muy lentos 1",
         ).forEach { assertTrue("«$it» en: $text", text.contains(it)) }
         // Sin saber el toque, se dice desde dónde se cuenta.

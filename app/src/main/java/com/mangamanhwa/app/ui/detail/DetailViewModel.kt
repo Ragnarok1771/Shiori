@@ -413,10 +413,16 @@ class DetailViewModel(
             val stop = runCatching { repository.watchWrites(opening::wrote) }.getOrNull() ?: return@launch
             try { kotlinx.coroutines.delay(FichaOpening.WINDOW_MS) } finally { runCatching { stop() } }
         }
+        if (memoryChapters != null) opening.listReady()
         load(refresh = false)
         viewModelScope.launch {
             remote.first { it.manga != null }
             opening.data()
+        }
+        // M5.1 §5.5: la ficha con su lista llega a la pantalla (el estado combina progreso, descargas y MyAnimeList).
+        viewModelScope.launch {
+            state.first { it.chapters.isNotEmpty() || it.chaptersError != null }
+            opening.stateReady()
         }
         viewModelScope.launch {
             val s = remote.first { !it.chaptersLoading && (it.chapters.isNotEmpty() || it.chaptersError != null) }
@@ -662,12 +668,13 @@ class DetailViewModel(
             if (!shown) {
                 val readAt = opening.elapsed()
                 val stored = runCatching { repository.storedChapters(mangaId) }.getOrNull()
-                if (stored != null) opening.op("leer la lista guardada", opening.elapsed() - readAt)
+                if (stored != null) { opening.op("leer la lista guardada", opening.elapsed() - readAt); opening.localList() }
                 // M4.4 §11.3: si llega a mitad de la subida, se pone al terminarla (componerla a mitad cortaba la animación).
                 if (stored != null) awaitTransition()
                 if (stored != null) {
                     remote.update {
                         if (it.chaptersLoading) {
+                            opening.listReady()
                             it.copy(chapters = stored.chapters, chaptersSavedAt = stored.savedAt, chaptersLoading = false, chaptersRefreshing = true)
                         } else {
                             it
@@ -683,6 +690,7 @@ class DetailViewModel(
                     if (!refresh) opening.op(if (chaptersInMemory) "lista de la memoria" else "lista de la fuente", opening.elapsed() - askedAt)
                     // La misma lista que ya se ve no tiene que esperar a la subida (no cambia nada en pantalla).
                     if (chapters != remote.value.chapters) awaitTransition()
+                    if (chapters.isNotEmpty()) opening.listReady()
                     remote.update {
                         it.copy(
                             chapters = chapters, chaptersLoading = false, chaptersSavedAt = null,

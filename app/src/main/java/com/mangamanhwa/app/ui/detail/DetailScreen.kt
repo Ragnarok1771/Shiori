@@ -195,6 +195,18 @@ fun DetailScreen(
     var malManage by remember { mutableStateOf(false) }
     var relink by remember { mutableStateOf<Triple<String?, com.mangamanhwa.app.data.mal.MalEntry, String?>?>(null) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // M5.1 §5.5: cuándo entra el primer capítulo en la pantalla (no solo compuesto). Por sus claves: el recuento de filas
+    // puede ser aún el de antes de que llegue la lista.
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow {
+            val ids = state.visibleChapters.mapTo(HashSet()) { it.id }
+            val info = listState.layoutInfo
+            info.visibleItemsInfo.any { it.key in ids && it.offset < info.viewportEndOffset }
+        }.first { visible ->
+            if (visible) viewModel.opening.rowVisible()
+            visible || !viewModel.opening.measuring()
+        }
+    }
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -349,6 +361,7 @@ fun DetailScreen(
                         manga, schedule, format, manual = manga.id in manualFormats, onFormat = viewModel::setFormat,
                         cover = state.shownCover, coverManual = state.cover?.manual == true, onCover = viewModel::openCovers,
                         credits = credits,
+                        onCoverState = viewModel.opening::cover,
                     )
                 }
                 if (state.detailsRefreshing || state.detailsError != null) {
@@ -752,6 +765,8 @@ private fun Header(
     coverManual: Boolean = false,
     onCover: () -> Unit = {},
     credits: List<com.mangamanhwa.app.data.people.Credit> = manga.people,
+    /** M5.1 §5.7: de dónde salió la portada (para «Medición de apertura»). */
+    onCoverState: (String) -> Unit = {},
 ) {
     Row(Modifier.padding(16.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -777,6 +792,8 @@ private fun Header(
                         contentDescription = manga.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
+                        onSuccess = { onCoverState(coverSource(it.result.dataSource)) },
+                        onError = { onCoverState("no se pudo cargar") },
                     )
                 }
             }
@@ -892,6 +909,12 @@ private fun Description(manga: Manga) {
             }
         }
     }
+}
+
+private fun coverSource(source: coil3.decode.DataSource): String = when (source) {
+    coil3.decode.DataSource.MEMORY_CACHE, coil3.decode.DataSource.MEMORY -> "memoria"
+    coil3.decode.DataSource.DISK -> "disco"
+    coil3.decode.DataSource.NETWORK -> "red"
 }
 
 /** Los capítulos que se ven (todos o solo los descargados), en el orden elegido. */
