@@ -15,7 +15,7 @@ emulador en este entorno para M5.
 
 | Requisito | Partida | Qué se hizo | Pruebas | Nivel |
 |---|---|---|---|---|
-| La primera obra de «Leyendo» se abre a saltos | Defecto | Ninguna escritura en la base de datos durante la subida; «marcar vistos» no escribe sin cambios; la Biblioteca calcula fuera del hilo de la pantalla; perfil de referencia | `FirstWorkM5Benchmark` (casos 1–5 de §2: primera/segunda, intercambiadas, recién arrancada/tras el arranque, 12 y 2000 obras); `LibraryDao.markSeen` cubierto por las pruebas de Biblioteca existentes | Simulada |
+| La primera obra de «Leyendo» se abre a saltos | Defecto | Ninguna escritura en la base de datos durante la subida; «marcar vistos» no escribe sin cambios; la Biblioteca prepara sus tarjetas fuera del hilo de la pantalla; perfil de referencia | `FirstWorkM5Benchmark` (casos 1–5 de §2: primera/segunda, intercambiadas, recién arrancada/tras el arranque, 12 y 2000 obras); `LibraryDao.markSeen` cubierto por las pruebas de Biblioteca existentes | Simulada |
 | Dos operaciones MAL separadas con recuentos | Mejorado | «Buscar coincidencias (N pendientes)» y «Comprobar vinculaciones existentes (N vinculadas)», con qué grupo se revisó, cuántas y cuáles necesitan intervención | `MalPanelM5Test.eachButtonRunsItsOwnOperationWithLiveCounts`, `withNothingToDoTheButtonsAreOff` | Interfaz |
 | La comprobación revisa todas las vinculadas sin filtros y no cambia nada | Existía | Se comprueba | `MalFixesM5Test.theCheckCoversEveryLinkedWorkAndChangesNothing` | Automatizada |
 | Dos toques rápidos no lanzan dos comprobaciones | Existía | Se comprueba con hilos reales | `MalFixesM5Test.twoQuickTapsStartOneCheck` | Automatizada |

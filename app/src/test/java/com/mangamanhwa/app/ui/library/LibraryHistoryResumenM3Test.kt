@@ -1,5 +1,6 @@
 package com.mangamanhwa.app.ui.library
 
+import com.mangamanhwa.app.stopViewModels
 import android.os.Looper
 import androidx.room.Room
 import com.mangamanhwa.app.data.MangaRepository
@@ -56,6 +57,7 @@ import org.robolectric.annotation.Config
 class LibraryHistoryResumenM3Test {
     private val context = RuntimeEnvironment.getApplication()
     private lateinit var db: AppDatabase
+    private val vms = mutableListOf<androidx.lifecycle.ViewModel>()
     private lateinit var repository: MangaRepository
     private lateinit var settings: SettingsRepository
     private val collectors = mutableListOf<Job>()
@@ -141,6 +143,7 @@ class LibraryHistoryResumenM3Test {
 
     @After fun tearDown() {
         collectors.forEach { it.cancel() }
+        stopViewModels(vms)
         db.close()
     }
 
@@ -154,7 +157,7 @@ class LibraryHistoryResumenM3Test {
     }
 
     private fun viewModel(): LibraryViewModel {
-        val vm = LibraryViewModel(repository, settings)
+        val vm = LibraryViewModel(repository, settings).also { vms += it }
         collectors += CoroutineScope(Dispatchers.Main).launch { vm.state.collect {} }
         collectors += CoroutineScope(Dispatchers.Main).launch { vm.history.collect {} }
         collectors += CoroutineScope(Dispatchers.Main).launch { vm.stats.collect {} }

@@ -33,7 +33,9 @@ publicación), por eso el tirón «se mueve» con la primera posición. No hay n
 1. Lo que la ficha apunta al abrirse (géneros, estado de publicación, catálogos, marcar vistos) se hace cuando termina
    la subida (la espera ya existente de M4.4, como mucho 400 ms). La animación no cambia.
 2. «Marcar vistos» no escribe si no hay nada que cambiar (antes escribía siempre e invalidaba la Biblioteca).
-3. La Biblioteca rehace sus tarjetas, recuentos, historial y resumen fuera del hilo de la pantalla.
+3. La Biblioteca rehace sus tarjetas (la parte pesada) fuera del hilo de la pantalla. Los filtros, el Historial y el
+   Resumen, que van detrás y son ligeros, siguen en él: en la primera versión también salían fuera y, en una prueba, la
+   cuadrícula se quedaba sin las tarjetas nuevas aunque el recuento ya estaba al día (ver «Fallos de la compilación»).
 4. «Medición de apertura» dice ahora qué tablas se escribieron durante la subida (para comprobarlo en el teléfono).
 5. Perfil de referencia (baseline profile) de la app: Android compila de antemano el código de Shiori al instalarla,
    así la primera apertura tras arrancar no se ejecuta interpretada (esto solo se nota en un dispositivo real; la JVM
@@ -55,6 +57,11 @@ publicación), por eso el tirón «se mueve» con la primera posición. No hay n
 | arranque · 1.ª | 41 | 27 | 27 | 22 | 1 | 0 |
 | arranque · 2.ª | 34 | 25 | 33 | 20 | 1 | 0 |
 | tras el arranque · 1.ª | 34 | 26 | 24 | 26 | 1 | 0 |
+
+Repetida con el ajuste del cambio 3 (solo las tarjetas fuera del hilo de la pantalla), con 2000 obras (dos ejecuciones): el peor fotograma, entre 22 y 30 ms;
+ningún fotograma de más de 33 ms (`rendimiento/despues/primera-obra-final.md` del paquete). Sin ningún trabajo
+fuera del hilo de la pantalla, «2000 obras · arranque · 1.ª» vuelve a 50 ms con un fotograma de más de 33 ms
+(`primera-obra-sin-hilo.md`): las tarjetas se quedan fuera.
 
 Con 12 obras las diferencias están dentro del ruido de la JVM (la primera prueba de cada ejecución sigue siendo la
 más lenta por la compilación en caliente: 52 ms antes, 67 ms después en «arranque · 1.ª»; en un teléfono esa parte la

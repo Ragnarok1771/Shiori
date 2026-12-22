@@ -33,3 +33,25 @@ pestaña y su nombre, lo que comprueba además que TalkBack la nombra una sola v
 Además, la batería completa encontró una excepción que dejaba otra prueba al llamar directamente al receptor de
 «Pausar / Reanudar / Cancelar» de las descargas (`goAsync()` vacío fuera de un aviso real). Corregido: el receptor
 lo tolera.
+
+## Fallos de la compilación (CI) y su corrección
+
+Las dos primeras publicaciones de M5 (ejecuciones 210 y 211) no salieron: la batería de GitHub falló en dos pruebas que
+aquí pasaban. Ninguna expectativa se cambió; se corrigió lo que esperaban o la causa:
+
+- `DiscoverM5Test`: contaba también la consulta de la ficha que hace «Añadir» (por número de obra), no solo las
+  búsquedas del catálogo. Ahora cuenta solo las búsquedas, que es lo que comprueba.
+- `LibraryPubM4Test` t16: esperaba «1 resultado», y el filtro anterior también tenía 1; con la lista calculada aparte
+  podía comprobar la lista vieja. Ahora espera la lista que ya lleva el filtro nuevo.
+- Al repetirlas apareció una tercera (`LibraryPubM4Test` t13, sola): la cuadrícula no mostraba las tarjetas aunque el
+  recuento decía «5 resultados». La causa era de la app: los filtros, el Historial y el Resumen también se calculaban
+  fuera del hilo de la pantalla. Ahora solo las tarjetas (la parte pesada de la primera obra) van fuera; la medición
+  de la primera obra se repitió y sigue sin fotogramas de más de 33 ms con 2000 obras.
+- La batería completa dejó después una excepción de «base de datos cerrada» en una prueba de MyAnimeList: otra prueba
+  anterior cerraba su base mientras la Biblioteca seguía preparando tarjetas en segundo plano (en el teléfono la base
+  no se cierra). Las cinco pruebas que crean la Biblioteca la detienen ahora antes de cerrar su base
+  (`stopViewModels`). Se midió también quitar del todo el trabajo en segundo plano: el arranque con 2000 obras volvía
+  a un fotograma de 50 ms, así que las tarjetas siguen fuera del hilo de la pantalla.
+
+La publicación válida es la v1.0.212.
+

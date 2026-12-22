@@ -87,10 +87,16 @@ class DiscoverM5Test {
     /** Hace fallar las búsquedas de MangaDex que cumplan esto (como un error 429 o un corte). */
     @Volatile private var failSearch: (okhttp3.HttpUrl) -> Boolean = { false }
 
+    /** Búsquedas del catálogo que llegan (sin contar las fichas pedidas por número, «ids[]», al añadir una obra). */
+    private val catalogSearches = java.util.concurrent.atomic.AtomicInteger()
+
     @Before fun setUp() {
         AppContainer.testInterceptor = okhttp3.Interceptor { chain ->
             val url = chain.request().url
-            if (url.encodedPath == "/manga" && failSearch(url)) throw java.io.IOException("fallo simulado")
+            if (url.encodedPath == "/manga" && url.queryParameterValues("ids[]").isEmpty()) {
+                if (failSearch(url)) throw java.io.IOException("fallo simulado")
+                catalogSearches.incrementAndGet()
+            }
             server.intercept(chain)
         }
         val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
@@ -153,7 +159,7 @@ class DiscoverM5Test {
             c.repository.setStatus(all.first { it.title == server.works[1].title }, ReadingStatus.COMPLETED, notify = false)
         }
         val taste = runBlocking { Recommender.taste(c.repository.observeLibrary().first(), emptyMap(), emptyList()) }
-        val searches = { server.requests("/manga") }
+        val searches = { catalogSearches.get() }
         val checks = { server.requestsWhere { it.endsWith("/aggregate") } }
 
         // Una búsqueda falla: se muestra lo demás, pero no se guarda.
