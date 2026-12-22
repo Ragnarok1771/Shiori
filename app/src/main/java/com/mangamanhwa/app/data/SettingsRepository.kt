@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 
-private val Context.dataStore by preferencesDataStore(name = "settings")
+internal val Context.dataStore by preferencesDataStore(name = "settings")
 
 data class Settings(
     val readerMode: ReaderMode = ReaderMode.AUTO,
@@ -51,7 +51,7 @@ data class Settings(
     val sourceTiers: Map<Long, SourceTier> = emptyMap(),
     /** Con el botón "+18" apagado: qué se hace con las obras que no se sabe si son para adultos. */
     val adultMode: AdultMode = AdultMode.BALANCED,
-    /** Filtros de calidad de Explorar y Descubrir (nunca afectan a la biblioteca). */
+    /** Filtros de calidad de Explorar e Inicio (nunca afectan a la biblioteca). */
     val quality: QualityFilters = QualityFilters(),
     /** Cómo se ve la biblioteca: cuadrícula de 2, 3 o 4 columnas, o lista. */
     val libraryLayout: LibraryLayout = LibraryLayout.GRID3,
@@ -67,14 +67,8 @@ data class Settings(
     val ratingWeights: String? = null,
     /** Visualización de Descargas (independiente de la Biblioteca; por defecto, lista). */
     val downloadsLayout: LibraryLayout = LibraryLayout.LIST,
-    /** M5 §4.4: visualización de Explorar y de Descubrir, cada una la suya (por defecto, 3 columnas). */
+    /** M5 §4.4: visualización de Explorar (por defecto, 3 columnas). */
     val exploreLayout: LibraryLayout = LibraryLayout.GRID3,
-    val discoverLayout: LibraryLayout = LibraryLayout.GRID3,
-    /** M5 §4.3: obras marcadas «No me interesa» en Descubrir (número → título), las más recientes al final. */
-    val discoverDismissed: Map<String, String> = emptyMap(),
-    /** M5 §4.3: lo que eliges para empezar en Descubrir (formatos, nombres de `ComicKind`, y géneros de MangaDex). */
-    val discoverFormats: Set<String> = emptySet(),
-    val discoverGenres: Set<String> = emptySet(),
     /** Cuándo se da un capítulo por leído (sin tiempo mínimo en ningún caso). */
     val completion: CompletionMode = CompletionMode.AUTO,
     /** Qué se sincroniza con MyAnimeList (ver docs/myanimelist.md). */
@@ -182,7 +176,7 @@ enum class SourceTier(val code: Char, val label: String) {
     PRIMARY('P', "Principal"),
     SECONDARY('S', "Secundario"),
     NORMAL('N', "Normal"),
-    /** No se consulta en Explorar ni en Descubrir (sigue instalada; la biblioteca no cambia). */
+    /** No se consulta en Explorar ni en Inicio (sigue instalada; la biblioteca no cambia). */
     EXCLUDED('X', "Excluido"),
     /**
      * Confirmado por el usuario: la fuente solo publica cómics occidentales o novelas. No se consulta
@@ -193,7 +187,7 @@ enum class SourceTier(val code: Char, val label: String) {
     MIXED('M', "Mixta"),
     ;
 
-    /** No se consulta en Explorar ni en Descubrir. */
+    /** No se consulta en Explorar ni en Inicio. */
     val skipped: Boolean get() = this == EXCLUDED || this == INCOMPATIBLE
 
     companion object {
@@ -234,7 +228,7 @@ enum class AdultMode(val label: String, val description: String) {
     }
 }
 
-/** Filtros de calidad de Explorar y Descubrir. Cada uno es independiente. */
+/** Filtros de calidad de Explorar e Inicio. Cada uno es independiente. */
 data class QualityFilters(
     /** Ocultar las obras sin portada (confirmado: la fuente no da ninguna o no carga). */
     val hideNoCover: Boolean = false,
@@ -262,6 +256,11 @@ enum class LibraryLayout(val label: String, val columns: Int) {
 }
 
 class SettingsRepository(private val context: Context) {
+    companion object {
+        /** M5.1: de Descubrir, ya retirado. Las copias de la v1.0.214 que los traen se restauran sin ellos. */
+        internal val RETIRED = setOf("discover_layout", "discover_dismissed", "discover_formats", "discover_genres")
+    }
+
     private object Keys {
         val readerMode = stringPreferencesKey("reader_mode")
         val dataSaver = booleanPreferencesKey("data_saver")
@@ -297,10 +296,6 @@ class SettingsRepository(private val context: Context) {
         val ratingWeights = stringPreferencesKey("rating_weights")
         val downloadsLayout = stringPreferencesKey("downloads_layout")
         val exploreLayout = stringPreferencesKey("explore_layout")
-        val discoverLayout = stringPreferencesKey("discover_layout")
-        val discoverDismissed = stringPreferencesKey("discover_dismissed")
-        val discoverFormats = stringPreferencesKey("discover_formats")
-        val discoverGenres = stringPreferencesKey("discover_genres")
         val completion = stringPreferencesKey("chapter_completion")
         val prefetchChapters = stringPreferencesKey("prefetch_chapters")
         val prefetchWifiOnly = booleanPreferencesKey("prefetch_wifi_only")
@@ -376,10 +371,6 @@ class SettingsRepository(private val context: Context) {
         ratingWeights = this[Keys.ratingWeights],
         downloadsLayout = this[Keys.downloadsLayout]?.let(LibraryLayout::from) ?: LibraryLayout.LIST,
         exploreLayout = LibraryLayout.from(this[Keys.exploreLayout]),
-        discoverLayout = LibraryLayout.from(this[Keys.discoverLayout]),
-        discoverDismissed = DiscoverPrefs.decodeDismissed(this[Keys.discoverDismissed]),
-        discoverFormats = DiscoverPrefs.decodeSet(this[Keys.discoverFormats]),
-        discoverGenres = DiscoverPrefs.decodeSet(this[Keys.discoverGenres]),
         completion = CompletionMode.from(this[Keys.completion]),
         mal = MalOptions(
             chapters = this[Keys.malChapters] ?: true,
@@ -527,19 +518,6 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setDownloadsLayout(layout: LibraryLayout) = edit { it[Keys.downloadsLayout] = layout.name }
     suspend fun setExploreLayout(layout: LibraryLayout) = edit { it[Keys.exploreLayout] = layout.name }
-    suspend fun setDiscoverLayout(layout: LibraryLayout) = edit { it[Keys.discoverLayout] = layout.name }
-
-    /** M5 §4.3: «No me interesa» ([title] != null) o deshacerlo ([title] == null). */
-    suspend fun setDiscoverDismissed(id: String, title: String?) = edit { prefs ->
-        val now = DiscoverPrefs.decodeDismissed(prefs[Keys.discoverDismissed]).toMutableMap()
-        if (title == null) now.remove(id) else { now.remove(id); now[id] = title }
-        prefs[Keys.discoverDismissed] = DiscoverPrefs.encodeDismissed(now)
-    }
-
-    suspend fun setDiscoverStart(formats: Set<String>, genres: Set<String>) = edit {
-        it[Keys.discoverFormats] = formats.sorted().joinToString(",")
-        it[Keys.discoverGenres] = genres.sorted().joinToString(",")
-    }
     suspend fun setCompletion(mode: CompletionMode) = edit { it[Keys.completion] = mode.name }
     suspend fun setPrefetchChapters(count: Int) = edit { it[Keys.prefetchChapters] = count.coerceIn(0, 2).toString() }
     suspend fun setPrefetchWifiOnly(enabled: Boolean) = edit { it[Keys.prefetchWifiOnly] = enabled }
@@ -556,7 +534,6 @@ class SettingsRepository(private val context: Context) {
     suspend fun setCalendarShowEstimated(on: Boolean) = edit { it[Keys.calendarEstimated] = on }
     suspend fun setCalendarCatalogs(on: Boolean) = edit { it[Keys.calendarCatalogs] = on }
     suspend fun setCalendarExpectedDayHours(hours: Int) = edit { it[Keys.calendarExpectedHours] = hours.toString() }
-
     /**
      * Tamaño de la caché temporal de imágenes. También se apunta aparte (lectura inmediata al abrir la
      * app, cuando se crea el cargador de imágenes): el cambio se aplica la próxima vez que se abra.
@@ -655,7 +632,7 @@ class SettingsRepository(private val context: Context) {
         val prefs = context.dataStore.data.first().asMap()
         return buildJsonObject {
             prefs.forEach { (key, value) ->
-                if (key.name in DEVICE_ONLY) return@forEach
+                if (key.name in DEVICE_ONLY || key.name in RETIRED) return@forEach
                 when (value) {
                     is Boolean -> put(key.name, JsonPrimitive(value))
                     is String -> put(key.name, JsonPrimitive(value))
@@ -665,10 +642,17 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    /** M5.1: quita las claves de [RETIRED] que queden en este móvil. */
+    suspend fun forgetRetired() {
+        if (context.dataStore.data.first().asMap().keys.none { it.name in RETIRED }) return
+        edit { prefs -> RETIRED.forEach { prefs.remove(stringPreferencesKey(it)) } }
+    }
+
     /** Aplica los ajustes de una copia (solo los de tipo texto o sí/no, que son los que usa Shiori). */
     suspend fun importAll(values: JsonObject) = edit { prefs ->
+        RETIRED.forEach { prefs.remove(stringPreferencesKey(it)) }
         values.forEach { (name, element) ->
-            if (name in DEVICE_ONLY) return@forEach
+            if (name in DEVICE_ONLY || name in RETIRED) return@forEach
             val primitive = element as? JsonPrimitive ?: return@forEach
             if (primitive.isString) {
                 prefs[stringPreferencesKey(name)] = primitive.content
@@ -729,27 +713,4 @@ object ImageCacheSize {
         val mb = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY, PrefetchOptions.DEFAULT_CACHE_MB)
         return (mb.takeIf { it in PrefetchOptions.CACHE_OPTIONS } ?: PrefetchOptions.DEFAULT_CACHE_MB) * 1024L * 1024L
     }
-}
-
-/** M5 §4.3: cómo se guardan las preferencias de Descubrir (texto, para que vayan en las copias de seguridad). */
-internal object DiscoverPrefs {
-    /** Como mucho estas obras ocultas (las más antiguas salen primero). */
-    const val MAX_DISMISSED = 500
-
-    fun decodeSet(raw: String?): Set<String> = raw?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet().orEmpty()
-
-    fun decodeDismissed(raw: String?): Map<String, String> {
-        if (raw.isNullOrBlank()) return emptyMap()
-        val out = LinkedHashMap<String, String>()
-        raw.lineSequence().forEach { line ->
-            val id = line.substringBefore('\t').trim()
-            if (id.isNotEmpty()) out[id] = line.substringAfter('\t', "")
-        }
-        return out
-    }
-
-    fun encodeDismissed(map: Map<String, String>): String =
-        map.entries.toList().takeLast(MAX_DISMISSED).joinToString("\n") { (id, title) ->
-            id.replace(Regex("[\t\n]"), " ") + "\t" + title.replace(Regex("[\t\n]"), " ")
-        }
 }

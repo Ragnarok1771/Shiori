@@ -105,9 +105,8 @@ fun HomeScreen(
     onOpenLibrary: () -> Unit = {},
     onOpenGenre: (Genre) -> Unit = {},
     onOpenTutorials: () -> Unit = {},
-    /** M5 §4.1: accesos de la tarjeta de inicio y «Ver más» de Descubrimiento. */
+    /** M5 §4.1: acceso a Explorar de la tarjeta de inicio. */
     onOpenExplore: () -> Unit = {},
-    onOpenDiscover: () -> Unit = {},
 ) {
     val feedState by viewModel.feed.collectAsStateWithLifecycle()
     val lastRead by viewModel.lastRead.collectAsStateWithLifecycle()
@@ -160,7 +159,7 @@ fun HomeScreen(
 
             // M5 §4.1: sin obras ni lecturas todavía, por dónde empezar (desaparece al añadir la primera obra).
             if (myList.total == 0 && lastRead.isEmpty() && myList.loaded) item(key = "start") {
-                StartCard(onOpenExplore = onOpenExplore, onOpenDiscover = onOpenDiscover, onOpenExtensions = onOpenExtensions, onOpenTutorials = onOpenTutorials)
+                StartCard(onOpenExplore = onOpenExplore, onOpenExtensions = onOpenExtensions, onOpenTutorials = onOpenTutorials)
             }
 
             settings.homeOrder.filterNot { it in settings.homeHidden }.forEach { section ->
@@ -186,7 +185,6 @@ fun HomeScreen(
                             onSelect = viewModel::selectDiscovery,
                             onRetry = viewModel::retryDiscovery,
                             onOpenManga = onOpenManga,
-                            onMore = onOpenDiscover,
                         )
                     }
 
@@ -279,19 +277,18 @@ fun HomeScreen(
 /** M5 §4.1: Inicio con la Biblioteca vacía: los primeros pasos, a un toque. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun StartCard(onOpenExplore: () -> Unit, onOpenDiscover: () -> Unit, onOpenExtensions: () -> Unit, onOpenTutorials: () -> Unit) {
+private fun StartCard(onOpenExplore: () -> Unit, onOpenExtensions: () -> Unit, onOpenTutorials: () -> Unit) {
     androidx.compose.material3.OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag(HOME_START_TAG)) {
         Column(Modifier.padding(14.dp)) {
             Text("Empieza aquí", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Tu Biblioteca está vacía. Busca una obra en Explorar, deja que Descubrir te proponga algunas o añade fuentes en " +
+                "Tu Biblioteca está vacía. Busca una obra en Explorar o añade fuentes en " +
                     "Extensiones. Lo que leas aparecerá aquí para seguir donde lo dejaste.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 androidx.compose.material3.FilledTonalButton(onClick = onOpenExplore) { Text("Explorar") }
-                androidx.compose.material3.FilledTonalButton(onClick = onOpenDiscover) { Text("Descubrir") }
                 androidx.compose.material3.OutlinedButton(onClick = onOpenExtensions) { Text("Extensiones") }
                 androidx.compose.material3.OutlinedButton(onClick = onOpenTutorials) { Text("Tutoriales") }
             }
@@ -695,11 +692,9 @@ private fun DiscoverySection(
     onSelect: (Discovery) -> Unit,
     onRetry: () -> Unit,
     onOpenManga: (String) -> Unit,
-    onMore: () -> Unit = {},
 ) {
     Column(Modifier.padding(top = 20.dp)) {
-        // M5 §4.3: «Ver más» lleva a Descubrir (recomendaciones con su motivo a partir de tu Biblioteca).
-        SectionTitle("Descubrimiento inteligente", subtitle = "${state.selected.hint} · con datos de MangaDex", action = "Ver más", onAction = onMore)
+        SectionTitle("Descubrimiento inteligente", subtitle = "${state.selected.hint} · con datos de MangaDex")
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

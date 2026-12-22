@@ -35,7 +35,7 @@ import java.io.File
 
 /**
  * M5 §5 — la app entera (MainActivity) con 2000 obras en la Biblioteca (12 de [DemoServer] y el resto de relleno
- * inventado): cambio rápido entre todas las pestañas, primera y segunda vez en Explorar y Descubrir, lo mismo sin
+ * inventado): cambio rápido entre todas las pestañas, primera y segunda vez en Explorar (Descubrir se retiró en M5.1), lo mismo sin
  * conexión, y la memoria tras una sesión larga de vueltas. Por cada fotograma se apunta el trabajo del hilo principal.
  * JVM + Robolectric: compara versiones (se corre igual sobre la v1.0.208), no dice cuánto tarda en un teléfono.
  * Solo bajo demanda: `--tests '*NavPerfM5Benchmark' -Dperf=<archivo.md>`.
@@ -156,15 +156,13 @@ class NavPerfM5Benchmark {
             settle(2_500)
             val probe = server.works[0].title
             stats += measure("Explorar · 1.ª vez", "Explorar", 2_500) { has(probe) }
-            stats += measure("Descubrir · 1.ª vez", "Descubrir", 2_500) { has("Basado en tus géneros") || has("Porque te gustó") }
             stats += measure("Biblioteca (2000 obras)", "Biblioteca", 1_200)
             stats += measure("Explorar · 2.ª vez", "Explorar", 1_200) { has(probe) }
-            stats += measure("Descubrir · 2.ª vez", "Descubrir", 1_200) { has("Basado en tus géneros") || has("Porque te gustó") }
             // Cambio rápido: una pestaña cada 150 ms, tres vueltas.
             rule.mainClock.autoAdvance = false
             val fast = ArrayList<Double>()
             repeat(3) {
-                listOf("Inicio", "Biblioteca", "Explorar", "Descubrir", "Calendario", "Ajustes").forEach { label ->
+                listOf("Inicio", "Biblioteca", "Explorar", "Calendario", "Ajustes").forEach { label ->
                     val t0 = System.nanoTime()
                     tab(label)
                     while ((System.nanoTime() - t0) / 1_000_000 < 150) fast += frame()
@@ -176,7 +174,7 @@ class NavPerfM5Benchmark {
 
             // Sesión larga: 15 vueltas más; memoria antes y después.
             val before = usedMb()
-            repeat(15) { listOf("Inicio", "Biblioteca", "Explorar", "Descubrir", "Calendario", "Ajustes").forEach { tab(it); settle(120) } }
+            repeat(15) { listOf("Inicio", "Biblioteca", "Explorar", "Calendario", "Ajustes").forEach { tab(it); settle(120) } }
             val after = usedMb()
             notes += "Memoria (montón de la JVM tras recolectar): $before MB antes de 15 vueltas, $after MB después."
 
@@ -185,7 +183,6 @@ class NavPerfM5Benchmark {
 
             stats += measure("Sin conexión · Inicio", "Inicio", 1_200)
             stats += measure("Sin conexión · Explorar (ya visto)", "Explorar", 1_200) { has(probe) }
-            stats += measure("Sin conexión · Descubrir (ya visto)", "Descubrir", 1_200) { has("Basado en tus géneros") || has("Porque te gustó") }
             stats += measure("Sin conexión · Biblioteca", "Biblioteca", 1_200)
             offline = false
             s.onActivity { }

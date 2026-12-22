@@ -420,15 +420,12 @@ class DemoTour {
         scenario.close()
     }
 
-    /** M5: alguien que acaba de instalar Shiori: «Empieza aquí» en Inicio y Descubrir con sus primeros grupos. */
+    /** M5: alguien que acaba de instalar Shiori: «Empieza aquí» en Inicio. */
     @Test fun newUserTour() {
         runBlocking { container.settings.setWelcomeSeen() }
         scenario = ActivityScenario.launch(MainActivity::class.java)
         settle(4000)
         shot("inicio-empezar")
-        tab("Descubrir")
-        settle(4000)
-        shot("descubrir")
         scenario.close()
     }
 

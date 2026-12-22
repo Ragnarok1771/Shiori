@@ -117,6 +117,11 @@ class DemoServer(private val today: LocalDate = LocalDate.now(ZoneId.systemDefau
     /** Cuántas peticiones llegaron a [path] (para comprobar que algo no se pide otra vez). */
     fun requests(path: String): Int = counts[path]?.get() ?: 0
 
+    private val urls = java.util.concurrent.ConcurrentLinkedQueue<okhttp3.HttpUrl>()
+
+    /** Todas las direcciones pedidas, en orden (para mirar sus parámetros). */
+    fun requestUrls(): List<okhttp3.HttpUrl> = urls.toList()
+
     /** Peticiones a las rutas que cumplen [match] (por ejemplo, todas las «/aggregate»). */
     fun requestsWhere(match: (String) -> Boolean): Int = counts.filterKeys(match).values.sumOf { it.get() }
 
@@ -125,6 +130,7 @@ class DemoServer(private val today: LocalDate = LocalDate.now(ZoneId.systemDefau
         val url = request.url
         val path = url.encodedPath
         counts.getOrPut(path) { java.util.concurrent.atomic.AtomicInteger() }.incrementAndGet()
+        urls += url
         fun json(body: String, code: Int = 200) = Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
             .code(code).message(if (code == 200) "OK" else "Not Found").body(body.toResponseBody("application/json".toMediaType())).build()
         fun png(bytes: ByteArray) = Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")

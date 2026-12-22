@@ -160,6 +160,8 @@ class MangaApp : Application(), SingletonImageLoader.Factory {
         com.mangamanhwa.app.data.download.DownloadNotifier.watch(this)
         // El filtro +18 se aplica en toda la app (búsquedas, extensiones, géneros).
         ProcessScope.launch { runCatching { container.repository.formats.load() } }
+        // M5.1: lo que guardaba Descubrir (retirado) se borra una vez; sin esas claves, DataStore no reescribe nada.
+        ProcessScope.launch { runCatching { container.settings.forgetRetired() } }
         ProcessScope.launch {
             container.settings.settings.collect {
                 ContentPrefs.adult.value = it.adultContent
