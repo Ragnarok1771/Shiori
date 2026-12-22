@@ -577,13 +577,15 @@ object Tutorials {
         }
         topic(
             "identidad", "Conservar progreso e identidad", "Qué se mantiene al cambiar de fuente",
-            revision = 2,
-            changes = "Nueva «Medición de apertura» en Información técnica, para ver en tu móvil cómo se abren las fichas.",
+            revision = 3,
+            changes = "«Medición de apertura» cuenta desde que tocas la obra y separa la subida de la ficha de lo que viene después.",
         ) {
             p("Cada obra tiene un identificador de Shiori que no cambia al cambiar de fuente, quitar una extensión, desconectar MyAnimeList o cambiar su título.")
             p("Al cambiar de fuente, el progreso, el historial y las descargas de la anterior se conservan, y en la nueva se marcan los capítulos que coinciden con seguridad. Nada se une solo.")
             p("La ficha › Información técnica muestra el identificador, el número de MyAnimeList y las referencias de cada proveedor, con botón para copiarlos.")
-            p("«Medición de apertura», en la misma sección, muestra cómo se abrieron las últimas fichas en este móvil: cuánto tardaron en verse los datos y los capítulos (y de dónde llegaron), y cuántos fotogramas de los dos primeros segundos fueron lentos. No guarda títulos ni sale del móvil; sirve para copiarlo si una ficha va a tirones.")
+            p("«Medición de apertura», en la misma sección, muestra cómo se abrieron las últimas 10 fichas en este móvil, contando desde que tocaste la obra: cuándo se creó la ficha, el primer fotograma, el final de la subida, cuándo se vieron los datos y la lista de capítulos (y de dónde llegó), cuánto esperó la lista a que terminara la subida, cuánto tardaron las operaciones y los fotogramas lentos durante la subida y después. No guarda títulos ni sale del móvil; sirve para copiarlo si una ficha va a tirones.")
+            p("Dos medidas de fotogramas: «con tirón» es uno que tarda más del doble de lo normal (más de 33 ms a 60 Hz) y «muy lento», más de 50 ms. El total de fotogramas no es una pérdida: con la pantalla quieta, Android no dibuja.")
+            p("Si la lista de capítulos llega mientras la ficha sube, se pone justo al terminar la subida (en vez de a mitad, que la cortaba). Mientras, se ve el título, la portada guardada y el hueco de la lista.")
         }
         topic("clasificar", "Clasificar capítulos y avisos", "Qué cuenta como capítulo") {
             p("Cada entrada se clasifica: historia, intermedios, partes, extras, especiales, avisos, comunicados, reseñas, publicidad, repetidos o sin clasificar. Los avisos y reseñas no cuentan como capítulos, ni como nuevos, ni como leídos.")
@@ -881,10 +883,10 @@ object Tutorials {
         }
         topic(
             "vincular", "Vincular obras", "Unir una obra con su ficha de MyAnimeList",
-            revision = 4,
-            changes = "Lee también las listas largas de nombres, vuelve a leer las fichas que no se habían leído bien y mira más de una página de resultados.",
+            revision = 5,
+            changes = "Sabe de dónde viene cada título, no da una coincidencia por buena solo por un nombre y pide que confirmes si los autores, el formato o el país no cuadran.",
         ) {
-            p("Shiori busca la obra en MyAnimeList con todos sus títulos conocidos: el de la tarjeta, el original, los de español, inglés, japonés, coreano y chino, los romanizados y los alternativos de las fuentes confirmadas. Por ejemplo, una obra guardada como «El Nigromante Inigualable» se encuentra también por «All Master Necromancer».")
+            p("Shiori busca la obra en MyAnimeList con todos sus títulos conocidos: el de la tarjeta, el original, los de español, inglés, japonés, coreano y chino, los romanizados y los alternativos de las fuentes confirmadas. Por ejemplo, una obra guardada como «El Invocador Sin Rival» se encuentra también por «Peerless Bone Summoner».")
             p("Para dar una coincidencia por buena mira además números de otros catálogos, autores, formato, año y país. Nada se vincula por parecido: no se confunde con la novela, una secuela, un spin-off u otra obra del mismo nombre. Si hay dudas, queda «por confirmar» para que elijas tú. Un vínculo que hiciste a mano nunca se cambia solo.")
             p("Muchas fuentes ponen los otros nombres de la obra en su descripción («Títulos alternativos:», «Also known as», «Nombres:», una lista con guiones o separada por barras, una línea en coreano o japonés…). Shiori los lee en cualquiera de esos formatos y en cualquier idioma, sin tomar la sinopsis, los géneros ni los autores, y aunque no hayas abierto la ficha (la revisión la pide).")
             p("Si con esos nombres no basta, busca la obra en MangaDex y MangaUpdates (públicos, sin cuenta) para llegar a su título original y, con él, a MyAnimeList. Solo se usa lo que esos catálogos dan como la misma obra (mismos autores o un enlace directo); lo dudoso se queda como posibles coincidencias para que elijas tú.")
@@ -892,6 +894,8 @@ object Tutorials {
             p("Si MyAnimeList devuelve muchas obras con el mismo nombre, se mira también la página siguiente de resultados (como mucho 2 en la búsqueda automática y 4 cuando la pides tú).")
             p("Si una obra solo tiene títulos en español y ningún catálogo da su nombre original, pedir tú «Volver a buscar coincidencias» prueba además tus otras extensiones instaladas (como mucho 3): si alguna tiene la obra con el mismo título, sus nombres sirven de pista, pero lo que se encuentre así queda siempre «por confirmar». Una obra cuyos autores (nombre completo) coinciden y ningún título queda también por confirmar, nunca se vincula sola.")
             p("Si no se encuentra, en la ficha puedes vincular a mano por Título, por Número o por Enlace. Buscar a mano o «Volver a buscar coincidencias» pregunta de nuevo, aunque hace poco no se encontrara.")
+            p("Shiori apunta de dónde viene cada título de la obra (tu Biblioteca, cada fuente o una ficha de MyAnimeList). Los que trajo una vinculación que luego cambias o rechazas se retiran, salvo que otra fuente también los tenga o sean tuyos, y nunca sirven para confirmar esa misma vinculación.")
+            p("Un único título igual no basta si falta todo lo demás: hace falta algo más que lo apoye (otro título, los autores, el formato, el país o el año). Si los autores, el formato o el país no cuadran, la coincidencia queda por confirmar aunque el título sea idéntico. Dos autores distintos con las mismas letras o con un apellido en común no cuentan como los mismos.")
         }
         topic(
             "volver-a-buscar", "Volver a buscar coincidencias", "Repetir la búsqueda de una obra",
@@ -905,10 +909,31 @@ object Tutorials {
             p("Al abrir «Vincular con MyAnimeList», el buscador ya trae el título internacional u original de la obra (no la traducción de tu Biblioteca) y, debajo, una fila con sus otros nombres conocidos (internacional, original, alias, alternativos y el de la Biblioteca): toca uno para buscarlo. Lo que escribas va primero a MyAnimeList.")
             p("Pedirlo tú pregunta de verdad a MyAnimeList, aunque hace poco no se encontrara. Un error de conexión no es «sin coincidencias». Sin pedirlo, Shiori vuelve a mirar una obra al añadirla, al abrir su ficha, al vincular otra fuente o al sincronizar con tu cuenta: tras un error, pasada una hora; sin coincidencias, pasados 7 días (antes si la obra tiene títulos nuevos), por si aparece más adelante en MyAnimeList. Nunca se descarta para siempre.")
         }
+        topic("propuestas", "Confirmar una propuesta", "«¿Es «…» en MyAnimeList?» en la ficha") {
+            p("Cuando Shiori encuentra una obra parecida pero no está seguro, la ficha muestra «¿Es «…» (nº …) en MyAnimeList?» con cuatro botones:")
+            steps(
+                "«Sí, vincular»: queda vinculada y, si tienes la sincronización automática, se añade a tu lista de MyAnimeList con tu estado de Shiori.",
+                "«No es esta»: se descarta y no se te vuelve a proponer.",
+                "«Elegir otra»: abre la búsqueda para elegir la correcta.",
+                "«Revisar después»: la oculta en la ficha por ahora; sigue en el panel de MyAnimeList (botón «MAL» de la Biblioteca) y la fila de la ficha dice «por confirmar · Revisar».",
+            )
+            p("La propuesta no desaparece sola: sigue ahí al esperar, al cambiar de pestaña o de app, al bloquear el móvil y al cerrar y abrir Shiori, hasta que respondas. Si mientras la mirabas la propuesta cambió, Shiori no vincula la nueva sin que la veas: te avisa para que la revises.")
+            image("mal-propuesta", "Propuesta pendiente en la ficha (obra de ejemplo).")
+        }
+        topic("gestionar", "Gestionar una vinculación", "Comprobar, cambiar o retirar la de una obra") {
+            steps(
+                "En la ficha de una obra vinculada, toca la fila «MyAnimeList: …». Se abre «Vinculación con MyAnimeList» con la portada, los títulos, el tipo, los autores, los capítulos y por qué se vinculó.",
+                "«Abrir en MyAnimeList» abre su página para comprobarla.",
+                "«Cambiar por otra» abre la búsqueda para elegir la correcta.",
+                "«Esta no es mi obra» (pide confirmación) retira la vinculación y no te la vuelve a proponer.",
+            )
+            p("Al retirar una vinculación se quitan los títulos, autores y datos que venían solo de esa entrada. Tu lectura, la Biblioteca, tus títulos y la portada elegida a mano no cambian, y tu lista de MyAnimeList tampoco: si la entrada sigue en tu lista, Shiori te lo dice y puedes quitarla aparte con «Quitarla de mi lista de MyAnimeList…» (con su propia confirmación). «Buscar la correcta» abre la búsqueda.")
+            image("mal-gestionar", "Ventana «Vinculación con MyAnimeList» (obra de ejemplo).")
+        }
         topic(
             "revisar-vinculaciones", "Revisar vinculaciones con MyAnimeList", "El botón «MAL» de la Biblioteca",
-            revision = 4,
-            changes = "La revisión se puede reanudar, espera si MyAnimeList pide calma, da una segunda pasada a las incompletas y agrupa el resumen en apartados plegables.",
+            revision = 5,
+            changes = "Nuevo «Comprobar las vinculadas», «Más detalles» en el panel y un historial de decisiones en el diagnóstico.",
         ) {
             p("Con tu cuenta de MyAnimeList conectada, el botón «MAL» está arriba a la derecha, en la barra del título «Biblioteca» (sin cuenta no sale). Un número encima indica cuántas obras esperan a que elijas la coincidencia.")
             p("Al tocarlo se abre un panel con las cifras de toda la Biblioteca (obras, vinculadas, sin vincular, por elegir) y la última revisión. «Revisar vinculaciones» busca todas tus obras sin vínculo, sin mirar los filtros, de una en una para no saturar MyAnimeList, con su progreso y «Detener la revisión».")
@@ -919,7 +944,12 @@ object Tutorials {
             p("Si la detienes o se corta, «Reanudar (faltan N)» sigue por donde iba sin repetir lo hecho; «Empezar de nuevo» la repite entera.")
             p("El resumen se muestra una sola vez, en apartados que se abren y cierran al tocarlos: Por confirmar (elige tú), Vinculadas ahora, Reparadas, Sin coincidencias, Información insuficiente, Incompletas, En conflicto y Errores.")
             image("mal-revision", "Resumen de la revisión con el apartado «Por confirmar» abierto (obras de ejemplo).")
+            p("«▸ Más detalles» despliega en el panel lo que no cabe en el resumen: por confirmar, cambios pendientes de sincronizar (y los que fallaron al enviarse), la última sincronización, cuántas vinculadas están en tu lista de MyAnimeList (según la última sincronización; si tiene más de un día, lo dice) y cuántas vinculaciones hay para revisar.")
+            image("mal-panel", "Panel de MyAnimeList con «Más detalles» abierto (cifras de ejemplo).")
+            p("«Comprobar las vinculadas» repasa las obras que ya están vinculadas buscando señales de que alguna sea otra obra: formato o país distintos, autores que no coinciden, ningún título en común, que sea una secuela o el mismo número en dos obras. Primero con lo guardado en el móvil; solo consulta MyAnimeList, de una en una, las que no tienen su ficha guardada. Se puede detener. No cambia ninguna vinculación: las señaladas aparecen en «Para revisar» (las que elegiste tú lo indican) para que las abras y decidas con «Gestionar una vinculación». Los restos de vinculaciones anteriores que encuentre sí se retiran, porque no cambian qué obra es.")
+            image("mal-comprobacion", "Resultado de «Comprobar las vinculadas» (obras de ejemplo).")
             p("«Diagnóstico para copiar» da un texto con lo que se buscó y por qué no se vinculó cada obra, sin tu usuario, correo ni claves; en la ficha, «Vincular con MyAnimeList» › «Ver diagnóstico de la búsqueda» da el de esa obra. Dice la versión del motor de identificación, si la búsqueda fue automática o pedida por ti, el idioma de cada título («español (seguro)», «otro idioma (probable)», «idioma desconocido»…), cuántos caracteres y nombres tenía la ficha leída, cuántas páginas de resultados se miraron y por qué se descartó cada obra (sin ningún título igual, novela u otro formato, rechazada por ti…). Tras una búsqueda a mano, añade su propio apartado.")
+            p("El diagnóstico de una obra termina con su historial técnico (solo en este móvil, los últimos 12 pasos): identificaciones automáticas con las candidatas evaluadas y la regla que decidió, búsquedas, vinculaciones, correcciones y rechazos, con su fecha. No guarda tu cuenta ni nada privado.")
             go(LIBRARY)
         }
         topic("conflictos", "Número de MyAnimeList ya usado por otra obra", "Conflictos, también con obras que quitaste") {
@@ -933,9 +963,11 @@ object Tutorials {
         }
         topic(
             "sincronizar", "Sincronización", "Qué se envía y cuándo",
-            revision = 2,
-            changes = "Una obra que quitas de tu lista de MyAnimeList desde Shiori no se vuelve a añadir sola.",
+            revision = 3,
+            changes = "Una obra recién vinculada se sincroniza enseguida, sin esperar a la siguiente sincronización.",
         ) {
+            p("Vincular y sincronizar son cosas distintas: vincular une la obra de Shiori con su ficha de MyAnimeList; sincronizar envía tu estado y tus capítulos leídos a tu lista y trae los cambios de allí.")
+            p("Con la sincronización automática activada, una obra que se acaba de vincular (sola, desde la revisión o al confirmar una propuesta) se sincroniza en unos segundos, con tus opciones: si no está en tu lista y tienes «Añadir obras nuevas», se añade con tu estado de Shiori; si no, no se añade. Si ya está en tu lista, se respeta lo de allí según tus opciones. Si quitaste la obra de tu lista desde Shiori, no se vuelve a añadir. Sin conexión, queda pendiente y se envía una sola vez al volver. Una propuesta sin confirmar nunca se sincroniza.")
             p("Lo que cambias en Shiori (estado y capítulos leídos) se envía a los pocos segundos. Cada pocas horas se sincroniza en los dos sentidos: gana el lado que cambió y los capítulos leídos solo avanzan.")
             p("En Ajustes › MyAnimeList eliges qué se envía (capítulos y estados), si se trae tu nota de MyAnimeList para verla en la ficha, si se añaden obras nuevas a tu lista y si se traen cambios. Tu valoración y tu reseña de Shiori nunca se envían. «Revisar vínculos» muestra, sin cambiar nada, el estado de tus vínculos.")
             p("Si quitas una obra de tu lista de MyAnimeList desde Shiori, la sincronización no la vuelve a añadir, aunque siga en tu Biblioteca. Vuelve si la añades tú en MyAnimeList o la vinculas otra vez desde la ficha.")

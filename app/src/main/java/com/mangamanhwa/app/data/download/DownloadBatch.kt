@@ -115,7 +115,7 @@ data class BatchProgress(
     /** Para la barra (de 0 a [BAR_MAX]); la misma cuenta que el porcentaje. */
     val bar: Int get() = if (total == 0) 0 else (done.toLong() * BAR_MAX / total).toInt()
 
-    /** «El Mago Infinito» o «3 obras». */
+    /** «El Mago de la Marea» o «3 obras». */
     val workLine: String get() = if (works.size == 1) works.single().title else "${works.size} obras"
 
     /** «37 de 200 capítulos · 18,5 %», con los errores y los cancelados si los hay. */

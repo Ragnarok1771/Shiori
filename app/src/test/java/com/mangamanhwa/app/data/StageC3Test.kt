@@ -43,7 +43,7 @@ import java.io.IOException
 
 /**
  * Etapa C.3: capítulo alternativo (§10), diagnóstico (§12), copias (§14) y el caso real de
- * «I Killed the Main Player» (el 141 era una reseña y el 140.1 un aviso).
+ * «I Defeated the Final Raider» (el 141 era una reseña y el 140.1 un aviso).
  */
 @RunWith(RobolectricTestRunner::class)
 class StageC3Test {
@@ -143,13 +143,13 @@ class StageC3Test {
     private fun manga(id: String, title: String) = Manga(id, title, null, "", null, null, "ko", emptyList(), emptyList())
 
     @Test fun diagnosticsSeparatesActiveSourceAlternativesAndUnknowns() {
-        val names = setOf(com.mangamanhwa.app.ui.explore.normalizeTitle("I Killed the Main Player"))
+        val names = setOf(com.mangamanhwa.app.ui.explore.normalizeTitle("I Defeated the Final Raider"))
         val active = "ext:1:/obra"
         val searches = listOf(
-            src(1, "Mangas.in") to listOf("I Killed the Main Player" to Result.success(listOf(manga(active, "I Killed the Main Player")))),
-            src(2, "Otra") to listOf("I Killed the Main Player" to Result.success(emptyList<Manga>())),
-            src(3, "Lenta") to listOf("I Killed the Main Player" to Result.failure<List<Manga>>(SearchTimeoutException("no respondió en 15 s"))),
-            src(4, "Rota") to listOf("I Killed the Main Player" to Result.failure<List<Manga>>(IOException("HTTP 500"))),
+            src(1, "Mangas.in") to listOf("I Defeated the Final Raider" to Result.success(listOf(manga(active, "I Defeated the Final Raider")))),
+            src(2, "Otra") to listOf("I Defeated the Final Raider" to Result.success(emptyList<Manga>())),
+            src(3, "Lenta") to listOf("I Defeated the Final Raider" to Result.failure<List<Manga>>(SearchTimeoutException("no respondió en 15 s"))),
+            src(4, "Rota") to listOf("I Defeated the Final Raider" to Result.failure<List<Manga>>(IOException("HTTP 500"))),
         )
         val f = SourceDiagnostics.conclude(active, searches, names, notConsulted = listOf("Quinta"))
         assertTrue(f.activeFound)
@@ -164,11 +164,11 @@ class StageC3Test {
         assertTrue(text, text.contains("sin consultar 1"))
 
         // Otra extensión con la obra: es una alternativa (con su fuente, no la activa).
-        val more = searches + (src(5, "Buena") to listOf("x" to Result.success(listOf(manga("ext:5:/o", "I Killed the Main Player")))))
+        val more = searches + (src(5, "Buena") to listOf("x" to Result.success(listOf(manga("ext:5:/o", "I Defeated the Final Raider")))))
         val g = SourceDiagnostics.conclude(active, more, names)
         assertEquals(listOf("Buena"), g.alternatives.map { it.first.name })
         // La misma fuente activa con otra dirección no es "otra extensión".
-        val dup = listOf(src(1, "Mangas.in") to listOf("x" to Result.success(listOf(manga("ext:1:/obra-2", "I Killed the Main Player")))))
+        val dup = listOf(src(1, "Mangas.in") to listOf("x" to Result.success(listOf(manga("ext:1:/obra-2", "I Defeated the Final Raider")))))
         val h = SourceDiagnostics.conclude(active, dup, names)
         assertTrue(h.alternatives.isEmpty())
         assertEquals(listOf("ext:1:/obra-2"), h.activeOther.map { it.id })

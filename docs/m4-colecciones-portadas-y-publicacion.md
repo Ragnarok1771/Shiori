@@ -11,7 +11,7 @@ Documento técnico de M4 (v1.0.150 → v1.0.181). El resumen para el usuario est
 2. **Portadas**: recuperar las que faltan o no sirven sin cambiar la fuente de lectura; elección manual.
 3. **Estado real de publicación** en tarjetas, filtros, colecciones y Calendario.
 4. **Capítulos pendientes** contados solo con capítulos narrativos (estimados si hay huecos).
-5. **Complementos C1–C9**: identificación multilingüe con MyAnimeList (caso «Nigromante»), «Revisar
+5. **Complementos C1–C9**: identificación multilingüe con MyAnimeList (caso «Invocador»), «Revisar
    vinculaciones», «Volver a buscar coincidencias», portadas perdidas entre Explorar y la Biblioteca (Lector XD),
    zoom solo con dos dedos, cierre rápido de fichas, búsqueda y filtros por autor o dibujante, Calendario según el
    estado de publicación.

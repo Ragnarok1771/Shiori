@@ -84,6 +84,11 @@ data class DetailState(
     val malNotice: String? = null,
     /** M4.1 §4: diagnóstico de la identificación de esta obra, para leerlo y copiarlo (null = cerrado). */
     val malDiagnosis: String? = null,
+    /** M4.4 §5: «Gestionar vinculación»: por qué está vinculada; lo retirado con «Esta no es mi obra». */
+    val malReason: String? = null,
+    val malNotMine: com.mangamanhwa.app.data.mal.NotMine? = null,
+    /** M4.4 §5: resultado de quitarla aparte de tu lista de MyAnimeList (null = no se pidió). */
+    val malRemoved: String? = null,
     /** M4.2 §1.7: el número encontrado ya es de otra obra (para resolverlo tú). */
     val malConflict: com.mangamanhwa.app.data.mal.MalConflict? = null,
     /** "Buscar en otras fuentes": resultados de las extensiones (y de MangaDex). */
@@ -185,11 +190,13 @@ data class DetailState(
         get() = library?.sourceId ?: manga?.id?.takeIf { com.mangamanhwa.app.data.hasReadingSource(it) }
 
     /** Hasta dónde ha leído el usuario: en Shiori o en MyAnimeList (lo que sea más). */
-    val readUpTo: Double
-        get() = maxOf(
+    // M4.4 §11.2: una vez por estado (lo leen varias partes de la ficha en cada recomposición).
+    val readUpTo: Double by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        maxOf(
             progress.values.filter { it.completed }.mapNotNull { it.chapterNumber?.toDoubleOrNull() }.maxOrNull() ?: 0.0,
             (malLink?.malChaptersRead ?: 0).toDouble(),
         )
+    }
 
     /** Si se puede seguir leyendo en su fuente activa (solo obras de la biblioteca). */
     val availability: Availability?
@@ -297,16 +304,43 @@ class DetailViewModel(
     /** Se abrió desde Descargas: empieza mostrando solo lo descargado. */
     downloadedOnly: Boolean = false,
 ) : ViewModel() {
+    /** M4.4 §11.3: abierta con la subida; se completa al terminarla (o a los [TRANSITION_WAIT_MAX_MS], por si no avisa). */
+    @Volatile private var transition: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
+    /** La ficha empieza a subir (lo llama la pantalla en su primera composición). */
+    fun transitionStarted() {
+        if (transition == null && opening.transitionEndMs == null) {
+            transition = kotlinx.coroutines.CompletableDeferred()
+            opening.transitionStarted()
+        }
+    }
+
+    fun transitionEnded() {
+        opening.transitionEnded()
+        transition?.complete(Unit)
+    }
+
+    private suspend fun awaitTransition() {
+        val pending = transition?.takeIf { !it.isCompleted } ?: return
+        val from = opening.elapsed()
+        kotlinx.coroutines.withTimeoutOrNull(TRANSITION_WAIT_MAX_MS) { pending.await() }
+        opening.waited(opening.elapsed() - from)
+    }
+
     /** M4.3 §16: cómo se abre esta ficha en el móvil (por partes), para «Medición de apertura». */
     /** La ficha empieza con lo que se mostró antes o con la tarjeta de la Biblioteca (no con lo de la fuente en memoria). */
     private var previewPending = repository.cachedManga(mangaId) == null && repository.shownManga(mangaId) != null
     val opening = FichaOpening.started(FichaOpening(again = repository.shownInSession(mangaId) != null))
-    private val chaptersInMemory = repository.cachedChapters(mangaId) != null
+    // M4.4 §11.3: la lista ya vista en esta sesión entra en el primer fotograma (no a mitad de la subida).
+    private val memoryChapters = repository.chaptersInMemory(mangaId)
+    private val chaptersInMemory = memoryChapters != null || repository.cachedChapters(mangaId) != null
 
     private val remote = MutableStateFlow(
         DetailState(
             manga = repository.shownManga(mangaId),
             loading = repository.shownManga(mangaId) == null,
+            chapters = memoryChapters.orEmpty(),
+            chaptersLoading = memoryChapters == null,
             // Lo de la Biblioteca o de antes en la sesión, no recién pedido a la fuente: se dice que se actualiza.
             detailsRefreshing = previewPending,
             downloadedOnly = downloadedOnly,
@@ -613,10 +647,16 @@ class DetailViewModel(
         }
         viewModelScope.launch {
             val shown = remote.value.chapters.isNotEmpty()
-            remote.update { it.copy(chaptersLoading = !shown, chaptersError = null, chaptersRefreshError = null, chaptersRefreshing = shown) }
+            // La de la memoria es la de la fuente de hace un momento: no se presenta como «comprobando novedades».
+            val fromMemory = !refresh && shown && remote.value.chapters === memoryChapters
+            remote.update { it.copy(chaptersLoading = !shown, chaptersError = null, chaptersRefreshError = null, chaptersRefreshing = shown && !fromMemory) }
             // Primera vez que se abre la ficha (o tras reiniciar): la última lista guardada, si la hay.
             if (!shown) {
+                val readAt = opening.elapsed()
                 val stored = runCatching { repository.storedChapters(mangaId) }.getOrNull()
+                if (stored != null) opening.op("leer la lista guardada", opening.elapsed() - readAt)
+                // M4.4 §11.3: si llega a mitad de la subida, se pone al terminarla (componerla a mitad cortaba la animación).
+                if (stored != null) awaitTransition()
                 if (stored != null) {
                     remote.update {
                         if (it.chaptersLoading) {
@@ -629,8 +669,12 @@ class DetailViewModel(
             }
             // Con una lista a la vista, sin internet no se cambia por la de los descargados (que es parte de ella).
             val keep = remote.value.chapters.isNotEmpty()
+            val askedAt = opening.elapsed()
             runCatching { repository.chapters(mangaId, refresh, offlineFallback = !keep) }
                 .onSuccess { chapters ->
+                    if (!refresh) opening.op(if (chaptersInMemory) "lista de la memoria" else "lista de la fuente", opening.elapsed() - askedAt)
+                    // La misma lista que ya se ve no tiene que esperar a la subida (no cambia nada en pantalla).
+                    if (chapters != remote.value.chapters) awaitTransition()
                     remote.update {
                         it.copy(
                             chapters = chapters, chaptersLoading = false, chaptersSavedAt = null,
@@ -674,6 +718,47 @@ class DetailViewModel(
             malSearch(chips.firstOrNull()?.title ?: fallback)
         }
     }
+
+    /** M4.4 §5: abre «Gestionar vinculación con MyAnimeList» (carga el motivo y, si falta, la ficha de MyAnimeList). */
+    fun malManageOpen() {
+        val sync = mal ?: return
+        viewModelScope.launch {
+            val reason = runCatching { sync.linkReason(mangaId) }.getOrNull()
+            remote.update { it.copy(malReason = reason, malNotMine = null, malRemoved = null, malError = null) }
+            val malId = state.value.malLink?.malId?.takeIf { it > 0 } ?: return@launch
+            if (state.value.identity?.malMeta?.malId != malId) {
+                val meta = runCatching { repository.malMeta.get(malId) }.getOrNull() ?: return@launch
+                remote.update { s -> s.copy(identity = s.identity?.copy(malMeta = meta) ?: s.identity) }
+            }
+        }
+    }
+
+    /** M4.4 §5: «Esta no es mi obra» (ya confirmado). La lectura y tu lista de MyAnimeList no cambian. */
+    fun malNotMine() {
+        val sync = mal ?: return
+        viewModelScope.launch {
+            runCatching { sync.notMine(mangaId) }
+                .onSuccess { r ->
+                    val fresh = state.value.identity?.let { identityOf(it.workId, state.value.library?.sourceId) }
+                    remote.update { it.copy(malNotMine = r, identity = fresh ?: it.identity) }
+                }
+                .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; remote.update { it.copy(malError = e.toUserMessage()) } }
+        }
+    }
+
+    /** M4.4 §5: quitar aparte de tu lista de MyAnimeList la entrada retirada (solo con su propia confirmación). */
+    fun malRemoveRetired(malId: Int) {
+        val sync = mal ?: return
+        viewModelScope.launch {
+            val text = sync.removeEntryFromList(malId).fold(
+                onSuccess = { "Quitada de tu lista de MyAnimeList." },
+                onFailure = { "No se pudo quitar de tu lista: ${it.toUserMessage()} No ha cambiado nada; puedes reintentarlo." },
+            )
+            remote.update { it.copy(malRemoved = text) }
+        }
+    }
+
+    fun malManageClose() = remote.update { it.copy(malNotMine = null, malRemoved = null, malReason = null) }
 
     /** Busca en MyAnimeList para vincular la obra a mano. */
     fun malSearch(query: String, mode: com.mangamanhwa.app.data.mal.MalSearchMode = com.mangamanhwa.app.data.mal.MalSearchMode.TITLE) {
@@ -734,22 +819,27 @@ class DetailViewModel(
     }
 
     /** La entrada propuesta (coincidencia dudosa) es la buena: se vincula y se añade a la lista. */
-    fun confirmMalProposal() {
+    fun confirmMalProposal(shown: Int) {
         val sync = mal ?: return
         viewModelScope.launch {
-            runCatching { sync.confirmProposal(mangaId) }.onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; remote.update { it.copy(malError = e.toUserMessage()) } }
+            runCatching { sync.confirmProposal(mangaId, shown) }.onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; remote.update { it.copy(malError = e.toUserMessage()) } }
         }
     }
 
     /** La entrada propuesta no es esta obra: no se vuelve a proponer. */
-    fun rejectMalProposal() {
+    fun rejectMalProposal(shown: Int) {
         val sync = mal ?: return
-        viewModelScope.launch { runCatching { sync.rejectProposal(mangaId) } }
+        viewModelScope.launch {
+            runCatching { sync.rejectProposal(mangaId, shown) }.onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; remote.update { it.copy(malError = e.toUserMessage()) } }
+        }
     }
 
     private var otherJob: kotlinx.coroutines.Job? = null
 
     private companion object {
+        /** M4.4 §11.3: lo más que la lista espera a la subida (dura 160 ms; con margen por si no llega el aviso). */
+        const val TRANSITION_WAIT_MAX_MS = 400L
+
         /** Títulos distintos que se prueban como mucho al buscar en otras fuentes. */
         const val MAX_OTHER_QUERIES = 3
 

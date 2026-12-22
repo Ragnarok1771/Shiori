@@ -155,10 +155,13 @@ object AltTitleParser {
             if (header(line) != null) break
             val lang = LANG_LINE.find(line) ?: CODE_LINE.find(line)
             val bullet = BULLET.containsMatchIn(line)
+            val ended = endedList(line)
             when {
                 lang != null -> out += names(lang.groupValues[1])
                 // Una lista con punto final es una frase con «;» («Un herrero forja espadas; cada noche…»): no sigue.
                 isList(line) && !SENTENCE_END.containsMatchIn(line.trim()) -> out += names(line)
+                // M4.4 §13: salvo que sea una lista delimitada con un punto al final («A; B; C.»).
+                ended != null -> out += names(ended)
                 bullet || !afterInline -> if (looksLikeSentence(line)) break else out += names(line)
                 // Tras «Etiqueta: A», una línea suelta solo sigue la lista si no tiene forma de frase.
                 !looksLikeSentence(line) && !SENTENCE_END.containsMatchIn(line) -> out += names(line)
@@ -187,6 +190,22 @@ object AltTitleParser {
         return pieces.size >= 3 && !MID_SENTENCE.containsMatchIn(text) && !SENTENCE_END.containsMatchIn(text.trim()) &&
             pieces.drop(1).none { CONJUNCTION.containsMatchIn(it.trim()) } &&
             pieces.all { p -> p.split(Regex("\\s+")).count { it.isNotBlank() } <= LIST_ITEM_WORDS }
+    }
+
+    /**
+     * M4.4 §13: «A · B; C.» bajo una etiqueta: separadores fuertes y un punto final que cierra la lista, no una frase. Cada
+     * trozo empieza como un nombre (mayúscula, cifra u otro alfabeto: tras «;» una frase sigue en minúscula) y es corto;
+     * sin puntos de frase entre medias. Devuelve la lista sin el punto, o null.
+     */
+    private fun endedList(line: String): String? {
+        val t = line.trim()
+        if (!(t.endsWith('.') || t.endsWith('。')) || t.endsWith("..")) return null
+        val body = t.dropLast(1).trimEnd()
+        val pieces = body.split(STRONG).map { it.trim() }.filter { it.isNotEmpty() }
+        return body.takeIf {
+            pieces.size >= 2 && !MID_SENTENCE.containsMatchIn(body) &&
+                pieces.all { p -> p.first().let { !it.isLowerCase() } && p.split(Regex("\\s+")).size <= LIST_ITEM_WORDS }
+        }
     }
 
     internal fun split(content: String): List<String> {
@@ -280,7 +299,7 @@ object AltTitleParser {
 
 /**
  * Formas de comparar títulos (sin cambiar los originales):
- * - [exact]: sin mayúsculas, tildes, signos ni espacios («All-Master Necromancer» = «All Master Necromancer»).
+ * - [exact]: sin mayúsculas, tildes, signos ni espacios («Peerless-Bone Summoner» = «Peerless Bone Summoner»).
  * - [loose]: además, sin artículos, con las palabras ordenadas y romanizaciones simplificadas
  *   («Maou» = «Maō» = «Mao»), para variaciones menores de escritura.
  * - [markers]: números, temporadas, partes, remakes y novelas: dos títulos con marcas distintas nunca son la
@@ -361,7 +380,12 @@ object TitleKeys {
 }
 
 /** M4.1: un título conocido de la obra y de dónde salió (para el diagnóstico). */
-data class KnownTitle(val text: String, val from: String)
+data class KnownTitle(
+    val text: String,
+    val from: String,
+    /** M4.4 §3.1: la referencia que lo aporta (fuente, catálogo…), para guardar su procedencia. */
+    val ref: String? = null,
+)
 
 /** Qué se sabe de la obra de la Biblioteca para compararla con cada candidata. */
 data class WorkFacts(
@@ -395,6 +419,11 @@ data class IdCandidate(
     val exactTitle: Boolean,
     val byExternalId: Boolean,
     val conflict: Boolean,
+    /**
+     * M4.4 §4.1: hay algo más que un nombre poco distintivo a favor (un título largo o en su escritura original, dos
+     * títulos distintos, los mismos autores, el mismo país de origen o el año). Que falten datos no es una prueba.
+     */
+    val supported: Boolean = true,
 )
 
 data class IdVerdict(
@@ -425,7 +454,8 @@ object IdentityScorer {
         val discarded = mutableListOf<Pair<MalEntry, String>>()
         val candidates = results.distinctBy { it.id }.mapNotNull { entry ->
             val names = (listOf(entry.title) + entry.altTitles).filter { it.isNotBlank() }
-            val exact = names.any { TitleKeys.exact(it) in exactKeys }
+            val matched = names.map(TitleKeys::exact).filter { it in exactKeys }.toSet()
+            val exact = matched.isNotEmpty()
             if (entry.id in facts.rejected) {
                 if (exact && !entry.isNovel) rejectedExact++
                 discarded += entry to "La rechazaste para esta obra"
@@ -452,24 +482,26 @@ object IdentityScorer {
             val reasons = mutableListOf<String>()
             var score = 0
             var conflict = false
+            var support = external || matched.size >= 2 || matched.any { distinctive(it) }
             if (external) { score += 100; reasons += "Otro catálogo (MangaDex) la identifica con este número" }
             if (exact) { score += 40; reasons += "Coincide un título" } else if (loose) { score += 20; reasons += "Título casi igual" }
             if (byAuthors) reasons += BY_AUTHORS
             if (hinted) { score += 15; reasons += BY_HINT }
             when (WorkMatcher.authorsAgree(facts.authors, entry.authors)) {
-                true -> { score += 30; reasons += "Mismos autores" }
+                true -> { score += 30; reasons += "Mismos autores"; support = true }
                 false -> { score -= 60; conflict = true; reasons += "Autores distintos" }
                 null -> Unit
             }
             val origin = entry.originalLanguage
             if (facts.origin != null && origin != null) {
-                if (key(facts.origin) == key(origin)) { score += 10; reasons += "Mismo formato" } else { score -= 40; conflict = true; reasons += "Otro formato (${entry.mediaType})" }
+                if (key(facts.origin) == key(origin)) { score += 10; reasons += "Mismo formato"; support = true } else { score -= 40; conflict = true; reasons += "Otro formato (${entry.mediaType})" }
             }
             val year = entry.startYear
             if (facts.year != null && year != null) {
-                if (kotlin.math.abs(facts.year - year) <= 2) { score += 5 } else { score -= 20; conflict = true; reasons += "Otro año ($year)" }
+                if (kotlin.math.abs(facts.year - year) <= 2) { score += 5; support = true } else { score -= 20; conflict = true; reasons += "Otro año ($year)" }
             }
-            IdCandidate(entry, score, reasons, exact, external, conflict)
+            if (exact && !support) reasons += WEAK_TITLE
+            IdCandidate(entry, score, reasons, exact, external, conflict, support)
         }.sortedByDescending { it.score }
 
         if (candidates.isEmpty()) {
@@ -494,8 +526,9 @@ object IdentityScorer {
         }
         val clean = candidates.filter { it.exactTitle && !it.conflict }
         val otherExact = candidates.count { it.exactTitle } - clean.size
-        // 2. Un único título exacto sin contradicciones (y ninguna otra con el mismo título).
-        if (clean.size == 1 && otherExact == 0 && rejectedExact == 0) {
+        // 2. Un único título exacto sin contradicciones (y ninguna otra con el mismo título). M4.4 §4.1: con algo más a
+        // favor que un nombre corto o genérico (si no, se confirma a mano).
+        if (clean.size == 1 && otherExact == 0 && rejectedExact == 0 && clean.single().supported) {
             return IdVerdict(IdConfidence.HIGH, clean.single(), candidates, "Coincide un título y nada lo contradice.", discarded = discarded)
         }
         // 3. Varias con el mismo título: si solo una tiene además los mismos autores, es esa. M4.2: también si las
@@ -517,6 +550,8 @@ object IdentityScorer {
         }
         val why = when {
             rejectedExact > 0 && clean.size == 1 -> "Descartaste otra con el mismo título: confirma si es esta."
+            clean.size == 1 && otherExact == 0 && !clean.single().supported ->
+                "Coincide solo un título poco distintivo y no hay otros datos (autores, país, año) que lo confirmen: confírmala tú."
             clean.size > 1 -> "Hay ${clean.size} obras con el mismo título en MyAnimeList."
             BY_AUTHORS in candidates.first().reasons -> "Ningún título coincide, pero tiene los mismos autores: confírmala tú."
             BY_HINT in candidates.first().reasons -> "Coincide un nombre sacado de otra fuente instalada (sin confirmar): confírmala tú."
@@ -529,6 +564,13 @@ object IdentityScorer {
     private fun key(lang: String) = if (lang.startsWith("zh")) "zh" else lang.substringBefore('-')
 
     private const val BY_AUTHORS = "Ningún título coincide: la proponen solo los autores"
+    private const val WEAK_TITLE = "Solo coincide un nombre poco distintivo"
+
+    /**
+     * M4.4 §4.1: un título que por sí solo distingue la obra: largo (12 letras o más) o en su escritura original (coreano,
+     * japonés, chino…). Uno corto («Return», «The Hero») lo comparten muchas obras.
+     */
+    private fun distinctive(key: String) = key.length >= 12 || key.any { it.code > 0x2E7F }
     private const val BY_HINT = "Coincide un nombre de otra fuente instalada (sin confirmar)"
 
     /** M4.3 §9: cuántas se descartaron por cada motivo («3 sin ningún título igual, 1 novela u otro formato»). */

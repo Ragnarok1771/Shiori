@@ -62,7 +62,7 @@ class WorkGroupingTest {
 
     @Test fun contradictionsKeepWorksApart() {
         // Mismo título largo pero distinto país de origen.
-        assertEquals(2, group(m("a", "I Killed the Main Player", origin = "ko") to "A", m("b", "I Killed the Main Player", origin = "ja") to "B").size)
+        assertEquals(2, group(m("a", "I Defeated the Final Raider", origin = "ko") to "A", m("b", "I Defeated the Final Raider", origin = "ja") to "B").size)
         // Distintos números de MyAnimeList.
         assertEquals(2, group(m("a", "Latna Saga Survival of a Sword King", malId = 1) to "A", m("b", "Latna Saga Survival of a Sword King", malId = 2) to "B").size)
         // Ya vinculadas a obras distintas de Shiori: se respetan.
@@ -71,7 +71,7 @@ class WorkGroupingTest {
 
     @Test fun reliableIdsGroupEvenWithDifferentTitles() {
         // El mismo número de MyAnimeList (en español y en inglés).
-        assertEquals(1, group(m("a", "Campo de Batalla Superhumano", malId = 9) to "A", m("b", "Superhuman Battlefield", malId = 9) to "B").size)
+        assertEquals(1, group(m("a", "Campo de Batalla Superhumano", malId = 9) to "A", m("b", "Skyborn Arena", malId = 9) to "B").size)
         // La misma obra de Shiori (vinculada antes por el usuario).
         assertEquals(1, group(m("a", "Houseki no Kuni") to "A", m("b", "Land of the Lustrous") to "B", identity = mapOf("a" to "w:1", "b" to "w:1")).size)
     }
@@ -110,8 +110,8 @@ class WorkGroupingTest {
         assertEquals(listOf("Latna Saga (Survival of a Sword King)", "Latna Saga"), plan(listOf("Latna Saga (Survival of a Sword King)"), 2, 2))
         // En español primero (lo que dan las webs en español), luego el internacional; sin repetir.
         assertEquals(
-            listOf("Campo de Batalla Superhumano", "Superhuman Battlefield", "I Killed the Main Player"),
-            plan(listOf("Campo de Batalla Superhumano", "campo de batalla superhumano!", "Superhuman Battlefield", "I Killed the Main Player"), 3, 2),
+            listOf("Campo de Batalla Superhumano", "Skyborn Arena", "I Defeated the Final Raider"),
+            plan(listOf("Campo de Batalla Superhumano", "campo de batalla superhumano!", "Skyborn Arena", "I Defeated the Final Raider"), 3, 2),
         )
         assertEquals(listOf("The Legend of the Northern Blade", "Land of the Lustrous", "Houseki no Kuni"),
             plan(listOf("The Legend of the Northern Blade", "Land of the Lustrous", "Houseki no Kuni", "The Horizon"), 3, 1))

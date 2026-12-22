@@ -47,25 +47,25 @@ import java.util.Collections
 /**
  * M4.1 §2 y §13 (1–12): el motor nuevo de identificación con MyAnimeList, de principio a fin (obra de la Biblioteca →
  * títulos reunidos → puentes MangaDex/MangaUpdates → MyAnimeList → estado guardado). MyAnimeList, MangaDex y
- * MangaUpdates están simulados (sin red); la base de datos es real (en memoria). El caso de la revisión en el teléfono
- * aparece solo como datos de ejemplo: la app no tiene ninguna excepción por título.
+ * MangaUpdates están simulados (sin red); la base de datos es real (en memoria). Todas las obras son
+ * inventadas (M4.4 §12): la app no tiene ninguna excepción por título.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class MalIdentifyM41Test : MalTestBase() {
-    private val hero = "El héroe de nivel legendario prodigio de la academia"
-    private val heroEn = "The Legendary Hero Is an Academy Honors Student"
+    private val hero = "El guardián de cristal es el primero de la torre"
+    private val heroEn = "The Crystal Guardian Tops the Tower Class"
 
-    // ---- 1. Español → inglés (el caso de la revisión en el teléfono, como datos de ejemplo) ----
+    // ---- 1. Español → inglés (obra inventada) ----
 
     /** Solo la ficha completa de la fuente trae el nombre en inglés; MyAnimeList no conoce el título en español. */
     @Test fun t01_spanishTitleIsBridgedByTheFullSourceSheet() = runBlocking {
         val w = add("md-h1", hero)
-        mdById["md-h1"] = "{\"result\":\"ok\",\"data\":${mdManga("md-h1", hero, listOf("en" to heroEn, "ko" to "전설급 영웅은 아카데미 우등생"))}}"
-        searchByQuery[heroEn] = page(node(177451, "Densetsu-kyuu Eiyuu wa Academy Yuutousei", en = heroEn))
+        mdById["md-h1"] = "{\"result\":\"ok\",\"data\":${mdManga("md-h1", hero, listOf("en" to heroEn, "ko" to "수정 수호자는 탑의 수석"))}}"
+        searchByQuery[heroEn] = page(node(900451, "Suishou no Shugosha wa Tou no Shuseki", en = heroEn))
         val out = sync.identifier.identify(w)
         assertEquals(out.message, IdStatus.LINKED, out.status)
-        assertEquals(177451, malOf(w))
+        assertEquals(900451, malOf(w))
         // El inglés se consulta antes que el español (MyAnimeList casi nunca tiene los títulos traducidos).
         assertEquals(heroEn, searches.first())
         assertFalse(searches.contains(hero))
@@ -78,11 +78,11 @@ class MalIdentifyM41Test : MalTestBase() {
     /** Sin ficha de la fuente: MangaDex, buscando en español, da su número de MyAnimeList. */
     @Test fun t01b_spanishTitleIsBridgedByMangaDexNumber() = runBlocking {
         val w = add("md-h2", hero)
-        mdByTitle[hero] = "{\"result\":\"ok\",\"data\":[${mdManga("md-x", heroEn, listOf("es-la" to hero), malId = 177451)}],\"total\":1}"
-        byId[177451] = node(177451, "Densetsu-kyuu Eiyuu wa Academy Yuutousei", en = heroEn)
+        mdByTitle[hero] = "{\"result\":\"ok\",\"data\":[${mdManga("md-x", heroEn, listOf("es-la" to hero), malId = 900451)}],\"total\":1}"
+        byId[900451] = node(900451, "Suishou no Shugosha wa Tou no Shuseki", en = heroEn)
         val out = sync.identifier.identify(w)
         assertEquals(out.message, IdStatus.LINKED, out.status)
-        assertEquals(177451, malOf(w))
+        assertEquals(900451, malOf(w))
         assertTrue(searches.isEmpty())
     }
 
@@ -97,11 +97,11 @@ class MalIdentifyM41Test : MalTestBase() {
         assertEquals(id, malOf(w))
     }
 
-    @Test fun t02_korean() = runBlocking { linksBy("k2", "전설급 영웅", 9002, "ko") }
+    @Test fun t02_korean() = runBlocking { linksBy("k2", "수정 수호자", 9002, "ko") }
 
-    @Test fun t03_japanese() = runBlocking { linksBy("k3", "転生した英雄", 9003, "ja") }
+    @Test fun t03_japanese() = runBlocking { linksBy("k3", "水晶の守護者", 9003, "ja") }
 
-    @Test fun t04_chinese() = runBlocking { linksBy("k4", "传说级英雄", 9004, "zh") }
+    @Test fun t04_chinese() = runBlocking { linksBy("k4", "水晶守护者", 9004, "zh") }
 
     @Test fun t05_romanized() = runBlocking {
         val w = add("k5", "La espada del rey caído")
@@ -151,8 +151,8 @@ class MalIdentifyM41Test : MalTestBase() {
 
     /** Los nombres alternativos de la descripción (formato de las webs en español), sin partir títulos con coma. */
     @Test fun t07b_altTitlesFromDescriptions() {
-        val desc = "Sinopsis de la obra.\n\nNombres alternativos: 전설급 영웅은 아카데미 우등생, $heroEn, 転生した英雄はアカデミーの優等生"
-        assertEquals(listOf("전설급 영웅은 아카데미 우등생", heroEn, "転生した英雄はアカデミーの優等生"), AltTitleParser.fromDescription(desc))
+        val desc = "Sinopsis de la obra.\n\nNombres alternativos: 수정 수호자는 탑의 수석, $heroEn, 水晶の守護者は塔の首席"
+        assertEquals(listOf("수정 수호자는 탑의 수석", heroEn, "水晶の守護者は塔の首席"), AltTitleParser.fromDescription(desc))
         // Una coma que forma parte del título no lo parte.
         assertEquals(listOf("Love, Death and Robots"), AltTitleParser.fromDescription("Nombres alternativos: Love, Death and Robots"))
         // La etiqueta sola en su línea y los nombres debajo.
@@ -235,11 +235,11 @@ class MalIdentifyM41Test : MalTestBase() {
         repository.mangaUpdates = MangaUpdatesApi(http, json, "https://mu.test/v1")
         val w = add("k9e", hero)
         muByTitle[hero] = """{"results":[{"hit_title":"$hero","record":{"series_id":77,"title":"$heroEn","type":"Manhwa","year":"2023"}}]}"""
-        muSeries[77] = """{"series_id":77,"title":"$heroEn","type":"Manhwa","associated":[{"title":"$hero"},{"title":"전설급 영웅은 아카데미 우등생"}],"authors":[]}"""
-        searchByQuery[heroEn] = page(node(177451, "Densetsu-kyuu Eiyuu wa Academy Yuutousei", en = heroEn))
+        muSeries[77] = """{"series_id":77,"title":"$heroEn","type":"Manhwa","associated":[{"title":"$hero"},{"title":"수정 수호자는 탑의 수석"}],"authors":[]}"""
+        searchByQuery[heroEn] = page(node(900451, "Suishou no Shugosha wa Tou no Shuseki", en = heroEn))
         val out = sync.identifier.identify(w)
         assertEquals(out.message, IdStatus.LINKED, out.status)
-        assertEquals(177451, malOf(w))
+        assertEquals(900451, malOf(w))
         assertEquals(listOf(hero), muQueries.toList())
     }
 
@@ -354,16 +354,16 @@ class MalIdentifyM41Test : MalTestBase() {
     /** Revisión de código M4.1: al reanudar una búsqueda, lo que dio MangaDex (número de MyAnimeList) no se pierde. */
     @Test fun t08c_resumeKeepsWhatMangaDexGave() = runBlocking {
         val w = add("k8c", hero)
-        mdByTitle[hero] = "{\"result\":\"ok\",\"data\":[${mdManga("md-y", heroEn, listOf("es-la" to hero), malId = 177452)}],\"total\":1}"
+        mdByTitle[hero] = "{\"result\":\"ok\",\"data\":[${mdManga("md-y", heroEn, listOf("es-la" to hero), malId = 900452)}],\"total\":1}"
         searchCode = 429
         val first = sync.identifier.identify(w)
         assertTrue(first.message, first.status.unfinished)
         assertEquals(null, malOf(w))
         searchCode = 200
-        byId[177452] = node(177452, "Densetsu-kyuu Eiyuu", en = heroEn)
+        byId[900452] = node(900452, "Suishou no Shugosha", en = heroEn)
         val second = sync.identifier.identify(w, force = true)
         assertEquals(second.message, IdStatus.LINKED, second.status)
-        assertEquals(177452, malOf(w))
+        assertEquals(900452, malOf(w))
     }
 
     /** Revisión de código M4.2: una consulta de puente sin resultado no se repite en el tercer intento (ni en los siguientes). */

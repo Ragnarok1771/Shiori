@@ -249,8 +249,8 @@ Las capturas de esta guía son de la app real, pero con obras de ejemplo: los t�
 
 - **Dónde:** ficha de una obra sin vincular › tocar la fila «MyAnimeList: …» › ventana «Vincular con MyAnimeList» ›
   «Volver a buscar coincidencias».
-- **Pasos:** pruébalo con una obra cuyo título en Shiori esté en español (el caso de «Nigromante» / *All Master
-  Necromancer*).
+- **Pasos:** pruébalo con una obra cuyo título en Shiori esté en español (el caso de «Invocador» / *Peerless Bone
+  Summoner*).
 - **Resultado esperado:** dice «Buscando coincidencias…» y termina en «Coincidencia encontrada y vinculada»,
   «Varias coincidencias posibles» (eliges tú), «Sin coincidencias» o «Error de conexión». Un error de conexión no
   se presenta como «sin coincidencias». Las dudosas no se vinculan solas.

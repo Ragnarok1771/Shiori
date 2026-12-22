@@ -509,11 +509,11 @@ class MalSyncTest {
      * lo comprobado se guarda (sobrevive a reiniciar). No se usa para ocultar obras (+18 por obra).
      */
     /**
-     * Mago Infinito (manhwa) estaba guardado como manga porque la fuente tiene "Manga" en el nombre.
+     * Mago de la Marea (manhwa) estaba guardado como manga porque la fuente tiene "Manga" en el nombre.
      * El arreglo de una sola vez lo olvida (solo en obras de extensiones) y MyAnimeList lo corrige al sincronizar.
      */
     @Test fun fixesKindGuessedFromTheSourceName() = runBlocking {
-        addToLibrary("ext:7:/mago", "Mago Infinito", ReadingStatus.READING, 1)
+        addToLibrary("ext:7:/mago", "Mago de la Marea", ReadingStatus.READING, 1)
         db.libraryDao().setOrigin(w("ext:7:/mago"), "ja")
         addToLibrary("md-japonesa", "Obra japonesa", ReadingStatus.READING, 1)
         db.libraryDao().setOrigin(w("md-japonesa"), "ja")
@@ -704,7 +704,7 @@ class MalSyncTest {
         val found = sync.searchCandidates("86")
         assertEquals(listOf(87216), found.map { it.entry.id })
         assertTrue(sync.isAliasCandidate("1000 años"))
-        assertFalse(sync.isAliasCandidate("id:154692"))
+        assertFalse(sync.isAliasCandidate("id:900692"))
     }
 
     /** Sin MangaDex: los títulos que da la propia fuente de la obra también se buscan en MyAnimeList. */
@@ -726,7 +726,7 @@ class MalSyncTest {
         byId[777] = malNode(777, "Choineungryeokja", en = "The Esper's Game")
         sync = MalSync(context, MalClient(context, client, FakeTokenCipher()), db, repository, CoroutineScope(Dispatchers.Unconfined), providers, spacingMs = 0)
         providers.titles["Campo de Batalla Superhumano"] = listOf(
-            MdLookup(work("md-esper", "Superhuman Battlefield", malId = 777), "safe", spanishTitles = listOf("Campo de Batalla Superhumano")),
+            MdLookup(work("md-esper", "Skyborn Arena", malId = 777), "safe", spanishTitles = listOf("Campo de Batalla Superhumano")),
         )
         addToLibrary("ext:7:/campo", "Campo de Batalla Superhumano", ReadingStatus.READING, 1)
         val found = sync.searchCandidates("Campo de Batalla Superhumano", "ext:7:/campo")
@@ -902,7 +902,7 @@ class MalSyncTest {
         assertEquals(listOf("Horizon"), sync.state.value.let { sync.refreshQueue(); sync.state.value.toConfirm })
         // El usuario confirma: se vincula y se añade a su lista.
         byId[104] = """{"id":104,"title":"Horizon","media_type":"manga"}"""
-        assertTrue(sync.confirmProposal("m1"))
+        assertTrue(sync.confirmProposal("m1", 104))
         assertEquals(104, db.malLinkDao().get(w("m1"))!!.malId)
         assertEquals(listOf("104 status=reading"), patches.toList())
     }
@@ -911,7 +911,7 @@ class MalSyncTest {
         addToLibrary("m1", "Horizon", ReadingStatus.READING, 1)
         searchResult = """{"data":[{"node":{"id":104,"title":"Horizon","media_type":"manga"}},{"node":{"id":105,"title":"Horizon","media_type":"manga"}}]}"""
         sync.pushNow(w("m1"))
-        sync.rejectProposal("m1")
+        sync.rejectProposal("m1", 104)
         assertEquals(-104, db.malLinkDao().get(w("m1"))!!.proposedMalId)
         // Al volver a buscar (pasada una semana) no se propone la misma. M4: la identificación pasa a la otra
         // candidata (105), nunca a la rechazada.
@@ -921,7 +921,7 @@ class MalSyncTest {
         assertEquals(0, db.malLinkDao().get(w("m1"))!!.malId)
         assertTrue(104 in db.malIdentifyDao().get(w("m1"))!!.rejectedIds)
         // Rechazada también la otra, aunque se busque de nuevo a la fuerza no vuelve ninguna de las dos.
-        if (db.malLinkDao().get(w("m1"))!!.proposedMalId == 105) sync.rejectProposal("m1")
+        if (db.malLinkDao().get(w("m1"))!!.proposedMalId == 105) sync.rejectProposal("m1", 105)
         sync.identifyNow("m1")
         val proposed = db.malLinkDao().get(w("m1"))!!.proposedMalId
         assertTrue("propuesta $proposed", proposed != 104 && proposed != 105)

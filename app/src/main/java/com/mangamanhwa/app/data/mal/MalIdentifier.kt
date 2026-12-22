@@ -13,6 +13,7 @@ import com.mangamanhwa.app.data.calendar.Confidence
 import com.mangamanhwa.app.data.works.RefKind
 import com.mangamanhwa.app.data.works.TitleQueries
 import com.mangamanhwa.app.data.works.WorkTitleEntity
+import com.mangamanhwa.app.data.works.WorkTitleRefEntity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -97,27 +98,27 @@ class MalIdentifier(
         }
     }
 
-    private fun MutableList<KnownTitle>.addTitle(text: String?, from: String) {
+    private fun MutableList<KnownTitle>.addTitle(text: String?, from: String, ref: String? = null) {
         val t = text?.trim().orEmpty()
         if (t.count(Char::isLetterOrDigit) < 2) return
         val k = TitleKeys.exact(t)
         if (k.isEmpty() || any { TitleKeys.exact(it.text) == k }) return
-        add(KnownTitle(t, from))
+        add(KnownTitle(t, from, ref))
     }
 
     private suspend fun gather(workId: String, fetchDetails: Boolean, notes: MutableList<String>, allLinked: Boolean = false): Gathered? {
         val entry = db.libraryDao().get(workId) ?: return null
         val titles = mutableListOf<KnownTitle>()
         titles.addTitle(entry.title, "Biblioteca")
-        db.workTitleDao().of(workId).forEach { titles.addTitle(it.title, kindLabel(it.kind)) }
+        evidenceTitles(workId).forEach { titles.addTitle(it.title, kindLabel(it.kind)) }
         val authors = mutableListOf<String>()
         val external = LinkedHashSet<Int>()
         var year: Int? = null
         val source = entry.sourceId
         source?.let { s ->
             details(s, fetchDetails, "la fuente activa", notes)?.let { m ->
-                titles.addTitle(m.title, "Ficha de la fuente (${m.sourceName ?: "fuente activa"})")
-                m.altTitles.forEach { titles.addTitle(it, "Nombres alternativos de la fuente") }
+                titles.addTitle(m.title, "Ficha de la fuente (${m.sourceName ?: "fuente activa"})", s)
+                m.altTitles.forEach { titles.addTitle(it, "Nombres alternativos de la fuente", s) }
                 authors += m.authors
                 year = m.year
                 m.malId?.let { external += it }
@@ -131,16 +132,19 @@ class MalIdentifier(
             val fetch = fetchDetails && (allLinked || fetched < MAX_LINKED_DETAILS)
             details(ref.ref, fetch, "otra fuente vinculada", notes)?.let { m ->
                 if (fetch && repository.cachedDetails(ref.ref) != null) fetched++
-                titles.addTitle(m.title, "Otra fuente vinculada (${m.sourceName ?: ref.provider})")
-                m.altTitles.forEach { titles.addTitle(it, "Nombres alternativos de otra fuente") }
+                titles.addTitle(m.title, "Otra fuente vinculada (${m.sourceName ?: ref.provider})", ref.ref)
+                m.altTitles.forEach { titles.addTitle(it, "Nombres alternativos de otra fuente", ref.ref) }
                 if (authors.isEmpty()) authors += m.authors
                 m.malId?.let { external += it }
             }
         }
         db.externalMetaDao().of(workId).forEach { meta ->
+            // Lo que un catálogo encontró con una vinculación ya retirada no es prueba de nada (se volverá a buscar).
+            if (meta.matchNote == STALE_NOTE) return@forEach
             val from = serviceLabel(meta.service)
-            titles.addTitle(meta.title, from)
-            meta.altTitles.split('|').forEach { titles.addTitle(it, from) }
+            val ref = "catalog:${meta.service.lowercase()}"
+            titles.addTitle(meta.title, from, ref)
+            meta.altTitles.split('|').forEach { titles.addTitle(it, from, ref) }
             if (authors.isEmpty()) authors += meta.authors.split('|')
             if (year == null) year = meta.year
         }
@@ -202,16 +206,125 @@ class MalIdentifier(
             (if (text.isBlank()) "no disponible" else "${text.length} caracteres") + "; nombres alternativos: $names$label."
     }
 
-    /** Guarda como títulos de la obra los que se descubrieron (para buscarla en la Biblioteca y la próxima vez). */
-    private suspend fun rememberTitles(workId: String, titles: List<String>, kind: String) {
-        val entry = db.libraryDao().get(workId) ?: return
-        val known = db.workTitleDao().of(workId).map { it.norm }.toSet() + TitleQueries.norm(entry.title)
+    /**
+     * Guarda como títulos de la obra los que se descubrieron (para buscarla en la Biblioteca y la próxima vez) y, M4.4 §3.1,
+     * que [ref] los aporta (también a los que ya estaban: un título de dos fuentes queda con las dos). Un alias tuyo no
+     * cambia de tipo; uno retirado ([WorkTitleEntity.FORMER]) vuelve a usarse si una referencia vigente lo trae.
+     */
+    internal suspend fun rememberTitles(workId: String, titles: List<String>, kind: String, ref: String) {
+        val library = db.libraryDao().get(workId)?.title?.let(TitleQueries::norm)
+        val existing = db.workTitleDao().ofIncludingFormer(workId).associateBy { it.norm }
         val at = now()
-        val fresh = titles.filter { it.isNotBlank() }.distinctBy(TitleQueries::norm)
-            .filter { TitleQueries.norm(it).isNotEmpty() && TitleQueries.norm(it) !in known }
-            .take(MAX_SAVED_TITLES)
+        val given = titles.map { it.trim() }.filter { it.isNotEmpty() && TitleQueries.norm(it).isNotEmpty() }.distinctBy(TitleQueries::norm)
+        val fresh = given.filter { TitleQueries.norm(it) !in existing && TitleQueries.norm(it) != library }.take(MAX_SAVED_TITLES)
             .map { WorkTitleEntity(workId, TitleQueries.norm(it), it, kind, at) }
-        if (fresh.isNotEmpty()) db.workTitleDao().upsertAll(fresh)
+        val revived = given.mapNotNull { existing[TitleQueries.norm(it)]?.takeIf { t -> t.kind == WorkTitleEntity.FORMER }?.copy(kind = kind, addedAt = at) }
+        if (fresh.isNotEmpty() || revived.isNotEmpty()) db.workTitleDao().upsertAll(fresh + revived)
+        val kept = existing.keys + fresh.map { it.norm }
+        db.workTitleRefDao().upsertAll(given.map(TitleQueries::norm).filter { it in kept }.map { WorkTitleRefEntity(workId, it, ref, at) })
+    }
+
+    /**
+     * M4.4 §3.2: los títulos que valen como prueba al identificar: sin los retirados ni los que solo vienen de MyAnimeList
+     * (una vinculación —equivocada o no— no puede confirmarse con sus propios nombres). Los de MyAnimeList que también
+     * trae una fuente o un catálogo sí valen.
+     */
+    internal suspend fun evidenceTitles(workId: String): List<WorkTitleEntity> {
+        val refs = db.workTitleRefDao().of(workId).groupBy({ it.norm }, { it.ref })
+        return db.workTitleDao().of(workId).filter { t ->
+            t.kind != WorkTitleEntity.MAL || refs[t.norm].orEmpty().any { !MalIds.isMal(it) }
+        }
+    }
+
+    /**
+     * M4.4 §3.2: [malId] deja de ser el número de MyAnimeList de [workId] (cambiada a otra, «Esta no es mi obra» o pasada a
+     * otra obra). Quita la referencia y lo que solo venía de ella: sus nombres (pasan a [WorkTitleEntity.FORMER]: no se usan
+     * pero se pueden recuperar), los autores de MyAnimeList, la portada automática que salió de ella y lo que los catálogos
+     * encontraron con esos datos (se vuelve a buscar). No toca alias, títulos de las fuentes, lectura ni la portada elegida a
+     * mano. Llamarla antes de guardar lo de la vinculación nueva. [keepLinked]: queda otro número vigente cuyos autores y
+     * catálogos son los guardados ([repair] de datos heredados): esos no se tocan.
+     */
+    suspend fun forget(workId: String, malId: Int, keepLinked: Boolean = false) {
+        val ref = MalIds.of(malId)
+        works.detachTrack(workId, ref)
+        retireTitles(workId, setOf(malId))
+        if (!keepLinked) {
+            runCatching { db.workPeopleDao().clear(workId, WorkPersonEntity.SOURCE_MAL) }
+            db.externalMetaDao().of(workId).filter { it.fetchedAt > 0 }.forEach { meta ->
+                db.externalMetaDao().upsert(meta.copy(identity = Confidence.NONE.name, fetchedAt = 0, matchNote = STALE_NOTE))
+            }
+        }
+        val cover = db.coverDao().get(workId)
+        if (cover != null && !cover.manual && cover.originRef == ref) {
+            runCatching { repository.covers.resolve(workId, force = true) }.onFailure { if (it is CancellationException) throw it }
+        }
+    }
+
+    /**
+     * M4.4 §3.3: arregla lo que dejaron versiones anteriores al cambiar de vinculación: números de MyAnimeList antiguos que
+     * siguen junto al vigente (se retiran con lo suyo, como [forget]), nombres de números que rechazaste y los nombres sin
+     * procedencia que sí son del número vigente (quedan respaldados por él). No toca la vinculación vigente, alias, lectura
+     * ni portada elegida a mano; los nombres dudosos se conservan. Repetirla no cambia nada más. Devuelve cuántos cambió.
+     */
+    suspend fun repair(workId: String): Int {
+        val current = works.malRef(workId)
+        // Primero la ficha del vigente: sin ella, un nombre que comparte con el antiguo se retiraría.
+        val meta = current?.let { repository.malMeta.cached(it) ?: runCatching { repository.malMeta.get(it) }.onFailure { e -> if (e is CancellationException) throw e }.getOrNull() }
+        var changed = 0
+        for (old in works.malRefs(workId).filter { it != current }) {
+            // La ficha del número antiguo (si no se tenía) dice qué nombres eran suyos.
+            runCatching { repository.malMeta.get(old) }.onFailure { if (it is CancellationException) throw it }
+            // Sin ficha ni procedencia no se sabría qué nombres eran suyos: se deja para otra vez (sin conexión, p. ej.).
+            if (repository.malMeta.cached(old) == null && db.workTitleRefDao().of(workId).none { it.ref == MalIds.of(old) }) {
+                repairPending = true
+                continue
+            }
+            forget(workId, old, keepLinked = current != null)
+            changed++
+        }
+        changed += retireTitles(workId, dao.get(workId)?.rejectedIds.orEmpty() - setOfNotNull(current))
+        if (current != null) {
+            val norms = meta?.let { m -> (listOf(m.title) + m.altTitleList).map(TitleQueries::norm).toSet() }.orEmpty()
+            val backed = db.workTitleRefDao().of(workId).mapTo(HashSet()) { it.norm }
+            val own = db.workTitleDao().of(workId).filter { it.kind == WorkTitleEntity.MAL && it.norm !in backed && it.norm in norms }
+            db.workTitleRefDao().upsertAll(own.map { WorkTitleRefEntity(workId, it.norm, MalIds.of(current), now()) })
+            changed += own.size
+        }
+        return changed
+    }
+
+    /** Algún [repair] dejó un número antiguo para otra vez (no se pudo leer su ficha). */
+    @Volatile var repairPending = false
+        private set
+
+    /** [repair] de todas las obras de la Biblioteca (al actualizar, hasta que no quede nada pendiente, y al restaurar una copia). */
+    suspend fun repairAll(): Int = db.libraryDao().getAll().also { repairPending = false }.sumOf { entry ->
+        runCatching { repair(entry.mangaId) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(0)
+    }
+
+    /**
+     * Retira ([WorkTitleEntity.FORMER]) los nombres de MyAnimeList que demostrablemente venían de [oldIds]: los que solo
+     * respaldaban esos números o, sin procedencia guardada (versiones anteriores), los que tiene la ficha guardada de uno de
+     * ellos y no la del número vigente. Los dudosos se quedan como estaban (y no valen como prueba: [evidenceTitles]).
+     * Devuelve cuántos retiró. Repetirla no cambia nada más.
+     */
+    internal suspend fun retireTitles(workId: String, oldIds: Set<Int>): Int {
+        val oldRefs = oldIds.map(MalIds::of).toSet()
+        val refDao = db.workTitleRefDao()
+        val backers = refDao.of(workId).groupBy({ it.norm }, { it.ref })
+        oldRefs.forEach { refDao.deleteRef(workId, it) }
+        val current = works.malRef(workId)
+        val metas = repository.malMeta.cached(oldIds + listOfNotNull(current))
+        fun norms(id: Int?) = metas[id]?.let { m -> (listOf(m.title) + m.altTitleList).map(TitleQueries::norm).toSet() }.orEmpty()
+        val oldNorms = oldIds.flatMapTo(HashSet()) { norms(it) }
+        val currentNorms = norms(current)
+        val retired = db.workTitleDao().ofIncludingFormer(workId).filter { t ->
+            t.kind == WorkTitleEntity.MAL && backers[t.norm].orEmpty().let { b ->
+                if (b.isNotEmpty()) b.all { it in oldRefs } else t.norm in oldNorms && t.norm !in currentNorms
+            }
+        }
+        if (retired.isNotEmpty()) db.workTitleDao().upsertAll(retired.map { it.copy(kind = WorkTitleEntity.FORMER) })
+        return retired.size
     }
 
     private fun titlesKey(titles: List<String>) =
@@ -240,15 +353,40 @@ class MalIdentifier(
      * mismos títulos («Volver a buscar coincidencias», la revisión de vinculaciones); tiene más consultas por
      * intento. Una obra que ya tiene su número de MyAnimeList no se toca nunca.
      */
-    suspend fun identify(workId: String, force: Boolean = false, fetchDetails: Boolean = true): Outcome = gate.withLock {
+    suspend fun identify(workId: String, force: Boolean = false, fetchDetails: Boolean = true): Outcome =
+        identifyLocked(workId, force, fetchDetails).also { o ->
+            // M4.4 §10: solo lo que de verdad se buscó (no lo guardado ni lo ya vinculado).
+            if (!o.cached && !o.alreadyLinked) {
+                val ids = o.verdict?.candidates.orEmpty().take(8).joinToString(", ") { "${it.entry.id} (${it.score})" }
+                val provenance = evidenceTitles(workId).groupingBy { it.kind }.eachCount().entries.joinToString(", ") { "${it.key.lowercase()} ${it.value}" }
+                history(workId, if (force) MalHistoryEntity.SEARCH else MalHistoryEntity.AUTO, o.verdict?.best?.entry?.id ?: 0,
+                    "${o.status.label}. ${o.message} Regla: ${o.verdict?.reason.orEmpty()}" + (if (ids.isNotEmpty()) " Evaluadas: $ids." else "") +
+                        (if (provenance.isNotEmpty()) " Títulos usados como prueba: $provenance." else ""))
+            }
+        }
+
+    /** M4.4 §10: apunta un paso en el historial de la obra (nunca impide el paso si falla). */
+    suspend fun history(workId: String, kind: String, malId: Int, detail: String) {
+        runCatching { db.malHistoryDao().add(MalHistoryEntity.of(workId, kind, malId, detail, now())) }
+            .onFailure { if (it is CancellationException) throw it }
+    }
+
+    private suspend fun identifyLocked(workId: String, force: Boolean, fetchDetails: Boolean): Outcome = gate.withLock {
         works.malRef(workId)?.let { return@withLock Outcome(IdStatus.LINKED, alreadyLinked = true, message = "Ya estaba vinculada.") }
         val gatherNotes = mutableListOf<String>()
         val g = gather(workId, fetchDetails, gatherNotes, allLinked = force) ?: return@withLock Outcome(IdStatus.ERROR, message = "No está en la Biblioteca.")
-        rememberTitles(workId, g.titles.filter { it.from.startsWith("Nombres alternativos") || it.from.startsWith("Ficha") || it.from.startsWith("Otra fuente") }.map { it.text }, WorkTitleEntity.PROVIDER)
+        g.titles.filter { it.from.startsWith("Nombres alternativos") || it.from.startsWith("Ficha") || it.from.startsWith("Otra fuente") }
+            .groupBy { it.ref ?: PROVIDER_REF }.forEach { (ref, list) -> rememberTitles(workId, list.map { it.text }, WorkTitleEntity.PROVIDER, ref) }
         val key = titlesKey(g.titles.map { it.text })
         val previous = dao.get(workId)
         // Lo guardado por el motor de M4 no vale como resultado (podía darse por buscada sin probar todos los títulos).
         val current = previous?.takeIf { it.engine >= ENGINE }
+        // M4.4 §7: una propuesta por confirmar (o un conflicto) solo la cambia lo que pides tú («Volver a buscar», la revisión):
+        // antes, la identificación automática al abrir la ficha (a los 3 s) la volvía a calcular con menos consultas y otros
+        // títulos y la sustituía (la propuesta desaparecía de la ficha).
+        if (!force && current != null && (current.statusOf.needsChoice || current.statusOf == IdStatus.CONFLICT)) {
+            return@withLock Outcome(current.statusOf, cached = true, message = current.reason, diagnostic = current.diagnosis)
+        }
         if (!force && current != null && current.titlesKey == key && fresh(current)) {
             return@withLock Outcome(current.statusOf, cached = true, message = current.reason, diagnostic = current.diagnosis)
         }
@@ -537,8 +675,9 @@ class MalIdentifier(
                         all += page
                         delay(spacingMs)
                         // Una candidata que no es la obra (mismo autor, pista, homónima con otros autores) no corta.
+                        // M4.4 §4.3: tampoco una con solo un nombre poco distintivo ni un número de otro catálogo que algo contradice.
                         more = next && page.isNotEmpty() && IdentityScorer.evaluate(facts, all).candidates
-                            .none { (it.exactTitle && !it.conflict) || it.byExternalId }
+                            .none { !it.conflict && ((it.exactTitle && it.supported) || it.byExternalId) }
                     }
                     run.mal++
                     all.also { remember(q, it) }
@@ -572,7 +711,7 @@ class MalIdentifier(
         if (external.isNotEmpty()) run.notes += "Número de MyAnimeList que ya da otro catálogo: ${external.joinToString()}."
         // Puentes: MangaDex (da el número de MyAnimeList) y MangaUpdates (da los nombres en otros idiomas).
         if (external.isEmpty() && run.failure == null) bridges(g, learned, external, run)
-        if (learned.isNotEmpty() && workId != null) rememberTitles(workId, learned.map { it.text }, WorkTitleEntity.PROVIDER)
+        if (learned.isNotEmpty() && workId != null) learned.groupBy { it.ref ?: PROVIDER_REF }.forEach { (ref, list) -> rememberTitles(workId, list.map { it.text }, WorkTitleEntity.PROVIDER, ref) }
         // M4.3 §6: si sigue sin conocerse ningún título que no sea español, las fuentes instaladas que más usas pueden
         // tener la obra con sus otros nombres. Solo lo que pides tú (cuesta consultas a esas fuentes).
         if (run.force && run.failure == null && external.isEmpty() && (g.titles + learned).all { TitleKeys.looksSpanish(it.text) }) otherSources(g, learned, run)
@@ -740,7 +879,7 @@ class MalIdentifier(
      */
     private suspend fun link(workId: String, entry: MalEntry, prefer: Boolean): String? {
         if (!works.attach(workId, MalIds.of(entry.id), prefer = prefer)) return conflictMessage(entry)
-        rememberTitles(workId, listOf(entry.title) + entry.altTitles, WorkTitleEntity.MAL)
+        rememberTitles(workId, listOf(entry.title) + entry.altTitles, WorkTitleEntity.MAL, MalIds.of(entry.id))
         rememberPeople(workId, entry)
         runCatching { repository.malMeta.get(entry.id) }.onFailure { if (it is CancellationException) throw it }
         runCatching { repository.covers.resolve(workId) }.onFailure { if (it is CancellationException) throw it }
@@ -764,11 +903,13 @@ class MalIdentifier(
     }
 
     /** Vinculada a mano (búsqueda por título, número o enlace): se registra como confirmada, sin consultar nada. */
-    suspend fun markLinked(workId: String, entry: MalEntry) = gate.withLock {
+    /** [replaced]: los números que tenía antes (M4.4: no se le vuelven a proponer; el elegido ahora deja de estar rechazado). */
+    suspend fun markLinked(workId: String, entry: MalEntry, replaced: List<Int> = emptyList()) = gate.withLock {
         rememberPeople(workId, entry)
         val previous = dao.get(workId)
+        val rejected = (previous?.rejectedIds.orEmpty() + replaced - entry.id).joinToString("|")
         dao.upsert(
-            MalIdentifyEntity(workId, IdStatus.LINKED.name, entry.id, entry.title, entry.id.toString(), "Vinculada por ti.", previous?.titlesKey.orEmpty(), now(), previous?.rejected.orEmpty(), ENGINE, previous?.queried.orEmpty(), previous?.diagnostic.orEmpty()),
+            MalIdentifyEntity(workId, IdStatus.LINKED.name, entry.id, entry.title, entry.id.toString(), BY_YOU, previous?.titlesKey.orEmpty(), now(), rejected, ENGINE, previous?.queried.orEmpty(), previous?.diagnostic.orEmpty()),
         )
     }
 
@@ -837,6 +978,11 @@ class MalIdentifier(
         private const val MAX_OTHER_SOURCES = 3
         private const val OTHER_SOURCE_MS = 10_000L
         const val HINT_FROM = "Pista de otra fuente instalada"
+        /** Procedencia de los títulos de las fuentes y catálogos cuando no se sabe cuál fue (versiones anteriores). */
+        const val PROVIDER_REF = "provider"
+        /** M4.4 §6: el motivo de una vinculación elegida por ti (la revisión preventiva nunca la cambia). */
+        const val BY_YOU = "Vinculada por ti."
+        const val STALE_NOTE = "Se buscó con los datos de una vinculación de MyAnimeList que ya no es la de la obra: se volverá a buscar."
         private const val MAX_CANDIDATES = 5
         private const val MAX_DISCARDED = 8
         private const val MAX_SAVED_TITLES = 20

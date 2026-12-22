@@ -59,6 +59,8 @@ abstract class MalTestBase {
     protected val pagesAsked = Collections.synchronizedList(mutableListOf<String>())
     protected val byId = HashMap<Int, String>()
     protected var onSearch: (() -> Unit)? = null
+    /** Después de apuntar cada cambio enviado a la lista de MyAnimeList (método y ruta). */
+    protected var onPatch: ((String) -> Unit)? = null
     protected var searchCode = 200
     protected val mdByTitle = HashMap<String, String>()
     protected val mdById = HashMap<String, String>()
@@ -92,6 +94,7 @@ abstract class MalTestBase {
         val body = when {
             request.method != "GET" -> {
                 patches += "${request.method} $path"
+                onPatch?.invoke("${request.method} $path")
                 "{}"
             }
             path.endsWith("/users/@me/mangalist") -> """{"data":[]}"""
@@ -123,6 +126,7 @@ abstract class MalTestBase {
     }.build()
 
     protected lateinit var repository: MangaRepository
+    protected lateinit var manager: ExtensionManager
     protected lateinit var mal: MalClient
     protected lateinit var sync: MalSync
 
@@ -131,7 +135,7 @@ abstract class MalTestBase {
         context.getSharedPreferences(MalClient.PREFS, Context.MODE_PRIVATE).edit()
             .putString("access", "a").putString("refresh", "r").putString("user", "lector")
             .putLong("expires", System.currentTimeMillis() + 3_600_000).commit()
-        val manager = ExtensionManager(context, ExtensionRepoClient(http, json), http).also { it.start() }
+        manager = ExtensionManager(context, ExtensionRepoClient(http, json), http).also { it.start() }
         runBlocking { withTimeout(20_000) { manager.ready.first { it } } }
         repository = MangaRepository(MangaDexApi(http, json), db, ExtensionCatalog(manager))
         repository.isOnline = { true }

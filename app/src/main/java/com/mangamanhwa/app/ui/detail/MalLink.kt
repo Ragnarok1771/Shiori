@@ -60,6 +60,7 @@ import com.mangamanhwa.app.data.mal.MalLinkEntity
 internal fun MalRow(link: MalLinkEntity?, showScore: Boolean = true, onClick: () -> Unit) {
     val text = when {
         link == null -> "MyAnimeList: se vinculará sola al sincronizar · Vincular ahora"
+        link.malId == 0 && link.proposedMalId > 0 -> "MyAnimeList: por confirmar «${link.malTitle}» · Revisar"
         link.malId == 0 -> "MyAnimeList: no se encontró · Vincular a mano"
         link.syncedStatus == null && !link.dirty -> "MyAnimeList: ${link.malTitle} · vinculada (no consta aún en tu lista)"
         else -> "MyAnimeList: ${link.malTitle}" +
@@ -88,7 +89,7 @@ internal fun MalRow(link: MalLinkEntity?, showScore: Boolean = true, onClick: ()
  * título, u otro tipo de obra): no se envía nada hasta que el usuario diga si es esa.
  */
 @Composable
-internal fun MalProposal(link: MalLinkEntity, onConfirm: () -> Unit, onReject: () -> Unit, onChoose: () -> Unit) {
+internal fun MalProposal(link: MalLinkEntity, onConfirm: () -> Unit, onReject: () -> Unit, onChoose: () -> Unit, onLater: () -> Unit, error: String? = null) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -96,19 +97,26 @@ internal fun MalProposal(link: MalLinkEntity, onConfirm: () -> Unit, onReject: (
     ) {
         Column(Modifier.padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 4.dp)) {
             Text(
-                "¿Es «${link.malTitle}» en MyAnimeList?",
+                "¿Es «${link.malTitle}» (nº ${link.proposedMalId}) en MyAnimeList?",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
             Text(
-                "Hay más de una obra parecida. No se enviará nada a tu lista hasta que lo confirmes.",
+                "Hay más de una obra parecida. No se enviará nada a tu lista hasta que lo confirmes; si dices que sí, se añade a tu lista de MyAnimeList con tu estado de Shiori. " +
+                    "La propuesta se queda aquí y en el panel de MyAnimeList hasta que respondas.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
+            // Si confirmar o rechazar falla (sin conexión, la propuesta cambió), se dice aquí mismo.
+            error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp)) }
+            // M4.4 §7.1: cuatro respuestas, en dos filas (en un móvil estrecho no caben en una).
             Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = onChoose) { Text("Elegir otra") }
                 TextButton(onClick = onReject) { Text("No es esta") }
                 TextButton(onClick = onConfirm) { Text("Sí, vincular") }
+            }
+            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = onLater) { Text("Revisar después") }
+                TextButton(onClick = onChoose) { Text("Elegir otra") }
             }
         }
     }
@@ -134,7 +142,7 @@ internal fun MalRelinkDialog(current: String, next: MalEntry, onConfirm: () -> U
         text = {
             Text(
                 "Ahora está vinculada con «$current». Pasará a estar vinculada con «${next.title}» (nº ${next.id}) y se usarán sus datos. " +
-                    "No cambia tu fuente de lectura, tu progreso ni tus descargas.",
+                    "No cambia tu fuente de lectura, tu progreso ni tus descargas. La nueva se añade a tu lista de MyAnimeList con tu estado de Shiori; la anterior sigue en tu lista.",
             )
         },
         confirmButton = { TextButton(onClick = onConfirm) { Text("Cambiar") } },
@@ -219,7 +227,7 @@ internal fun MalLinkDialog(
                         modifier = Modifier.fillMaxWidth().testTag(MAL_RESEARCH_TAG),
                     ) { Text("Volver a buscar coincidencias") }
                     Text(
-                        "Busca con todos los títulos que Shiori conoce de la obra (también los alternativos). Si la coincidencia es segura se vincula; si hay dudas, eliges tú. No añade nada a tu lista.",
+                        "Busca con todos los títulos que Shiori conoce de la obra (también los alternativos). Si la coincidencia es segura se vincula y, con la sincronización automática, se sincroniza con tu lista según tus opciones de MyAnimeList; si hay dudas, eliges tú.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
@@ -311,7 +319,15 @@ internal fun MalLinkDialog(
                             "Sin resultados. Prueba con el título en inglés o japonés, o busca por su número o su enlace de MyAnimeList."
                         },
                     )
-                    results != null -> LazyColumn(
+                    results != null && results.isNotEmpty() && !searching -> Text(
+                        "Al elegir una, queda vinculada y se añade a tu lista de MyAnimeList con tu estado de Shiori.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                when {
+                    searching || error != null || results == null || results.isEmpty() -> Unit
+                    else -> LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.heightIn(max = 360.dp),
                     ) {
@@ -366,4 +382,128 @@ internal fun MalLinkDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
     )
+}
+
+internal const val MAL_MANAGE_TAG = "mal_manage"
+internal const val MAL_NOT_MINE_TAG = "mal_not_mine"
+
+/**
+ * M4.4 §5: «Gestionar vinculación con MyAnimeList». Qué entrada es (portada, títulos y datos de MyAnimeList), por qué se
+ * vinculó, abrirla en MyAnimeList, cambiarla por otra o decir «Esta no es mi obra». Tras eso, [notMine] dice qué se retiró y
+ * ofrece aparte (con su propia confirmación) quitarla de tu lista de MyAnimeList si pudo llegar a ella.
+ */
+@Composable
+internal fun MalManageDialog(
+    link: MalLinkEntity,
+    meta: com.mangamanhwa.app.data.mal.MalMetaEntity?,
+    reason: String?,
+    notMine: com.mangamanhwa.app.data.mal.NotMine?,
+    removed: String?,
+    error: String?,
+    onChange: () -> Unit,
+    onNotMine: () -> Unit,
+    onRemoveFromList: (Int) -> Unit,
+    onSearchAgain: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    var confirmNotMine by rememberSaveable { mutableStateOf(false) }
+    var confirmRemove by rememberSaveable { mutableStateOf(false) }
+    if (notMine != null) {
+        val name = notMine.malTitle.ifBlank { "nº ${notMine.malId}" }
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Vinculación retirada") },
+            text = {
+                Column {
+                    Text(
+                        "Esta obra ya no está vinculada con «$name» (nº ${notMine.malId}) y no se te volverá a proponer. " +
+                            "Tu lectura, la Biblioteca, tus títulos y la portada elegida a mano siguen igual.",
+                    )
+                    if (notMine.mayBeInList && removed == null) {
+                        Text(
+                            "«$name» puede seguir en tu lista de MyAnimeList: Shiori no la ha quitado. Puedes quitarla aparte.",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        TextButton(onClick = { confirmRemove = true }) { Text("Quitarla de mi lista de MyAnimeList…") }
+                    }
+                    removed?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) }
+                }
+            },
+            confirmButton = { TextButton(onClick = onSearchAgain) { Text("Buscar la correcta") } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
+        )
+        if (confirmRemove) {
+            AlertDialog(
+                onDismissRequest = { confirmRemove = false },
+                title = { Text("¿Quitar «$name» de tu lista de MyAnimeList?") },
+                text = { Text("Se borra esa entrada de tu cuenta de MyAnimeList (su estado, capítulos y nota allí). En Shiori no cambia nada.") },
+                confirmButton = { TextButton(onClick = { confirmRemove = false; onRemoveFromList(notMine.malId) }) { Text("Quitar de mi lista") } },
+                dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancelar") } },
+            )
+        }
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Vinculación con MyAnimeList") },
+        text = {
+            LazyColumn(Modifier.testTag(MAL_MANAGE_TAG)) {
+                item {
+                    Row {
+                        meta?.picture?.let { pic ->
+                            AsyncImage(
+                                model = pic,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.width(64.dp).heightIn(min = 90.dp, max = 90.dp).clip(RoundedCornerShape(8.dp)),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                        }
+                        Column {
+                            Text(meta?.title ?: link.malTitle, style = MaterialTheme.typography.titleSmall)
+                            Text("nº ${link.malId}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val facts = listOfNotNull(
+                                meta?.mediaType?.replace('_', ' '),
+                                meta?.numChapters?.takeIf { it > 0 }?.let { "$it caps." },
+                                meta?.authorList?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                            )
+                            if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                meta?.altTitleList?.takeIf { it.isNotEmpty() }?.let { alts ->
+                    item { Text("También: " + alts.take(8).joinToString(" · "), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) }
+                }
+                reason?.let { item { Text("Por qué: $it", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) } }
+                error?.let { item { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) } }
+                item {
+                    Column(Modifier.padding(top = 8.dp)) {
+                        TextButton(onClick = { runCatching { uri.openUri("https://myanimelist.net/manga/${link.malId}") } }) { Text("Abrir en MyAnimeList") }
+                        TextButton(onClick = onChange) { Text("Cambiar por otra") }
+                        TextButton(onClick = { confirmNotMine = true }, modifier = Modifier.testTag(MAL_NOT_MINE_TAG)) {
+                            Text("Esta no es mi obra", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
+    )
+    if (confirmNotMine) {
+        AlertDialog(
+            onDismissRequest = { confirmNotMine = false },
+            title = { Text("¿Esta no es tu obra?") },
+            text = {
+                Text(
+                    "Shiori dejará de vincularla con «${link.malTitle.ifBlank { "nº ${link.malId}" }}» y no te la volverá a proponer. " +
+                        "Se retiran los títulos, autores y datos que venían solo de esa entrada. Tu lectura, la Biblioteca, tus títulos " +
+                        "y la portada elegida a mano no cambian. En tu lista de MyAnimeList no se cambia nada.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { confirmNotMine = false; onNotMine() }) { Text("No es mi obra") } },
+            dismissButton = { TextButton(onClick = { confirmNotMine = false }) { Text("Cancelar") } },
+        )
+    }
 }

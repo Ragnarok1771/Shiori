@@ -68,8 +68,8 @@ class NewLabelTest {
     private val old = "2020-01-01T10:00:00+00:00"
 
     @Test fun labelSurvivesOpeningTheWorkAndRechecksAndIgnoresNotices() = runBlocking {
-        val workId = repository.works.ensure("md-a", "Mago Infinito")
-        db.libraryDao().upsert(LibraryEntity(workId, "Mago Infinito", null, "ko", ReadingStatus.READING.name, 1, 1, sourceId = "md-a"))
+        val workId = repository.works.ensure("md-a", "Mago de la Marea")
+        db.libraryDao().upsert(LibraryEntity(workId, "Mago de la Marea", null, "ko", ReadingStatus.READING.name, 1, 1, sourceId = "md-a"))
         feeds["md-a"] = (1..10).map { Triple(it, "", old) }
 
         // La primera revisión solo fija el punto de partida: sin etiqueta.

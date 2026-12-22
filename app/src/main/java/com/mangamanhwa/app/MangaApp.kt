@@ -121,6 +121,9 @@ class AppContainer(context: Context) {
     ).also { sync ->
         // Lo que se cambia en la biblioteca se envía a MyAnimeList (si está conectado).
         repository.onLibraryChanged = { ids -> sync.schedulePush(ids) }
+        // M4.4 §3.3: una copia anterior puede traer nombres de vinculaciones antiguas: se reparan al restaurarla.
+        val formatsReload = backupManager.afterRestore
+        backupManager.afterRestore = { formatsReload?.invoke(); sync.identifier.repairAll() }
         // M4: obras nuevas o con otra fuente se identifican en MyAnimeList en segundo plano (sin tocar tu lista).
         repository.onIdentityHint = { id -> sync.identifySoon(id) }
         // Metadatos de MyAnimeList por número conocido: con la cuenta o, sin ella, con el Client ID.
@@ -181,6 +184,11 @@ class MangaApp : Application(), SingletonImageLoader.Factory {
             if (!repairs.getBoolean(REPAIR_GENERIC_ADULT, false)) {
                 runCatching { container.repository.extMeta.reviseGenericAdultRatings() }
                     .onSuccess { repairs.edit { putBoolean(REPAIR_GENERIC_ADULT, true) } }
+            }
+            // M4.4 §3.3: nombres y números de MyAnimeList que dejaron las vinculaciones cambiadas en versiones anteriores.
+            if (!repairs.getBoolean(REPAIR_MAL_TITLES, false)) {
+                runCatching { container.malSync.identifier.repairAll() }
+                    .onSuccess { if (!container.malSync.identifier.repairPending) repairs.edit { putBoolean(REPAIR_MAL_TITLES, true) } }
             }
             if (!repairs.getBoolean(REPAIR_ADULT_SIGNALS, false)) {
                 runCatching { container.repository.extMeta.reviseAdultRatingsV1074() }
@@ -244,6 +252,7 @@ class MangaApp : Application(), SingletonImageLoader.Factory {
         private const val REPAIR_ORIGINS = "origins_from_source_names"
         private const val REPAIR_GENERIC_ADULT = "adult_generic_labels_v1062"
         private const val REPAIR_ADULT_SIGNALS = "adult_signals_mal_v1074"
+        private const val REPAIR_MAL_TITLES = "mal_titles_provenance_m44"
     }
 }
 

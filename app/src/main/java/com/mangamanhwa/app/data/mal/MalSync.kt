@@ -26,6 +26,7 @@ import com.mangamanhwa.app.data.works.TitleQueries
 import com.mangamanhwa.app.data.works.WorkTitleEntity
 import com.mangamanhwa.app.ui.explore.normalizeTitle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
@@ -174,6 +176,7 @@ class MalSync(
                 delay(spacingMs)
             }
         }
+        runCatching { drainLinkQueue() }.onFailure { if (it is CancellationException) throw it }
         return refreshQueue()
     }
 
@@ -199,6 +202,7 @@ class MalSync(
     suspend fun link(id: String, entry: MalEntry, alias: String? = null) {
         val account = account()
         val workId = works.ensure(id, entry.title)
+        val replaced = works.malRefs(workId).filter { it != entry.id }
         // Elegida a mano: pasa a ser su número de MyAnimeList preferido. M4.1: antes se ignoraba si ese número ya era
         // de otra obra (quedaba un vínculo sin identidad). Si la otra ya no está en la Biblioteca, lo eliges tú: pasa
         // a esta; si está, no se cambia nada y se explica el conflicto.
@@ -206,17 +210,20 @@ class MalSync(
             val other = works.workIdOf(MalIds.of(entry.id))
             if (other != null && db.libraryDao().get(other) != null) throw IllegalStateException(identifier.conflictMessage(entry))
             works.reassign(workId, MalIds.of(entry.id))
+            other?.let { identifier.forget(it, entry.id) }
         }
+        // M4.4 §3.2: la vinculación anterior se retira con lo que solo venía de ella (antes se quedaban sus nombres).
+        replaced.forEach { identifier.forget(workId, it) }
         // El vínculo anterior (si lo había) se sustituye; lo leído en Shiori se envía a la cuenta (dirty).
         dao.upsert(MalLinkEntity(workId, entry.id, entry.title, entry.chaptersRead, System.currentTimeMillis(), dirty = true, account = account))
-        val now = System.currentTimeMillis()
-        val titles = (listOf(entry.title) + entry.altTitles).filter { it.isNotBlank() }
-            .map { WorkTitleEntity(workId, TitleQueries.norm(it), it, WorkTitleEntity.MAL, now) }
-        val user = alias?.trim()?.takeIf { isAliasCandidate(it) }
-            ?.let { listOf(WorkTitleEntity(workId, TitleQueries.norm(it), it, WorkTitleEntity.USER, now)) }.orEmpty()
-        db.workTitleDao().upsertAll((titles + user).filter { it.norm.isNotEmpty() }.distinctBy { it.norm })
+        identifier.rememberTitles(workId, listOf(entry.title) + entry.altTitles, WorkTitleEntity.MAL, MalIds.of(entry.id))
+        alias?.trim()?.takeIf { isAliasCandidate(it) }?.let { saveAlias(workId, it) }
         // M4: queda como identificación confirmada por ti (la revisión no la vuelve a buscar ni la cambia).
-        identifier.markLinked(workId, entry)
+        identifier.markLinked(workId, entry, replaced = replaced)
+        identifier.history(
+            workId, if (replaced.isEmpty()) MalHistoryEntity.LINK else MalHistoryEntity.CORRECTION, entry.id,
+            "Elegida por ti: «${entry.title}»" + (if (replaced.isEmpty()) "." else ", en lugar de ${replaced.joinToString(", ") { "nº $it" }}."),
+        )
         runCatching { lock.withLock { push(workId, add = true) } }.onFailure { e -> failed(workId, e) }
         refreshQueue()
     }
@@ -247,6 +254,10 @@ class MalSync(
         val account = account()
         val entry = client.byId(c.malId) ?: return false
         works.reassign(workId, MalIds.of(c.malId))
+        // M4.4 §3.2: la otra obra pierde también los nombres, autores y portada que solo venían de ese número.
+        identifier.forget(c.otherWorkId, c.malId)
+        identifier.history(workId, MalHistoryEntity.CORRECTION, c.malId, "Pasada aquí la vinculación que tenía «${c.otherTitle}».")
+        identifier.rememberTitles(workId, listOf(entry.title) + entry.altTitles, WorkTitleEntity.MAL, MalIds.of(entry.id))
         dao.get(c.otherWorkId)?.takeIf { it.malId == c.malId }?.let { dao.upsert(it.copy(malId = 0, malTitle = "", dirty = false)) }
         // Con el estado local como ya sincronizado: la próxima sincronización no envía el estado de Shiori como si fuera
         // un cambio tuyo (si difiere, gana el de MyAnimeList, como en cualquier obra vinculada).
@@ -261,27 +272,68 @@ class MalSync(
 
     /**
      * La entrada propuesta para la obra [id] (coincidencia dudosa) es la correcta: se vincula y se
-     * añade a la lista, como al vincular a mano.
+     * añade a la lista, como al vincular a mano. M4.4 §7.2: [shown] es el número que viste en la ficha; si mientras tanto
+     * la propuesta cambió (otra búsqueda), no se vincula nada y se pide que la vuelvas a mirar.
      */
-    suspend fun confirmProposal(id: String): Boolean {
+    suspend fun confirmProposal(id: String, shown: Int): Boolean = decisions.withLock {
         val workId = works.workIdOf(id) ?: id
-        val proposed = dao.get(workId)?.proposedMalId?.takeIf { it > 0 } ?: return false
-        val entry = client.byId(proposed) ?: return false
+        val proposed = dao.get(workId)?.proposedMalId?.takeIf { it > 0 } ?: return@withLock false
+        if (proposed != shown) throw IllegalStateException(PROPOSAL_CHANGED)
+        val entry = client.byId(proposed) ?: throw IllegalStateException("No se pudo leer la entrada de MyAnimeList (¿sin conexión?). La propuesta sigue pendiente.")
         link(workId, entry)
-        return true
+        true
     }
 
-    /** No es esa: no se vuelve a proponer la misma (se puede vincular a mano otra). */
-    suspend fun rejectProposal(id: String) {
+    /** No es esa: no se vuelve a proponer la misma (se puede vincular a mano otra). Solo la que viste ([shown]). */
+    suspend fun rejectProposal(id: String, shown: Int) = decisions.withLock {
         val workId = works.workIdOf(id) ?: id
-        val link = dao.get(workId) ?: return
+        val link = dao.get(workId) ?: return@withLock
         if (link.malId == 0 && link.proposedMalId > 0) {
+            if (link.proposedMalId != shown) throw IllegalStateException(PROPOSAL_CHANGED)
             dao.upsert(link.copy(proposedMalId = -link.proposedMalId, malTitle = ""))
             // M4: tampoco la vuelve a proponer la identificación (ni la revisión de toda la Biblioteca).
             identifier.reject(workId, link.proposedMalId)
+            identifier.history(workId, MalHistoryEntity.REJECT, link.proposedMalId, "«No es esta» a la propuesta «${link.malTitle}».")
         }
         refreshQueue()
     }
+
+    /**
+     * M4.4 §5: «Esta no es mi obra». La obra [id] deja de estar vinculada con su número de MyAnimeList: se retira con lo
+     * que solo venía de él ([MalIdentifier.forget]) y no se vuelve a proponer. La lectura, la Biblioteca, los alias y la
+     * portada elegida a mano no cambian, y en tu lista de MyAnimeList no se toca nada: si la entrada pudo llegar a tu
+     * lista, el resultado lo dice ([NotMine.mayBeInList]) para ofrecer quitarla aparte ([removeEntryFromList]).
+     */
+    suspend fun notMine(id: String): NotMine? = decisions.withLock {
+        val workId = works.workIdOf(id) ?: id
+        val link = dao.get(workId)
+        val malId = works.malRef(workId) ?: link?.malId?.takeIf { it > 0 } ?: return@withLock null
+        val mine = link?.takeIf { it.malId == malId }
+        val mayBeInList = mine != null && client.connected && isOwned(mine) && !mine.offList && (mine.syncedStatus != null || mine.dirty)
+        identifier.forget(workId, malId)
+        identifier.reject(workId, malId)
+        identifier.history(workId, MalHistoryEntity.REJECT, malId, "«Esta no es mi obra»: retirada la vinculación con «${mine?.malTitle.orEmpty()}».")
+        dao.upsert(
+            MalLinkEntity(workId, 0, "", checkedAt = System.currentTimeMillis(), proposedMalId = -malId, account = mine?.account),
+        )
+        refreshQueue()
+        NotMine(malId, mine?.malTitle.orEmpty(), mayBeInList)
+    }
+
+    /**
+     * M4.4 §5: quita la entrada [malId] de tu lista de MyAnimeList. Solo tras «Esta no es mi obra» y con una confirmación
+     * aparte (nunca la llama otra cosa). Si falla, no cambia nada y se puede reintentar.
+     */
+    suspend fun removeEntryFromList(malId: Int): Result<Unit> = lock.withLock {
+        if (!client.connected) return@withLock Result.failure(java.io.IOException("Conecta tu cuenta de MyAnimeList para quitarla de tu lista."))
+        runCatching { client.removeFromList(malId) }.onFailure { if (it is CancellationException) throw it }
+    }
+
+    /** M4.4 §5: por qué está vinculada (lo que anotó la identificación o «elegida por ti»). */
+    suspend fun linkReason(id: String): String? = db.malIdentifyDao().get(works.workIdOf(id) ?: id)?.reason?.ifBlank { null }
+
+    /** M4.4 §7.2: confirmar y rechazar propuestas, de una en una (dos pulsaciones seguidas no se cruzan). */
+    private val decisions = Mutex()
 
     /**
      * Obras de MyAnimeList para vincular a mano la obra [id]: nunca se vincula sola, el usuario
@@ -297,6 +349,21 @@ class MalSync(
         id: String? = null,
         mode: MalSearchMode = MalSearchMode.TITLE,
         knownTitles: List<String> = emptyList(),
+    ): List<MalCandidate> = searchCandidatesInner(query, id, mode, knownTitles).also { found ->
+        // M4.4 §10: la última búsqueda a mano queda en el historial de la obra (qué se buscó y qué números salieron).
+        val workId = id?.let { works.workIdOf(it) ?: it } ?: return@also
+        identifier.history(
+            workId, MalHistoryEntity.SEARCH, 0,
+            "Búsqueda a mano (${mode.label}) «${query.trim().take(80)}»: ${found.size} resultados" +
+                found.take(8).joinToString(", ", prefix = if (found.isEmpty()) "." else " (", postfix = if (found.isEmpty()) "" else ").") { "nº ${it.entry.id}" },
+        )
+    }
+
+    private suspend fun searchCandidatesInner(
+        query: String,
+        id: String?,
+        mode: MalSearchMode,
+        knownTitles: List<String>,
     ): List<MalCandidate> {
         val text = query.trim()
         if (text.isEmpty()) return emptyList()
@@ -306,7 +373,7 @@ class MalSync(
             MalSearchMode.LINK -> MalRefs.link(text)
                 ?: throw IllegalStateException("Eso no es un enlace de MyAnimeList (myanimelist.net/manga/…).")
             MalSearchMode.ID -> MalRefs.number(text) ?: MalRefs.explicitId(text) ?: MalRefs.link(text)
-                ?: throw IllegalStateException("Escribe solo el número de la obra en MyAnimeList (por ejemplo 154692).")
+                ?: throw IllegalStateException("Escribe solo el número de la obra en MyAnimeList (por ejemplo 900692).")
             // Por título, un enlace pegado o "id:123" se reconocen solos; un número suelto ("86") es un título.
             MalSearchMode.TITLE -> MalRefs.link(text) ?: MalRefs.explicitId(text)
         }
@@ -428,13 +495,20 @@ class MalSync(
     suspend fun addAlias(id: String, title: String, fallbackTitle: String) {
         val alias = title.trim()
         if (!isAliasCandidate(alias)) return
-        val workId = works.workIdOf(id) ?: works.ensure(id, fallbackTitle)
-        db.workTitleDao().upsert(WorkTitleEntity(workId, TitleQueries.norm(alias), alias, WorkTitleEntity.USER, System.currentTimeMillis()))
+        saveAlias(works.workIdOf(id) ?: works.ensure(id, fallbackTitle), alias)
+    }
+
+    /** Un alias tuyo: queda como tuyo aunque otra fuente o MyAnimeList tengan el mismo nombre (M4.4 §3.1). */
+    private suspend fun saveAlias(workId: String, alias: String) {
+        val now = System.currentTimeMillis()
+        db.workTitleDao().upsert(WorkTitleEntity(workId, TitleQueries.norm(alias), alias, WorkTitleEntity.USER, now))
+        db.workTitleRefDao().upsertAll(listOf(com.mangamanhwa.app.data.works.WorkTitleRefEntity(workId, TitleQueries.norm(alias), com.mangamanhwa.app.data.works.WorkTitleRefEntity.USER, now)))
     }
 
     suspend fun removeAlias(id: String, norm: String) {
         val workId = works.workIdOf(id) ?: return
         db.workTitleDao().delete(workId, norm)
+        db.workTitleRefDao().deleteTitle(workId, norm)
     }
 
     /** Aviso de las obras que no se volvieron a traer porque las quitaste de Shiori (M3 §21). */
@@ -506,12 +580,12 @@ class MalSync(
             val options = optionsOf()
             val remote = client.myList().associateBy { it.id }
             val library = db.libraryDao().getAll()
-            val links = dao.all().associateBy { it.mangaId }
             var synced = 0
             var foreign = 0
             library.forEachIndexed { index, entry ->
                 _state.update { it.copy(progress = "Sincronizando ${index + 1} de ${library.size}…") }
-                val existing = links[entry.mangaId]
+                // La vigente, no una copia del principio: «Esta no es mi obra» o un cambio durante la sincronización mandan.
+                val existing = dao.get(entry.mangaId)
                 // Seguimiento de otra cuenta (o de antes de guardarse la cuenta): no se envía ni se mezcla.
                 if (existing != null && existing.account != account && existing.malId > 0) {
                     foreign++
@@ -531,7 +605,8 @@ class MalSync(
                     .onFailure { if (it is CancellationException) throw it else dao.setDirty(entry.mangaId, true) }
             }
             val now = System.currentTimeMillis()
-            prefs.edit().putLong(KEY_LAST_SYNC, now).apply()
+            // M4.4 §8: lo que esperaba en la cola ya se sincronizó con todo lo demás.
+            prefs.edit().putLong(KEY_LAST_SYNC, now).remove(KEY_LINK_QUEUE).apply()
             _state.update { it.copy(lastSync = now) }
             message = when (synced) {
                 0 -> "Todo estaba al día."
@@ -1196,10 +1271,11 @@ class MalSync(
                     runCatching {
                         val workId = works.workIdOf(next) ?: return@runCatching
                         identifier.identify(workId, force = false)
-                        accountOrNull()?.let { account -> lock.withLock { linkFromIdentity(workId, db.libraryDao().get(workId)?.title.orEmpty(), account) } }
+                        accountOrNull()?.let { account -> lock.withLock { linkFromIdentityQueued(workId, db.libraryDao().get(workId)?.title.orEmpty(), account) } }
                     }.onFailure { if (it is CancellationException) throw it }
                 }
                 refreshQueue()
+                drainSoon()
             }
         }
     }
@@ -1211,8 +1287,9 @@ class MalSync(
     suspend fun identifyNow(id: String): IdentifyResult {
         val workId = works.workIdOf(id) ?: id
         val outcome = identifier.identify(workId, force = true)
-        accountOrNull()?.let { account -> lock.withLock { linkFromIdentity(workId, db.libraryDao().get(workId)?.title.orEmpty(), account) } }
+        accountOrNull()?.let { account -> lock.withLock { linkFromIdentityQueued(workId, db.libraryDao().get(workId)?.title.orEmpty(), account) } }
         refreshQueue()
+        drainSoon()
         val candidates = outcome.verdict?.candidates.orEmpty().map { c ->
             MalCandidate(c.entry, c.reasons.joinToString(" · "))
         }
@@ -1235,8 +1312,13 @@ class MalSync(
         val toConfirm = ids.count { id ->
             !effectivelyLinked(id, withMal, mine) && (id in doubtful || (mine[id]?.proposedMalId ?: 0) > 0)
         }
-        MalLinkCounts(total = ids.size, linked = linked, unlinked = ids.size - linked, toConfirm = toConfirm)
-    }
+        MalLinkCounts(
+            total = ids.size, linked = linked, unlinked = ids.size - linked, toConfirm = toConfirm,
+            pending = ids.count { id -> mine[id]?.let { it.dirty && it.malId > 0 } == true },
+            inRemoteList = ids.count { id -> mine[id]?.let { it.malId > 0 && it.syncedStatus != null } == true },
+        )
+    }.combine(_state) { c, s -> c.copy(syncErrors = s.errors.size, lastSync = s.lastSync) }
+        .combine(_linkCheck) { c, check -> c.copy(needsReview = check.suspects.size, checked = check.done > 0) }
 
     /**
      * M4.2 §1.6: el único criterio de «vinculada» (botón de Biblioteca, revisión, diagnóstico global): la obra tiene
@@ -1337,7 +1419,7 @@ class MalSync(
                             _linkReview.update { it.stoppedWith("MyAnimeList sigue pidiendo esperar: revisión detenida. Reanúdala más tarde; seguirá por donde iba.") }
                             return@launch
                         }
-                        lock.withLock { linkFromIdentity(workId, title, account) }
+                        lock.withLock { linkFromIdentityQueued(workId, title, account) }
                         val item = ReviewItem(workId, title, outcome.message)
                         _linkReview.update { s -> s.place(item, outcome.status, first = round == 1) }
                         if (outcome.status == IdStatus.INCOMPLETE && outcome.requests > 0) again += workId to title
@@ -1354,6 +1436,8 @@ class MalSync(
                 val r = _linkReview.value
                 prefs.edit { putLong(KEY_LAST_REVIEW_AT, System.currentTimeMillis()); putString(KEY_LAST_REVIEW, reviewLine(r)) }
                 withContext(NonCancellable) { runCatching { refreshQueue() } }
+                // M4.4 §8: al terminar (o detenerse), las vinculadas durante la revisión se sincronizan.
+                drainSoon()
             }
         }
         return true
@@ -1385,6 +1469,85 @@ class MalSync(
         reviewJob?.cancel()
     }
 
+    private val _linkCheck = MutableStateFlow(LinkCheckState())
+    /** M4.4 §6: «Comprobar las vinculaciones», la revisión preventiva de las obras ya vinculadas. */
+    val linkCheck: StateFlow<LinkCheckState> = _linkCheck.asStateFlow()
+    private var linkCheckJob: Job? = null
+
+    /**
+     * M4.4 §6: revisa las obras ya vinculadas: primero con lo guardado (sin consultar nada), al final las que no tienen
+     * ficha de MyAnimeList guardada, de una en una. Retira solos los restos de vinculaciones anteriores ([MalIdentifier.repair]:
+     * no cambia qué obra es) y deja en [LinkCheckState.suspects] las que conviene mirar; ninguna vinculación se cambia sola.
+     * Se puede detener; lo revisado se conserva.
+     */
+    fun startLinkCheck(): Boolean {
+        if (_linkCheck.value.running) return false
+        // Antes de lanzar: dos toques seguidos no arrancan dos comprobaciones.
+        _linkCheck.update { it.copy(running = true) }
+        linkCheckJob = scope.launch {
+            try {
+                runLinkCheck()
+            } finally {
+                _linkCheck.update { it.copy(running = false, current = null, cancelled = !it.finished) }
+            }
+        }
+        return true
+    }
+
+    fun cancelLinkCheck() {
+        linkCheckJob?.cancel()
+    }
+
+    internal suspend fun runLinkCheck() {
+        val library = db.libraryDao().getAll()
+        val linked = library.mapNotNull { e -> works.malRef(e.mangaId)?.let { e to it } }
+        val owners = linked.groupBy({ it.second }, { it.first.title })
+        _linkCheck.value = LinkCheckState(running = true, total = linked.size)
+        val later = mutableListOf<Pair<com.mangamanhwa.app.data.local.LibraryEntity, Int>>()
+        suspend fun check(entry: com.mangamanhwa.app.data.local.LibraryEntity, malId: Int, meta: MalMetaEntity) {
+            _linkCheck.update { it.copy(current = entry.title) }
+            val repaired = runCatching { identifier.repair(entry.mangaId) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(0)
+            val own = (listOf(entry.title) + db.workTitleDao().of(entry.mangaId).filter { it.kind != WorkTitleEntity.MAL }.map { it.title })
+                .distinctBy { normalizeTitle(it) }
+            val people = db.workPeopleDao().of(entry.mangaId)
+            val reasons = LinkCheck.reasons(
+                ownTitles = own,
+                malTitle = meta.title,
+                malAltTitles = meta.altTitleList,
+                ownAuthors = people.filter { it.source == com.mangamanhwa.app.data.people.WorkPersonEntity.SOURCE_PROVIDER }.map { it.name },
+                malAuthors = meta.authorList,
+                origin = db.workDao().work(entry.mangaId)?.originalLanguage ?: entry.originalLanguage,
+                mediaType = meta.mediaType,
+                sharedWith = owners[malId].orEmpty().firstOrNull { it != entry.title },
+            )
+            val byYou = db.malIdentifyDao().get(entry.mangaId)?.reason == MalIdentifier.BY_YOU
+            _linkCheck.update { s ->
+                s.copy(
+                    done = s.done + 1,
+                    repaired = s.repaired + repaired,
+                    suspects = if (reasons.isEmpty()) s.suspects else s.suspects + ReviewItem(
+                        entry.mangaId, entry.title,
+                        "«${meta.title}» (nº $malId)${if (byYou) ", elegida por ti" else ""}: " + reasons.joinToString(" "),
+                    ),
+                )
+            }
+        }
+        for ((entry, malId) in linked) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val meta = repository.malMeta.cached(malId)
+            if (meta == null) later += entry to malId else check(entry, malId, meta)
+        }
+        _linkCheck.update { it.copy(online = later.size) }
+        for ((entry, malId) in later) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val meta = runCatching { repository.malMeta.get(malId) }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            if (meta == null) _linkCheck.update { it.copy(done = it.done + 1) } else check(entry, malId, meta)
+            _linkCheck.update { it.copy(online = it.online - 1) }
+            delay(spacingMs)
+        }
+        _linkCheck.update { it.copy(finished = true) }
+    }
+
     /** La última revisión de toda la Biblioteca (fecha y resultado), o null si nunca se hizo. */
     fun lastReview(): Pair<Long, String>? =
         prefs.getLong(KEY_LAST_REVIEW_AT, 0).takeIf { it > 0 }?.let { it to prefs.getString(KEY_LAST_REVIEW, "").orEmpty() }
@@ -1398,7 +1561,24 @@ class MalSync(
         val manual = identifier.manualDiagnosis(workId)?.let { d ->
             "\n\n— Última búsqueda manual —\n" + com.mangamanhwa.app.data.extensions.ExtensionHealth.sanitize(d.toText(db.libraryDao().get(workId)?.title ?: workId, null))
         }.orEmpty()
-        return storedDiagnosis(workId) + manual
+        return storedDiagnosis(workId) + manual + historyText(workId)
+    }
+
+    /** M4.4 §10: lo último de cada tipo y el historial acotado de la obra. */
+    private suspend fun historyText(workId: String): String {
+        val rows = runCatching { db.malHistoryDao().of(workId) }.getOrDefault(emptyList())
+        if (rows.isEmpty()) return ""
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT)
+        fun line(r: MalHistoryEntity) = "${fmt.format(java.util.Date(r.at))} · ${MalHistoryEntity.label(r.kind)}" +
+            (if (r.malId > 0) " · nº ${r.malId}" else "") + " · ${r.detail}"
+        return buildString {
+            append("\n\n— Lo último de cada tipo —")
+            listOf(MalHistoryEntity.AUTO, MalHistoryEntity.SEARCH, MalHistoryEntity.LINK, MalHistoryEntity.CORRECTION, MalHistoryEntity.REJECT).forEach { k ->
+                append("\n${MalHistoryEntity.label(k)}: ").append(rows.firstOrNull { it.kind == k }?.let { fmt.format(java.util.Date(it.at)) } ?: "ninguna")
+            }
+            append("\n\n— Historial (últimos ${rows.size}, solo en este móvil) —")
+            rows.forEach { append("\n").append(line(it)) }
+        }
     }
 
     private suspend fun storedDiagnosis(workId: String): String {
@@ -1466,6 +1646,7 @@ class MalSync(
 
         private const val KEY_LAST_SYNC = "last_sync"
         private const val KEY_AUTO = "auto_sync"
+        private const val KEY_LINK_QUEUE = "link_sync_queue"
         private const val KEY_LAST_REVIEW = "last_review"
         private const val KEY_LAST_REVIEW_AT = "last_review_at"
 
@@ -1494,6 +1675,7 @@ class MalSync(
         private const val MAX_CHIPS = 10
         /** Pausa antes de identificar en segundo plano (para no competir con lo que se acaba de abrir). */
         private const val IDENTIFY_DELAY_MS = 3_000L
+        const val PROPOSAL_CHANGED = "La propuesta ha cambiado mientras la mirabas: revisa la nueva antes de confirmarla."
 
         /**
          * Busca entre [results] la obra con alguno de los títulos [names] (normalizados). Es segura si
@@ -1656,6 +1838,58 @@ class MalSync(
         return link
     }
 
+    /** [linkFromIdentity] y, si la obra acaba de quedar vinculada, a la cola de [drainLinkQueue]. */
+    private suspend fun linkFromIdentityQueued(workId: String, title: String, account: Int): MalLinkEntity {
+        val before = dao.get(workId)?.malId ?: 0
+        return linkFromIdentity(workId, title, account).also {
+            if (before <= 0 && it.malId > 0) {
+                enqueueLinked(listOf(workId))
+                identifier.history(workId, MalHistoryEntity.LINK, it.malId, "Vinculada sola por la identificación: ${db.malIdentifyDao().get(workId)?.reason.orEmpty()}")
+            }
+        }
+    }
+
+    private fun queuedLinks(): Set<String> = prefs.getStringSet(KEY_LINK_QUEUE, emptySet()).orEmpty().toSet()
+
+    /**
+     * M4.4 §8: obras recién vinculadas solas (identificación segura, revisión, obra nueva) que se sincronizan en cuanto se
+     * pueda. Guardada en el móvil: sin conexión o si se cierra la app, sigue ahí; una obra no se repite. Solo con la
+     * sincronización automática activada; si no, se queda en Shiori hasta que sincronices tú.
+     */
+    private fun enqueueLinked(ids: Collection<String>) {
+        if (!autoSync || ids.isEmpty()) return
+        synchronized(this) { prefs.edit().putStringSet(KEY_LINK_QUEUE, queuedLinks() + ids).apply() }
+    }
+
+    private var drainJob: Job? = null
+
+    private fun drainSoon() {
+        if (!autoSync || !client.connected || queuedLinks().isEmpty() || drainJob?.isActive == true) return
+        drainJob = scope.launch { delay(PUSH_DELAY_MS); runCatching { drainLinkQueue() }.onFailure { if (it is CancellationException) throw it } }
+    }
+
+    /**
+     * M4.4 §8: sincroniza la cola como «Sincronizar» haría con cada obra ([syncOne] con su entrada de tu lista): respeta
+     * estados, capítulos, traer lo de MyAnimeList y «Añadir obras nuevas»; nunca vuelve a añadir una que quitaste de tu
+     * lista. Las que fallan (sin conexión) se quedan para el siguiente intento. Devuelve cuántas quedan.
+     */
+    internal suspend fun drainLinkQueue(): Int {
+        if (!autoSync || !client.connected) return queuedLinks().size
+        for (id in queuedLinks()) {
+            val done = runCatching { lock.withLock { syncLinked(id) } }.onFailure { if (it is CancellationException) throw it }.isSuccess
+            if (done) synchronized(this) { prefs.edit().putStringSet(KEY_LINK_QUEUE, queuedLinks() - id).apply() }
+            delay(spacingMs)
+        }
+        refreshQueue()
+        return queuedLinks().size
+    }
+
+    private suspend fun syncLinked(workId: String) {
+        val entry = db.libraryDao().get(workId) ?: return
+        val link = dao.get(workId)?.takeIf { it.malId > 0 && it.account == account() } ?: return
+        syncOne(entry, link, client.listStatus(link.malId), optionsOf())
+    }
+
     /** Hasta qué capítulo (entero) se ha leído en Shiori. */
     private suspend fun localChaptersRead(mangaId: String): Int =
         db.progressDao().completedFor(mangaId).mapNotNull { it.chapterNumber?.toDoubleOrNull() }
@@ -1752,8 +1986,8 @@ object MalRefs {
 
 /** Cómo se busca la obra al vincularla: por título (lo normal), por su número o por su enlace. */
 enum class MalSearchMode(val label: String, val hint: String) {
-    TITLE("Título", "Título de la obra (en español, inglés o japonés). Un enlace o «id:154692» también valen."),
-    ID("Número", "Número de la obra en MyAnimeList, por ejemplo 154692."),
+    TITLE("Título", "Título de la obra (en español, inglés o japonés). Un enlace o «id:900692» también valen."),
+    ID("Número", "Número de la obra en MyAnimeList, por ejemplo 900692."),
     LINK("Enlace", "Enlace de la obra en MyAnimeList (myanimelist.net/manga/…)."),
 }
 
@@ -1766,6 +2000,9 @@ sealed interface TitleMatch {
 
 /** Totales de vinculación de toda la Biblioteca (sin filtros). */
 /** M4.2 §1.7: un conflicto de vinculación: el número [malId] ya es de otra obra. */
+/** M4.4 §5: lo que se retiró con «Esta no es mi obra». */
+data class NotMine(val malId: Int, val malTitle: String, val mayBeInList: Boolean)
+
 data class MalConflict(
     val malId: Int,
     val malTitle: String,
@@ -1776,7 +2013,21 @@ data class MalConflict(
     val otherRef: String?,
 )
 
-data class MalLinkCounts(val total: Int = 0, val linked: Int = 0, val unlinked: Int = 0, val toConfirm: Int = 0)
+data class MalLinkCounts(
+    val total: Int = 0,
+    val linked: Int = 0,
+    val unlinked: Int = 0,
+    val toConfirm: Int = 0,
+    /** M4.4 §9: cambios de Shiori por enviar y envíos que fallaron. */
+    val pending: Int = 0,
+    val syncErrors: Int = 0,
+    val lastSync: Long = 0,
+    /** Vinculadas que, según la última sincronización, están en tu lista de MyAnimeList. */
+    val inRemoteList: Int = 0,
+    /** Señaladas por «Comprobar las vinculadas» ([checked] = se comprobó en esta sesión). */
+    val needsReview: Int = 0,
+    val checked: Boolean = false,
+)
 
 data class ReviewItem(val workId: String, val title: String, val detail: String)
 

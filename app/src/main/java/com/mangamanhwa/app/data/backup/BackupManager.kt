@@ -66,6 +66,8 @@ data class ShioriBackup(
      * versiones que no lo conocen lo ignoran al restaurar).
      */
     val workTitles: List<WorkTitleEntity> = emptyList(),
+    /** M4.4 §3.1: de qué referencia viene cada título (las copias anteriores no lo traen: se reparan al restaurar). */
+    val workTitleRefs: List<com.mangamanhwa.app.data.works.WorkTitleRefEntity> = emptyList(),
     /**
      * Formatos corregidos a mano (también de obras que no están en la biblioteca). Añadido sin cambiar
      * el número de formato: las versiones que no lo conocen lo ignoran.
@@ -200,6 +202,7 @@ class BackupManager(
             works = db.workDao().allWorks(),
             workRefs = db.workDao().allRefs(),
             workTitles = db.workTitleDao().all(),
+            workTitleRefs = db.workTitleRefDao().all(),
             formatOverrides = db.formatDao().overrides(),
             chapterKinds = com.mangamanhwa.app.data.works.ChapterKindOverrides.all(),
             sourceVerdicts = runCatching { com.mangamanhwa.app.data.works.RefMetaStore(db).verdicts() }.getOrDefault(emptyMap()),
@@ -543,14 +546,19 @@ class BackupManager(
             val links = db.malLinkDao()
             val currentLinks = links.all().associateBy { it.mangaId }
             val changed = backup.malLinks.map { it.copy(mangaId = work(it.mangaId)) }
-                .mapNotNull { link -> mergeMalLink(currentLinks[link.mangaId], link)?.also { if (currentLinks[link.mangaId] == null) linksTally.added++ else linksTally.updated++ } }
+                .mapNotNull { link -> mergeMalLink(currentLinks[link.mangaId], link, db.malIdentifyDao().get(link.mangaId)?.rejectedIds.orEmpty())?.also { if (currentLinks[link.mangaId] == null) linksTally.added++ else linksTally.updated++ } }
             links.upsertAll(changed)
             // Alias y otros títulos: se añaden los que falten (los del móvil no se tocan).
             val titles = db.workTitleDao()
             backup.workTitles.forEach { t ->
                 val target = ids[t.workId] ?: return@forEach
-                if (titles.of(target).none { it.norm == t.norm }) titles.upsert(t.copy(workId = target))
+                // Un alias tuyo de la copia vuelve aunque en el móvil ese nombre esté retirado (era de una vinculación).
+                val here = titles.ofIncludingFormer(target).firstOrNull { it.norm == t.norm }
+                if (here == null || (t.kind == com.mangamanhwa.app.data.works.WorkTitleEntity.USER && here.kind == com.mangamanhwa.app.data.works.WorkTitleEntity.FORMER)) {
+                    titles.upsert(t.copy(workId = target))
+                }
             }
+            db.workTitleRefDao().upsertAll(backup.workTitleRefs.mapNotNull { r -> ids[r.workId]?.let { r.copy(workId = it) } })
             // Correcciones manuales de formato: se añaden las que falten (las del móvil mandan).
             val formatDao = db.formatDao()
             val currentFormats = formatDao.overrides().mapTo(HashSet()) { it.mangaId }
@@ -665,7 +673,14 @@ internal class BackupIdentity(private val db: AppDatabase) {
             }
             claimed[target] = w.id
             if (doubtful) separated++
+            // M4.4 §5: un número de MyAnimeList de la copia no se añade a una obra que ya tiene el suyo (manda el del móvil:
+            // si no, una vinculación antigua de la copia volvería como segunda referencia).
+            val tracked = dao.refsOf(target).any { it.kind == com.mangamanhwa.app.data.works.RefKind.TRACK }
+            // Ni un número que rechazaste en este móvil («Esta no es mi obra», «No es esta»).
+            val rejected = rejectedOf(target)
             refs.filter { r -> dao.ref(r.ref) == null && (r.ref !in contested || owners.getValue(r.ref).first() == w.id) }
+                .filter { r -> !(tracked && r.kind == com.mangamanhwa.app.data.works.RefKind.TRACK) }
+                .filter { r -> MalIds.parse(r.ref) !in rejected }
                 .forEach { dao.insertRef(it.copy(workId = target)) }
             // El formato de la copia (sobre todo si lo corrigió el usuario) se conserva en la obra de este móvil.
             if (target != w.id && w.format != null) {
@@ -688,13 +703,18 @@ internal class BackupIdentity(private val db: AppDatabase) {
             result[id] = works.ensure(id, titles[id].orEmpty())
         }
         backup.malLinks.filter { it.malId > 0 }.forEach { link ->
-            works.attach(result.getValue(link.mangaId), MalIds.of(link.malId))
+            val target = result.getValue(link.mangaId)
+            if (works.malRef(target) == null && link.malId !in rejectedOf(target)) works.attach(target, MalIds.of(link.malId))
         }
         return result
     }
+
+    private suspend fun rejectedOf(workId: String): Set<Int> = db.malIdentifyDao().get(workId)?.rejectedIds.orEmpty()
 }
 
-internal fun mergeMalLink(current: MalLinkEntity?, backup: MalLinkEntity): MalLinkEntity? {
+/** [rejected]: números de MyAnimeList que rechazaste para esta obra en el móvil; la copia no los vuelve a vincular (M4.4). */
+internal fun mergeMalLink(current: MalLinkEntity?, backup: MalLinkEntity, rejected: Set<Int> = emptySet()): MalLinkEntity? {
+    if (backup.malId > 0 && backup.malId in rejected) return null
     if (current == null) return backup
     // Seguimiento de cuentas distintas (o de una cuenta y sin cuenta): no se mezclan. Se queda el del
     // móvil, salvo que este no se encontrara en MyAnimeList y el de la copia sí.

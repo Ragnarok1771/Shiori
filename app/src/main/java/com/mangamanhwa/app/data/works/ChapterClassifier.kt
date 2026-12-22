@@ -170,7 +170,7 @@ object ChapterClassifier {
  * Lo que de verdad tiene una fuente de la historia: capítulos distintos (otra traducción del mismo
  * número no cuenta dos veces; las partes de un capítulo partido cuentan como uno), el último, los
  * huecos y lo que se ha dejado fuera. Auditoría v1.0.62 §7:
- * - «140.1» y «140.2» sin un «140» entero son partes del 140 (I Killed the Main Player): cuentan una vez.
+ * - «140.1» y «140.2» sin un «140» entero son partes del 140 (I Defeated the Final Raider): cuentan una vez.
  * - Un capítulo partido al que le falta una parte conocida («(1/2)» sin «(2/2)», parte 1 y 3 sin la 2, o
  *   «141.1» solo cuando la fuente parte así sus capítulos) no está completo ([incompleteSplits]).
  * - Numeración que vuelve a empezar en cada volumen: se cuenta por volumen y número ([restartedNumbering]).

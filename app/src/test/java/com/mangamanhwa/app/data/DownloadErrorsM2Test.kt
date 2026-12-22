@@ -152,11 +152,11 @@ class DownloadErrorsM2Test {
 
     // ---- Integridad (§2-3) ----
 
-    /** El caso de Monte Hua 191 (sin excepción para él): 6 imágenes 404 de 48. */
+    /** El caso de Monte de las Grullas 191 (sin excepción para él): 6 imágenes 404 de 48. */
     @Test fun missingImagesNeverMarkTheChapterAsDownloaded() = runBlocking {
         val id = "md-hua-191"
         listOf(25, 26, 27, 29, 30, 32).forEach { gone += url(id, it) }
-        enqueue("md-hua", "Retorno a la secta del Monte Hua", "190", "191", "192")
+        enqueue("md-hua", "Retorno al Monte de las Grullas", "190", "191", "192")
         runQueue()
         val failed = row(id)
         assertEquals(DownloadState.FAILED, failed.downloadState)
@@ -347,13 +347,13 @@ class DownloadErrorsM2Test {
     @Test fun theErrorNoticeSaysWhichChapterAndWhy() = runBlocking {
         val id = "md-hua-191"
         listOf(25, 26, 27, 29, 30, 32).forEach { gone += url(id, it) }
-        enqueue("md-hua", "Retorno a la secta del Monte Hua", "191")
+        enqueue("md-hua", "Retorno al Monte de las Grullas", "191")
         runQueue()
         val p = progress()!!
         val notice = DownloadNotifier.errorNotice(p)!!
         assertEquals("No se pudo completar la descarga", notice.title)
-        assertEquals("Retorno a la secta del Monte Hua · Capítulo 191", notice.text)
-        assertEquals("Retorno a la secta del Monte Hua.", notice.lines[0])
+        assertEquals("Retorno al Monte de las Grullas · Capítulo 191", notice.text)
+        assertEquals("Retorno al Monte de las Grullas.", notice.lines[0])
         assertEquals("Capítulo 191.", notice.lines[1])
         assertTrue(notice.lines[2], notice.lines[2].contains("no están disponibles en la fuente") && notice.lines[2].contains("HTTP 404"))
         assertEquals("Toca para ver los detalles y reintentar.", notice.lines[3])
@@ -421,9 +421,9 @@ class DownloadErrorsM2Test {
             }
             close()
         }
-        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27).build()
+        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28).build()
         try {
-            assertEquals(27, migrated.openHelper.readableDatabase.version) // la versión actual (M4.1: columnas del motor de identificación, 26→27)
+            assertEquals(28, migrated.openHelper.readableDatabase.version) // la versión actual (M4.4: procedencia de títulos e historial, 27→28)
             val rows = migrated.downloadDao().all().associateBy { it.chapterId }
             assertEquals(DownloadState.DONE, rows["c1"]!!.downloadState)
             assertEquals(1234L, rows["c1"]!!.bytes)

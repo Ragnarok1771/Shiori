@@ -63,6 +63,8 @@ private data class MalMangaNode(
     val status: String? = null,
     /** «2023-05-10», «2023-05» o «2023» (si MyAnimeList lo sabe). */
     @SerialName("start_date") val startDate: String? = null,
+    /** M4.4 §8: la entrada de tu lista (solo al pedirla con la cuenta). */
+    @SerialName("my_list_status") val myListStatus: MalListStatus? = null,
 )
 
 @Serializable
@@ -462,6 +464,18 @@ class MalClient(
             pages++
         }
         return result
+    }
+
+    /**
+     * M4.4 §8: cómo está [malId] en tu lista de MyAnimeList (null = no está en ella). Una sola consulta, con la cuenta.
+     */
+    suspend fun listStatus(malId: Int): MalEntry? {
+        require(malId > 0)
+        val url = "$API/manga/$malId".toHttpUrl().newBuilder()
+            .addQueryParameter("fields", "my_list_status,alternative_titles,num_chapters,media_type")
+            .build().toString()
+        val node = get<MalMangaNode>(url)
+        return node.myListStatus?.let { MalListItem(node, it).toEntry() }
     }
 
     /** Cambia el estado y los capítulos leídos de una obra en la lista del usuario. */

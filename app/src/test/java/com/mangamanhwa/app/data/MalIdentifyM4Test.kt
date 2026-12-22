@@ -187,16 +187,16 @@ class MalIdentifyM4Test {
 
     /** El caso investigado: título en español en la fuente; el nombre en inglés solo está en la descripción. */
     @Test fun c02_alternativeTitleFromTheSourceDescription() = runBlocking {
-        val alts = AltTitleParser.fromDescription("Un nigromante sin igual.\nNombres alternativos: All Master Necromancer; 올 마스터 네크로맨서")
-        assertEquals(listOf("All Master Necromancer", "올 마스터 네크로맨서"), alts)
-        val w = add("m2", "El Nigromante Inigualable")
+        val alts = AltTitleParser.fromDescription("Un invocador sin rival.\nNombres alternativos: Peerless Bone Summoner; 무쌍 해골 소환사")
+        assertEquals(listOf("Peerless Bone Summoner", "무쌍 해골 소환사"), alts)
+        val w = add("m2", "El Invocador Sin Rival")
         titles(w, *alts.toTypedArray())
-        searchByQuery["All Master Necromancer"] = page(node(160118, "All-Master Necromancer", ja = "올 마스터 네크로맨서"))
+        searchByQuery["Peerless Bone Summoner"] = page(node(900118, "Peerless-Bone Summoner", ja = "무쌍 해골 소환사"))
         val out = sync.identifier.identify(w)
         assertEquals(IdStatus.LINKED, out.status)
-        assertEquals(160118, malOf(w))
+        assertEquals(900118, malOf(w))
         // La búsqueda en español se hizo, pero no bastó: se probaron los demás títulos.
-        assertTrue(searches.contains("El Nigromante Inigualable"))
+        assertTrue(searches.contains("El Invocador Sin Rival"))
     }
 
     @Test fun c03_originalTitle() = runBlocking {
@@ -247,7 +247,9 @@ class MalIdentifyM4Test {
 
     @Test fun c09_originalVersusRemake() {
         assertTrue(TitleKeys.markers("Tower Hero Remake") != TitleKeys.markers("Tower Hero"))
-        val original = IdentityScorer.evaluate(WorkFacts(listOf("Tower Hero")), listOf(entry(108, "Tower Hero"), entry(109, "Tower Hero Remake")))
+        // M4.4 §4.1: con el país de origen de la obra (lo tiene toda obra de la Biblioteca). Un título corto sin ningún otro
+        // dato ya no se vincula solo (ver MalConfidenceM44Test); lo que se prueba aquí es que el remake no la confunde.
+        val original = IdentityScorer.evaluate(WorkFacts(listOf("Tower Hero"), "ko"), listOf(entry(108, "Tower Hero"), entry(109, "Tower Hero Remake")))
         assertEquals(108, original.best!!.entry.id)
         assertEquals(IdConfidence.HIGH, original.confidence)
         val remake = IdentityScorer.evaluate(WorkFacts(listOf("Tower Hero Remake")), listOf(entry(108, "Tower Hero")))
@@ -472,7 +474,7 @@ class MalIdentifyM4Test {
         val w = add("r8", "Horizon")
         searchByQuery["Horizon"] = page(node(104, "Horizon"), node(105, "Horizon"))
         sync.identifyNow("r8")
-        sync.rejectProposal("r8")
+        sync.rejectProposal("r8", db.malLinkDao().get(w)!!.proposedMalId)
         sync.startReview()
         awaitReview()
         assertTrue(db.malLinkDao().get(w)!!.proposedMalId != 104)
@@ -613,7 +615,7 @@ class MalIdentifyM4Test {
         val first = db.malLinkDao().get(w)!!.proposedMalId
         assertTrue(first == 201 || first == 202)
         byId[201] = node(201, "Horizonte (2015)")
-        sync.rejectProposal("k4")
+        sync.rejectProposal("k4", first)
         // Lo que se propondrá después (al abrir la ficha o en la revisión, sin volver a buscar) lleva su título:
         // antes quedaba vacío y la ficha preguntaba «¿Es «» en MyAnimeList?».
         val next = db.malIdentifyDao().get(w)!!

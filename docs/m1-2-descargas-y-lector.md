@@ -400,7 +400,7 @@ Ese archivo no se borra. La corrección va aquí y en el LEEME de la entrega de 
 5. **Pausar** descarta el capítulo que estaba a medias, que vuelve a empezar al reanudar.
 6. **Velocidad:** medida con una fuente simulada. Depende de cada fuente y de la red.
 7. **Pendientes de M1.1 y anteriores:**
-   - descarga automática de publicaciones futuras («El Mago Infinito», «Retorno a la secta del Monte Hua»);
+   - descarga automática de publicaciones futuras («El Mago de la Marea», «Retorno al Monte de las Grullas»);
    - validación prolongada de los avisos de publicaciones;
    - fechas del Calendario.
 8. **Play Protect:** ver [`docs/play-protect.md`](play-protect.md). No se declara resuelto.
