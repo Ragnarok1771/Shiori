@@ -376,7 +376,12 @@ class MalClient(
     }
 
     fun logout() {
-        prefs.edit().clear().apply()
+        // M6: solo la sesión; las preferencias de la sincronización que comparten el archivo (p. ej. «Sincronizar sola»)
+        // se conservan al caducar o revocarse la sesión.
+        prefs.edit().apply {
+            listOf(KEY_ACCESS, KEY_REFRESH, KEY_ACCESS_SEALED, KEY_REFRESH_SEALED, KEY_EXPIRES, KEY_USER, KEY_USER_ID,
+                KEY_LEGACY, KEY_PICTURE, KEY_VERIFIER, KEY_STATE).forEach(::remove)
+        }.apply()
         _account.value = null
     }
 

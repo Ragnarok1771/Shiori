@@ -24,6 +24,7 @@ import com.mangamanhwa.app.data.works.SearchOutcome
 import com.mangamanhwa.app.data.works.SourceCheckEntity
 import com.mangamanhwa.app.data.mal.MalLinkEntity
 import com.mangamanhwa.app.data.mal.MalSync
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -1447,18 +1448,25 @@ class DetailViewModel(
     }
 
     /** M6-1 §3.1: con la búsqueda manual abierta, ninguna identificación automática vincula esta obra por ti. */
-    private var malHeld = false
+    /** La obra retenida (null = ninguna). Poner y quitar van en orden (holdLock): nunca queda puesta sin querer. */
+    private var malHeld: String? = null
+    private val holdLock = kotlinx.coroutines.sync.Mutex()
 
     private suspend fun holdMal(on: Boolean) {
         val sync = mal ?: return
-        if (malHeld == on) return
-        malHeld = on
-        runCatching { if (on) sync.holdManual(mangaId) else sync.releaseManual(mangaId) }
+        holdLock.withLock {
+            if ((malHeld != null) == on) return
+            if (on) malHeld = runCatching { sync.holdManual(mangaId) }.getOrNull()
+            else malHeld?.let { sync.releaseManual(it) }.also { malHeld = null }
+        }
     }
 
+    /** El diálogo de búsqueda se cerró por cualquier vía (elegir, confirmar, girar la pantalla): se suelta la retención. */
+    fun malReleaseHold() { viewModelScope.launch { holdMal(false) } }
+
     override fun onCleared() {
-        // viewModelScope ya está cancelado: la retención se suelta fuera de él (es solo memoria).
-        if (malHeld) mal?.let { sync -> kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { runCatching { sync.releaseManual(mangaId) } } }
+        // Solo memoria: se suelta sin corrutinas (viewModelScope ya está cancelado).
+        malHeld?.let { id -> mal?.releaseManual(id) }
         super.onCleared()
     }
 

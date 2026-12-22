@@ -78,6 +78,10 @@ capítulo N», nunca como «+1».
 - Una sincronización que falla (toda o en parte) lo dice: no se muestra como hecha, no cuenta como
   «última sincronización» y lo no enviado sigue pendiente.
 - Los mensajes, errores y diagnósticos nunca incluyen las llaves de la sesión.
+- Si la sesión se cierra o cambia la cuenta durante una sincronización, se detiene ahí: lo que faltaba queda pendiente.
+- Que la sesión caduque o se revoque no cambia «Sincronizar sola» ni las demás preferencias.
+- Una obra que vinculas a mano se añade a tu lista al sincronizar aunque «Añadir obras nuevas» esté desactivado (lo
+  elegiste tú); se recuerda hasta que llega, aunque el envío falle o «Sincronizar sola» esté apagada.
 - Ningún error borra datos de Shiori ni de MyAnimeList.
 
 ## Conflictos

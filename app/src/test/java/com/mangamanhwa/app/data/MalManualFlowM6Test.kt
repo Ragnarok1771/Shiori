@@ -124,18 +124,45 @@ class MalManualFlowM6Test : MalTestBase() {
         }
     }
 
+    /**
+     * Revisión independiente del cierre de M6: con «Sincronizar sola» y «Añadir obras nuevas» apagadas, la obra que
+     * vinculas a mano llega a tu lista cuando sincronizas tú (antes se marcaba como enviada sin enviarla), una sola vez;
+     * y una vinculada sola, no.
+     */
+    @Test fun manualLinkReachesTheListWhenYouSyncEvenWithoutAutoAdd() = runBlocking {
+        val noAdd = MalSync(context, mal, db, repository, CoroutineScope(Dispatchers.Unconfined), spacingMs = 0,
+            optionsOf = { com.mangamanhwa.app.data.MalOptions(autoAdd = false) })
+        val w = add("md-m6e", "Faro Quieto")
+        byId[9605] = node(9605, "Still Lighthouse")
+        noAdd.autoSync = false
+        try {
+            noAdd.link(w, com.mangamanhwa.app.data.mal.MalEntry(9605, "Still Lighthouse", emptyList(), null, 0))
+            assertEquals(0, sends())
+            // Antes de sincronizar, el envío de pendientes (al volver la conexión) tampoco la deja colgada para siempre.
+            noAdd.pushPending()
+            noAdd.syncAll()
+            assertEquals("llega a la lista una vez: $patches", 1, patches.count { it.startsWith("PATCH") && "/9605/" in it })
+            assertTrue(!db.malLinkDao().get(w)!!.dirty)
+            patches.clear()
+            noAdd.syncAll()
+            assertEquals("no se vuelve a añadir", 0, patches.count { "/9605/" in it })
+        } finally {
+            noAdd.autoSync = true
+        }
+    }
+
     /** §3.1: mientras la búsqueda manual de una obra está abierta, la revisión automática no la vincula: la deja propuesta. */
     @Test fun automaticReviewDoesNotDecideWhileTheManualSearchIsOpen() = runBlocking {
         val w = add("md-m6c", "Torre del Alba")
         titles(w, "Tower of Dawn")
         searchByQuery["Tower of Dawn"] = page(node(9603, "Tower of Dawn"))
-        sync.holdManual(w)
+        val held = sync.holdManual(w)
         sync.startReview()
         awaitReview()
         assertNull(malOf(w))
         assertEquals(9603, db.malLinkDao().get(w)?.proposedMalId)
         // Cerrada la búsqueda, «Vincular automáticamente» sí puede vincular lo seguro.
-        sync.releaseManual(w)
+        sync.releaseManual(held)
         sync.startReview()
         awaitReview()
         assertEquals(9603, malOf(w))

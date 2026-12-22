@@ -100,3 +100,10 @@ buena una sincronización con la sesión revocada hace fallar su prueba.
 en un solo paso bajo el mismo cerrojo que vincular o sustituir números (`MalIdentifier.refsLock`).
 `MalManualFlowM6Test.repairDoesNotUndoALinkChangedMeanwhile` cambia la vinculación mientras se pide la ficha y
 comprueba que la nueva se conserva; `MalProvenanceM44Test` comprueba que repetir la reparación da 0 cambios.
+
+Revisión independiente (`docs/m6-informe-plugins.md`): corregidos el envío de una vinculación hecha a mano con
+«Añadir obras nuevas» desactivado (`MalManualFlowM6Test.manualLinkReachesTheListWhenYouSyncEvenWithoutAutoAdd`), la
+sincronización que seguía tras cerrarse la sesión o cambiar la cuenta, la preferencia «Sincronizar sola» que se
+reiniciaba al cerrarse la sesión, la retención de la búsqueda manual, el aviso de conflicto en «Volver a buscar» y el
+final de la reparación. Sin corregir, documentados: la búsqueda de portada dentro del cerrojo (solo latencia) y el 403
+al renovar (no se puede verificar sin respuestas reales).

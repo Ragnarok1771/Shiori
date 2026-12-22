@@ -229,7 +229,9 @@ class MalSync(
             "Elegida por ti: «${entry.title}»" + (if (replaced.isEmpty()) "." else ", en lugar de ${replaced.joinToString(", ") { "nº $it" }}."),
         )
         // M6-1 §3.1: con la sincronización automática desactivada, la vinculación se queda en Shiori (pendiente, dirty) hasta
-        // que sincronices tú, como dicen los tutoriales; antes se enviaba igual.
+        // que sincronices tú, como dicen los tutoriales; antes se enviaba igual. Que la elegiste tú (se añade a tu lista
+        // aunque «Añadir obras nuevas» esté apagado) se guarda hasta que llegue: no se pierde si el envío falla o espera.
+        markManualAdd(workId, true)
         if (autoSync) runCatching { lock.withLock { push(workId, add = true) } }.onFailure { e -> failed(workId, e) }
         refreshQueue()
     }
@@ -590,20 +592,24 @@ class MalSync(
             var foreign = 0
             var failedCount = 0
             var lastError: Throwable? = null
-            library.forEachIndexed { index, entry ->
+            var stopped: String? = null
+            for ((index, entry) in library.withIndex()) {
+                // M6: la sesión se cerró (permiso retirado) o cambió la cuenta a mitad: no se sigue con las demás.
+                if (!client.connected) { stopped = SESSION_EXPIRED; break }
+                if (client.knownAccountId != account) { stopped = "La cuenta de MyAnimeList cambió durante la sincronización: lo que faltaba queda pendiente."; break }
                 _state.update { it.copy(progress = "Sincronizando ${index + 1} de ${library.size}…") }
                 // La vigente, no una copia del principio: «Esta no es mi obra» o un cambio durante la sincronización mandan.
                 val existing = dao.get(entry.mangaId)
                 // Seguimiento de otra cuenta (o de antes de guardarse la cuenta): no se envía ni se mezcla.
                 if (existing != null && existing.account != account && existing.malId > 0) {
                     foreign++
-                    return@forEachIndexed
+                    continue
                 }
                 // Un «no encontrado» de otra cuenta no guarda nada de ella: se vuelve a buscar para esta.
                 val link = existing?.takeUnless { it.malId == 0 && (it.account != account || stale(it)) }
                     ?: resolve(entry, account)
-                    ?: return@forEachIndexed
-                if (link.malId == 0) return@forEachIndexed
+                    ?: continue
+                if (link.malId == 0) continue
                 // El tipo que dice MyAnimeList corrige el que se adivinó por la fuente (sentido de lectura).
                 remote[link.malId]?.originalLanguage?.let { origin ->
                     if (origin != entry.originalLanguage) db.libraryDao().setOrigin(entry.mangaId, origin)
@@ -618,7 +624,9 @@ class MalSync(
                     }
             }
             // M6: la sesión se cerró a mitad (permiso retirado): no es un éxito; lo no enviado queda pendiente.
-            if (!client.connected) throw java.io.IOException(lastError?.message ?: "La sesión de MyAnimeList caducó. Vuelve a conectar la cuenta en Ajustes.")
+            if (!client.connected) stopped = SESSION_EXPIRED
+            if (client.knownAccountId != account && stopped == null) stopped = "La cuenta de MyAnimeList cambió durante la sincronización: lo que faltaba queda pendiente."
+            stopped?.let { throw java.io.IOException(it) }
             val now = System.currentTimeMillis()
             // M4.4 §8: lo que esperaba en la cola ya se sincronizó con todo lo demás.
             prefs.edit().putLong(KEY_LAST_SYNC, now).remove(KEY_LINK_QUEUE).apply()
@@ -1174,10 +1182,12 @@ class MalSync(
             pending.clear()
         }
         client.logout()
+        // M6: se olvida lo de esta conexión; «Sincronizar sola» y las obras vinculadas a mano por enviar se conservan.
+        prefs.edit().remove(KEY_LAST_SYNC).remove(KEY_LINK_QUEUE).remove(KEY_LAST_REVIEW).remove(KEY_LAST_REVIEW_AT).apply()
         // Los vínculos se conservan (qué obra es, capítulos leídos y valoración importados): son
         // parte de la biblioteca. Solo se olvida en qué estado coincidían, para comparar de nuevo al reconectar.
         scope.launch { runCatching { dao.forgetSyncState() } }
-        _state.value = MalSyncState()
+        _state.value = MalSyncState(autoSync = autoSync)
     }
 
     /** Termina la conexión con lo que devuelve MyAnimeList y sincroniza la biblioteca. */
@@ -1319,9 +1329,10 @@ class MalSync(
     }
 
     /** M6-1 §3.1: la búsqueda manual de la obra está abierta (ficha): nada la vincula solo hasta [releaseManual]. */
-    suspend fun holdManual(id: String) = identifier.holdManual(works.workIdOf(id) ?: id)
+    /** Devuelve la obra retenida, para soltarla con [releaseManual] sin volver a buscarla. */
+    suspend fun holdManual(id: String): String = (works.workIdOf(id) ?: id).also { identifier.holdManual(it) }
 
-    suspend fun releaseManual(id: String) = identifier.releaseManual(works.workIdOf(id) ?: id)
+    fun releaseManual(workId: String) = identifier.releaseManual(workId)
 
     /** Totales para el botón «Revisar vinculaciones con MyAnimeList» (toda la Biblioteca, sin filtros). */
     fun observeLinkCounts(): Flow<MalLinkCounts> = kotlinx.coroutines.flow.combine(
@@ -1702,7 +1713,9 @@ class MalSync(
 
         private const val KEY_LAST_SYNC = "last_sync"
         private const val KEY_AUTO = "auto_sync"
+        private const val SESSION_EXPIRED = "La sesión de MyAnimeList caducó. Vuelve a conectar la cuenta en Ajustes."
         private const val KEY_LINK_QUEUE = "link_sync_queue"
+        private const val KEY_MANUAL_ADD = "manual_add"
         private const val KEY_LAST_REVIEW = "last_review"
         private const val KEY_LAST_REVIEW_AT = "last_review_at"
 
@@ -1777,6 +1790,7 @@ class MalSync(
      */
     private suspend fun push(mangaId: String, add: Boolean = false) {
         if (!client.connected) return
+        val add = add || mangaId in manualAdds()
         val entry = db.libraryDao().get(mangaId) ?: return
         val account = account()
         val options = optionsOf()
@@ -1805,6 +1819,7 @@ class MalSync(
                 syncedStatus = if (sendStatus) status.name else link.syncedStatus,
             ),
         )
+        if (add) markManualAdd(mangaId, false)
     }
 
     /**
@@ -1818,7 +1833,8 @@ class MalSync(
         val link = if (remote != null && stored.offList) stored.copy(offList = false).also { dao.upsert(it) } else stored
         // No está en la lista de MyAnimeList: solo se añade si se pidió (nunca se borra nada allí), y nunca si la
         // quitaste tú de la lista desde Shiori (M3 §21).
-        if (remote == null && (!options.autoAdd || link.offList)) {
+        val manual = entry.mangaId in manualAdds()
+        if (remote == null && !manual && (!options.autoAdd || link.offList)) {
             if (link.syncedStatus != null || link.dirty) dao.upsert(link.copy(syncedStatus = null, dirty = false))
             return false
         }
@@ -1849,6 +1865,7 @@ class MalSync(
                 malScore = if (options.scores) remote?.score ?: link.malScore else link.malScore,
             ),
         )
+        if (manual) markManualAdd(entry.mangaId, false)
         return useRemote || pushStatus || pushRead || (options.importRemote && remoteRead > link.malChaptersRead)
     }
 
@@ -1906,6 +1923,13 @@ class MalSync(
     }
 
     private fun queuedLinks(): Set<String> = prefs.getStringSet(KEY_LINK_QUEUE, emptySet()).orEmpty().toSet()
+
+    /** M6: obras vinculadas a mano que aún no han llegado a tu lista (se añaden aunque «Añadir obras nuevas» esté apagado). */
+    private fun manualAdds(): Set<String> = prefs.getStringSet(KEY_MANUAL_ADD, emptySet()).orEmpty().toSet()
+
+    private fun markManualAdd(id: String, on: Boolean) = synchronized(this) {
+        prefs.edit().putStringSet(KEY_MANUAL_ADD, if (on) manualAdds() + id else manualAdds() - id).apply()
+    }
 
     /**
      * M4.4 §8: obras recién vinculadas solas (identificación segura, revisión, obra nueva) que se sincronizan en cuanto se

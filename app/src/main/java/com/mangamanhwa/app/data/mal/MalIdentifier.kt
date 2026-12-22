@@ -294,13 +294,17 @@ class MalIdentifier(
             if (!unchanged) { repairPending = true; break }
             changed++
         }
-        changed += retireTitles(workId, dao.get(workId)?.rejectedIds.orEmpty() - setOfNotNull(current))
-        if (current != null) {
-            val norms = meta?.let { m -> (listOf(m.title) + m.altTitleList).map(TitleQueries::norm).toSet() }.orEmpty()
-            val backed = db.workTitleRefDao().of(workId).mapTo(HashSet()) { it.norm }
-            val own = db.workTitleDao().of(workId).filter { it.kind == WorkTitleEntity.MAL && it.norm !in backed && it.norm in norms }
-            db.workTitleRefDao().upsertAll(own.map { WorkTitleRefEntity(workId, it.norm, MalIds.of(current), now()) })
-            changed += own.size
+        // M6 §4: lo demás, también solo si la vinculación sigue siendo la misma (en el mismo paso).
+        refsLock.withLock {
+            if (works.malRef(workId) != current) { repairPending = true; return changed }
+            changed += retireTitles(workId, dao.get(workId)?.rejectedIds.orEmpty() - setOfNotNull(current))
+            if (current != null) {
+                val norms = meta?.let { m -> (listOf(m.title) + m.altTitleList).map(TitleQueries::norm).toSet() }.orEmpty()
+                val backed = db.workTitleRefDao().of(workId).mapTo(HashSet()) { it.norm }
+                val own = db.workTitleDao().of(workId).filter { it.kind == WorkTitleEntity.MAL && it.norm !in backed && it.norm in norms }
+                db.workTitleRefDao().upsertAll(own.map { WorkTitleRefEntity(workId, it.norm, MalIds.of(current), now()) })
+                changed += own.size
+            }
         }
         return changed
     }
@@ -467,6 +471,13 @@ class MalIdentifier(
         val queried = run.queried.joinToString("\n")
         val rejected = previous?.rejected.orEmpty()
         val record: MalIdentifyEntity = when {
+            // M6: en la búsqueda manual, un número que ya es de otra obra se sigue explicando como conflicto.
+            verdict.confidence == IdConfidence.HIGH && (!autoLink || isHeld(workId)) &&
+                works.workIdOf(MalIds.of(verdict.best!!.entry.id)).let { it != null && it != workId } -> {
+                val entry = verdict.best!!.entry
+                val conflict = conflictMessage(entry)
+                MalIdentifyEntity(workId, IdStatus.CONFLICT.name, entry.id, entry.title, entry.id.toString(), conflict, finalKey, at, rejected, ENGINE, queried, diagnosticBase(conflict, emptyList()).encode())
+            }
             verdict.confidence == IdConfidence.HIGH && (!autoLink || isHeld(workId)) -> MalIdentifyEntity(
                 workId, IdStatus.TO_CONFIRM.name, verdict.best!!.entry.id, verdict.best.entry.title,
                 verdict.candidates.take(MAX_CANDIDATES).joinToString("|") { it.entry.id.toString() },

@@ -641,6 +641,11 @@ plugins: `docs/m5.1-informe-plugins.md`.
     sincronización».
   - Las sincronizaciones con obras que no se pudieron enviar lo dicen y esas obras siguen pendientes.
   - 10 situaciones probadas con MyAnimeList simulado (`MalSessionM6Test`).
+  - Tras la revisión independiente (`docs/m6-informe-plugins.md`): una vinculación hecha a mano con «Sincronizar sola» y
+    «Añadir obras nuevas» desactivadas llega a la lista al sincronizar (antes se marcaba como enviada sin enviarse); la
+    sincronización se detiene si la sesión se cierra o cambia la cuenta a mitad; cerrar la sesión ya no reinicia
+    «Sincronizar sola»; la retención de la búsqueda manual se suelta siempre al cerrar el diálogo; «Volver a buscar»
+    vuelve a avisar del conflicto cuando el número ya es de otra obra; y el final de la reparación también va protegido.
 - Base de datos sin cambios (v28).
 - **Aclaración de M5.1:** «Descubrimiento inteligente» de Inicio se mantiene; solo se retiró la pestaña Descubrir.
 

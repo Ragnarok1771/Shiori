@@ -667,7 +667,7 @@ fun DetailScreen(
         )
     }
     // M4.2 §1.7: al abrir el diálogo, si la identificación encontró un número que ya es de otra obra.
-    LaunchedEffect(malDialog) { if (malDialog) viewModel.loadMalConflict() }
+    LaunchedEffect(malDialog) { if (malDialog) viewModel.loadMalConflict() else viewModel.malReleaseHold() }
     state.malDiagnosis?.let { text -> DiagnosisDialog(text, onDismiss = viewModel::closeMalDiagnosis, title = "Diagnóstico de MyAnimeList") }
     relink?.let { (current, entry, alias) ->
         MalRelinkDialog(

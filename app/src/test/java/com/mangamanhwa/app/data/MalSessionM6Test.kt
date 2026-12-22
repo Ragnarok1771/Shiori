@@ -95,6 +95,7 @@ class MalSessionM6Test : MalTestBase() {
         apiAccepts("valida")
         val w = linkedWork(s, "md-m6s3", 9703)
         db.malLinkDao().setDirty(w, true)
+        s.autoSync = false
         // La llave caduca y la renovación se rechaza.
         prefs.edit().putLong("expires", System.currentTimeMillis() - 1_000).commit()
         renewsTo("x", code = 400)
@@ -105,6 +106,8 @@ class MalSessionM6Test : MalTestBase() {
         assertNotNull(db.libraryDao().get(w))
         assertEquals(9703, malOf(w))
         assertTrue("lo pendiente sigue pendiente", db.malLinkDao().get(w)!!.dirty)
+        // Revisión del cierre de M6: cerrar la sesión ya no reinicia «Sincronizar sola» (antes volvía a activarse).
+        assertFalse(MalSync(context, client, db, repository, CoroutineScope(Dispatchers.Unconfined)).autoSync)
     }
 
     // 4. La cuenta retiró el permiso a Shiori: la API responde 401 y la renovación también se rechaza. Una sincronización
