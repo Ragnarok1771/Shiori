@@ -117,6 +117,8 @@ private val TABS = listOf(
 /** Etiqueta de prueba de cada pestaña de la Biblioteca. */
 internal fun libraryTabTag(label: String) = "library-tab:$label"
 
+const val LIBRARY_GROUP_BACK_TAG = "library-group-back"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
@@ -164,9 +166,13 @@ fun LibraryScreen(
                 }
             }
         }
+        // M7 §3: al volver al Resumen (por la pestaña, el gesto atrás o el botón), la Biblioteca recupera sus filtros de antes.
+        androidx.compose.runtime.LaunchedEffect(pagerState.settledPage) {
+            if (pagerState.settledPage == TABS.lastIndex) viewModel.closeGroup()
+        }
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
-                0 -> LibraryTab(viewModel, onOpenManga, onRead)
+                0 -> LibraryTab(viewModel, onOpenManga, onRead, onBackToSummary = { scope.launch { pagerState.animateScrollToPage(4) } })
                 1 -> com.mangamanhwa.app.ui.collections.CollectionsTab(viewModel, onOpenManga, onRead)
                 2 -> HistoryTab(viewModel, onOpenManga, onRead)
                 3 -> DownloadsContent(downloadsViewModel, onOpenDownloaded)
@@ -177,6 +183,7 @@ fun LibraryScreen(
                         scope.launch { pagerState.animateScrollToPage(0) }
                     },
                     onOpenDownloads = { scope.launch { pagerState.animateScrollToPage(3) } },
+                    onOpenManga = onOpenManga,
                 )
             }
         }
@@ -193,7 +200,9 @@ private fun LibraryTab(
     viewModel: LibraryViewModel,
     onOpenManga: (String) -> Unit,
     onRead: (String, String, Boolean) -> Unit,
+    onBackToSummary: () -> Unit = {},
 ) {
+    val openGroup by viewModel.openGroup.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selection by viewModel.selection.collectAsStateWithLifecycle()
     val updateProgress by viewModel.updateProgress.collectAsStateWithLifecycle()
@@ -206,6 +215,7 @@ private fun LibraryTab(
     var showMoreFilters by remember { mutableStateOf(false) }
     val selecting = selection != null
     BackHandler(enabled = selecting) { viewModel.endSelection() }
+    BackHandler(enabled = !selecting && openGroup != null) { onBackToSummary() }
 
     Box(Modifier.fillMaxSize()) {
         PullToRefreshBox(
@@ -225,6 +235,23 @@ private fun LibraryTab(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize().testTag(LIBRARY_GRID_TAG),
                 ) {
+                    // M7 §3: abierta desde el Resumen con un grupo; volver deja los filtros como estaban.
+                    openGroup?.let { group ->
+                        item(key = "group", span = { GridItemSpan(maxLineSpan) }) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.TextButton(onClick = onBackToSummary, modifier = Modifier.testTag(LIBRARY_GROUP_BACK_TAG)) {
+                                    Text("← Volver al Resumen")
+                                }
+                                Text(
+                                    group,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
                     item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
                         // M4.2 §3: el botón de MyAnimeList está en la barra superior (MainActivity); la búsqueda ocupa la fila.
                         val query by viewModel.query.collectAsStateWithLifecycle()

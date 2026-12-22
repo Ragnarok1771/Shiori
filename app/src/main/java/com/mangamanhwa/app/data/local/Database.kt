@@ -84,6 +84,8 @@ data class ChapterReadEntity(
     val mangaId: String,
     val readAt: Long,
     val sourceId: String? = null,
+    /** M7: se leyó desde una descarga (null = no se sabe: lo leído antes de M7). */
+    val offline: Boolean? = null,
 )
 
 /** Tiempo de lectura por día (día = días desde 1970 en la zona horaria local). */
@@ -144,6 +146,10 @@ interface HistoryDao {
     @Query("SELECT COUNT(*) FROM history WHERE mangaId = :mangaId")
     suspend fun countForManga(mangaId: String): Int
 
+    /** M7: la última vez que se abrió un capítulo de la obra (null: nunca). */
+    @Query("SELECT MAX(readAt) FROM history WHERE mangaId = :mangaId")
+    suspend fun lastReadAt(mangaId: String): Long?
+
     @Query("DELETE FROM history")
     suspend fun clear()
 
@@ -161,6 +167,9 @@ interface StatsDao {
 
     @Query("SELECT COUNT(*) FROM chapter_reads WHERE mangaId = :mangaId")
     suspend fun countReadsFor(mangaId: String): Int
+
+    @Query("SELECT * FROM chapter_reads WHERE mangaId = :mangaId")
+    suspend fun readsFor(mangaId: String): List<ChapterReadEntity>
 
     @Query("DELETE FROM chapter_reads WHERE mangaId = :mangaId")
     suspend fun deleteReadsFor(mangaId: String): Int
@@ -191,6 +200,10 @@ interface StatsDao {
 
     @Query("SELECT COUNT(*) FROM chapter_progress WHERE completed = 1")
     fun observeCompletedChapters(): Flow<Int>
+
+    /** Números de los capítulos de [workId] ya terminados en el lector (en cualquier fuente). */
+    @Query("SELECT p.chapterNumber FROM chapter_reads r JOIN chapter_progress p ON p.chapterId = r.chapterId WHERE r.mangaId = :workId")
+    suspend fun readNumbersFor(workId: String): List<String?>
 }
 
 @Dao
@@ -295,6 +308,9 @@ interface ProgressDao {
     @Query("SELECT * FROM chapter_progress WHERE mangaId = :mangaId AND completed = 1")
     suspend fun completedFor(mangaId: String): List<ChapterProgressEntity>
 
+    @Query("SELECT chapterId FROM chapter_progress WHERE completed = 1 AND chapterId IN (:ids)")
+    suspend fun completedIn(ids: List<String>): List<String>
+
     /** M3: el número de cada capítulo terminado, de todas las obras a la vez (no una consulta por tarjeta). */
     @Query("SELECT mangaId, chapterNumber FROM chapter_progress WHERE completed = 1")
     fun observeCompletedNumbers(): Flow<List<CompletedNumber>>
@@ -319,7 +335,7 @@ interface ProgressDao {
  * ([PreMigrationCopy]): hasta M4 la copia usaba un número propio que se quedó en 21, así que las migraciones de
  * M2 y M3 (22 a 25) se hicieron sin copia previa (siguieron protegidas por su transacción).
  */
-const val DATABASE_VERSION = 28
+const val DATABASE_VERSION = 29
 
 @Database(
     entities = [
@@ -359,6 +375,9 @@ const val DATABASE_VERSION = 28
         com.mangamanhwa.app.data.people.WorkPersonEntity::class,
         com.mangamanhwa.app.data.works.WorkTitleRefEntity::class,
         com.mangamanhwa.app.data.mal.MalHistoryEntity::class,
+        com.mangamanhwa.app.data.stats.ReadingTimeWorkEntity::class,
+        com.mangamanhwa.app.data.stats.ActivityEventEntity::class,
+        com.mangamanhwa.app.data.stats.ReadingGoalEntity::class,
     ],
     version = DATABASE_VERSION,
     exportSchema = false,
@@ -393,6 +412,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun coverDao(): com.mangamanhwa.app.data.covers.CoverDao
     abstract fun collectionDao(): com.mangamanhwa.app.data.collections.CollectionDao
     abstract fun malIdentifyDao(): com.mangamanhwa.app.data.mal.MalIdentifyDao
+    abstract fun activityDao(): com.mangamanhwa.app.data.stats.ActivityDao
 
     companion object {
         /** Todas las migraciones, de la v1 a la actual (la app y la recuperación de copias protegidas). */
@@ -405,6 +425,7 @@ abstract class AppDatabase : RoomDatabase() {
                 MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26,
                 MIGRATION_26_27,
                 MIGRATION_27_28,
+                MIGRATION_28_29,
             )
         }
 
@@ -508,6 +529,35 @@ abstract class AppDatabase : RoomDatabase() {
                         "`at` INTEGER NOT NULL, `kind` TEXT NOT NULL, `malId` INTEGER NOT NULL, `detail` TEXT NOT NULL)",
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_mal_history_workId` ON `mal_history` (`workId`)")
+            }
+        }
+
+        /**
+         * v29 (solo añade; M7): tiempo por obra y día, origen de los capítulos (relecturas, a mano, MyAnimeList, copias),
+         * obras terminadas, objetivos y si un capítulo se leyó desde una descarga. Todo empieza vacío: lo anterior no se
+         * reparte ni se inventa, y no se cambia ni se borra ningún dato.
+         */
+        val MIGRATION_28_29 = object : Migration(28, 29) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "chapter_reads", "offline", "INTEGER")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `reading_time_work` (`day` INTEGER NOT NULL, `mangaId` TEXT NOT NULL, " +
+                        "`millis` INTEGER NOT NULL, PRIMARY KEY(`day`, `mangaId`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_reading_time_work_mangaId` ON `reading_time_work` (`mangaId`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `activity_events` (`kind` TEXT NOT NULL, `mangaId` TEXT NOT NULL, `chapterId` TEXT NOT NULL, " +
+                        "`at` INTEGER NOT NULL, `offline` INTEGER, PRIMARY KEY(`kind`, `mangaId`, `chapterId`, `at`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_activity_events_mangaId` ON `activity_events` (`mangaId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_activity_events_chapterId` ON `activity_events` (`chapterId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_activity_events_at` ON `activity_events` (`at`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `reading_goals` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `type` TEXT NOT NULL, " +
+                        "`target` INTEGER NOT NULL, `period` TEXT NOT NULL, `startDay` INTEGER NOT NULL, `endDay` INTEGER, " +
+                        "`createdAt` INTEGER NOT NULL, `state` TEXT NOT NULL, `pauses` TEXT NOT NULL, `finishedAt` INTEGER, " +
+                        "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
             }
         }
 

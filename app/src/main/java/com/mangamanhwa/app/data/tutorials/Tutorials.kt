@@ -455,20 +455,102 @@ object Tutorials {
             go(LIBRARY)
         }
         topic(
-            "resumen", "Resumen", "Tu biblioteca en números y accesos a cada grupo",
-            revision = 2,
-            changes = "Cuenta también las obras valoradas, su media y las que están sin valorar.",
+            "resumen", "Resumen",
+            "Tu biblioteca y tu lectura en números, con accesos a cada grupo",
+            revision = 3,
+            changes = "Arriba eliges Resumen, Actividad u Objetivos. Nuevos: terminadas, con reseña, con marcadores, de dónde vienen tus capítulos, estado de publicación y tus notas; al volver de un grupo recuperas tus filtros.",
         ) {
-            p("Biblioteca › Resumen cuenta lo guardado en el teléfono, sin conexión. Cada obra cuenta una vez aunque la leas en varias fuentes o esté vinculada a MyAnimeList.")
+            p("Biblioteca › Resumen (icono de barras) cuenta lo guardado en el teléfono, sin conexión ni cuentas. Arriba eliges: Resumen (tu biblioteca), Actividad (lo que lees por periodos) u Objetivos (metas que tú creas).")
             steps(
-                "Tu biblioteca: capítulos por leer (y en cuántas obras), obras al día, obras sin dato (no se sabe su último capítulo; no cuentan como 0), lo descargado, con lo que ocupa, y las obras valoradas (con su media) y sin valorar (no cuentan en la media).",
-                "Capítulos leídos, tiempo leyendo, días leyendo, rachas y qué parte de lo que empiezas terminas.",
-                "Mapa de actividad del último año: toca un día para ver cuánto leíste.",
-                "Por estado, por formato y géneros favoritos: el formato es el mismo que el de las tarjetas.",
+                "Tu biblioteca: obras, terminadas, al día, capítulos por leer, obras sin dato (no se sabe su último capítulo; no cuentan como 0), lo descargado con lo que ocupa, obras valoradas (con su media) y sin valorar, con reseña y con marcadores.",
+                "Tu lectura: capítulos leídos, tiempo leyendo (con la media por día y por semana), días leyendo y rachas.",
+                "«De dónde vienen tus capítulos leídos»: en el lector, marcados a mano, traídos de MyAnimeList o de una copia de seguridad, más las relecturas y lo leído sin conexión.",
+                "Por estado de lectura, por estado de publicación, por formato, géneros favoritos y tus notas (cuántas obras tienen cada nota).",
             )
-            p("Toca un dato para ver esas obras: los pendientes, las valoradas o sin valorar, un estado, un formato o un género abren la Biblioteca con ese filtro puesto (quítalo con «Quitar filtros»); lo descargado abre Descargas.")
-            tip("Lo descargado no incluye la caché temporal de imágenes ni lo que está en cola o con error.")
+            p("Toca un dato para ver esas obras: abre la Biblioteca solo con ellas y arriba sale «← Volver al Resumen» con el nombre del grupo. Al volver (con ese botón, con Atrás o al pasar a Resumen) recuperas los filtros que tenías antes. Lo descargado abre Descargas.")
+            tip("Cada obra cuenta una vez aunque la leas en varias fuentes o esté vinculada a MyAnimeList. Lo descargado no incluye la caché temporal de imágenes ni lo que está en cola o con error.")
             image("resumen", "Resumen (obras de ejemplo).")
+            go(LIBRARY)
+        }
+        topic("estadisticas-periodos", "Actividad por periodos", "Hoy, esta semana, este mes, los últimos 30 días o las fechas que elijas") {
+            p("En Biblioteca › Resumen › Actividad eliges el periodo con las fichas de arriba: Hoy, Esta semana, Este mes, Este año, Últimos 7 días, Últimos 30 días, Todo o «Elegir fechas» (un calendario; no deja elegir días futuros).")
+            steps(
+                "Las cifras (capítulos, tiempo, días con lectura y obras leídas) son solo de ese periodo.",
+                "Debajo de cada cifra sale la diferencia con el periodo anterior equivalente, por ejemplo «+5 (+100 %)» o «igual».",
+                "Una línea explica con qué se compara: esta semana se compara con los mismos días de la semana pasada (de lunes al mismo día); este mes y este año, igual; los últimos 7 o 30 días y las fechas elegidas, con el mismo número de días justo antes; hoy, con el día de ayer entero.",
+            )
+            p("El porcentaje solo sale si antes hubo algo: de 0 a 5 se dice «+5», sin un «+∞ %». Si el periodo anterior es de antes de tu primer dato, no se compara («Sin datos de antes para comparar»): no se inventa un cero.")
+            tip("Las semanas empiezan en lunes y los días cambian a medianoche, con la hora de tu teléfono (también con el cambio de horario).")
+            go(LIBRARY)
+        }
+        topic("estadisticas-graficos", "Gráficos de actividad", "Barras por día, semana o mes, mapa de actividad y rachas") {
+            p("En Actividad, el gráfico enseña el periodo elegido en barras. Cambia entre Capítulos y Tiempo, y entre Día, Semana y Mes.")
+            steps(
+                "Toca una barra: debajo sale su valor exacto (por ejemplo «lun 14 dic: 3 capítulos · 25 min»).",
+                "Con muchas barras (más de 31) el gráfico se desliza de lado.",
+                "Más abajo, el mapa de actividad del último año: cuanto más intenso el color, más leíste; toca un día para ver sus capítulos, relecturas y tiempo.",
+                "Rachas: la actual (días seguidos hasta hoy o ayer) y la mejor.",
+            )
+            tip("TalkBack lee cada barra con su fecha y su valor. No hay animaciones decorativas: el gráfico se dibuja de una vez.")
+            image("estadisticas-actividad", "Actividad de los últimos 7 días con una barra elegida (obras de ejemplo).")
+            go(LIBRARY)
+        }
+        topic("estadisticas-clasificaciones", "Clasificaciones", "Qué obras, géneros y formatos lees más y valoras mejor") {
+            p("Al final de Actividad, para el periodo elegido: obras con más capítulos, obras con más tiempo, actividad más reciente, mejor valoradas, géneros más leídos, géneros mejor valorados y formatos más leídos.")
+            steps(
+                "Toca una obra para abrir su ficha.",
+                "Las mejor valoradas usan tu nota principal (la misma que la Biblioteca). Las obras sin valorar no cuentan, y se dice sobre cuántas obras valoradas se calcula.",
+                "Un género necesita al menos 2 obras valoradas para salir entre los mejor valorados (con 1 sola no sería una media); a su lado sale cuántas lleva.",
+            )
+            p("Solo cuentan las obras que siguen en tu Biblioteca.")
+            image("estadisticas-clasificaciones", "Clasificaciones (obras de ejemplo).")
+            go(LIBRARY)
+        }
+        topic("estadisticas-obra", "Estadísticas de una obra", "«Tus estadísticas» en la ficha") {
+            p("En la ficha, toca «Tus estadísticas» para desplegarla. Se calcula al abrirla, así que no retrasa la ficha.")
+            steps(
+                "Capítulos leídos (todos los que constan) y sin leer en la fuente que estás viendo.",
+                "Leídos en el lector y relecturas (solo si se sabe con certeza que lo volviste a leer).",
+                "Primera lectura y última vez que la abriste.",
+                "Tiempo leyendo, días con lectura y lo de los últimos 30 días.",
+            )
+            p("El tiempo por obra se apunta desde esta versión. Lo leído antes cuenta en el total del día pero no se reparte entre obras, porque no se guardó de qué obra era: no se inventa.")
+            image("estadisticas-obra", "«Tus estadísticas» desplegada (datos de ejemplo).")
+            go(LIBRARY)
+        }
+        topic("objetivos", "Objetivos de lectura", "Metas opcionales de capítulos, minutos, días u obras") {
+            p("En Biblioteca › Resumen › Objetivos creas metas tuyas. No hay ninguna puesta de serie, no hay avisos ni notificaciones y no pasa nada si no la cumples.")
+            steps(
+                "Toca «Nuevo objetivo». Elige qué contar: capítulos, minutos leyendo, días con lectura u obras terminadas.",
+                "Elige cuánto y cada cuánto: cada día, cada semana, cada mes, cada año o unas fechas concretas. Ponle nombre si quieres (si no, se le pone uno).",
+                "Cada objetivo dice cuánto llevas, cuánto falta, las fechas y los días que quedan, y los resultados de los periodos anteriores.",
+                "Editar cambia la meta y recalcula su historial. Pausar deja de contar desde mañana hasta que lo reanudes: lo de hoy sigue contando (los periodos pausados enteros no salen en el historial). Finalizar lo cierra hoy y lo pasa al historial; no se puede reanudar.",
+                "Eliminar pide confirmación y borra el objetivo y su historial; tus lecturas, tiempos y estadísticas no cambian.",
+            )
+            p("Un objetivo de días necesita un periodo de más de un día (no se puede pedir «3 días» en un solo día). Un objetivo de fechas concretas termina solo tras su último día.")
+            image("estadisticas-objetivos", "Dos objetivos en curso (datos de ejemplo).")
+            go(LIBRARY)
+        }
+        topic("estadisticas-interpretar", "Cómo leer tus estadísticas", "Qué cuenta como lectura y qué no") {
+            p("Las estadísticas solo cuentan lo que pasó en este teléfono, con estas reglas:")
+            steps(
+                "Un capítulo leído en el lector cuenta el día que lo leíste, una sola vez aunque lo abras varias veces o lo leas en otra fuente.",
+                "Marcarlo a mano cuenta como leído, pero no como actividad de ese día; también «Marcar como leído» en el lector si llegaste al final de un salto. Si después lo lees en el lector, ese día sí cuenta.",
+                "Lo que trae MyAnimeList (por ejemplo, importar 200 capítulos) cuenta como leído pero nunca como actividad de un día: no llena tu gráfico ni tus rachas.",
+                "Volver a leer un capítulo ya leído en el lector es una relectura: va aparte.",
+                "El tiempo se cuenta solo mientras lees y la pantalla está en uso (si la dejas quieta, deja de contar); una sesión que pasa de medianoche se reparte entre los dos días.",
+            )
+            p("Los datos de antes de esta versión se conservan tal cual: había un tiempo por día y los capítulos leídos con su hora. Lo que no se guardaba (de qué obra era el tiempo, qué capítulos marcaste a mano, qué obras terminaste) no se reconstruye ni se estima; por eso las obras terminadas no se comparan con periodos de antes de esta versión.")
+            tip("Nada de esto sale del teléfono: no se envía a MyAnimeList ni a ningún servidor.")
+            go(LIBRARY)
+        }
+        topic("estadisticas-copias", "Estadísticas y copias de seguridad", "Qué se guarda en la copia y qué pasa al restaurar") {
+            p("La copia de seguridad incluye tus capítulos leídos con su hora y si fue sin conexión, el tiempo por día y por obra, el origen de cada capítulo (a mano, MyAnimeList, relectura) y tus objetivos.")
+            steps(
+                "Restaurar dos veces la misma copia no duplica nada: cada capítulo, día y objetivo se junta con lo que ya tienes, quedándose con el valor mayor.",
+                "Una copia de una versión anterior se puede restaurar: lo que traiga cuenta como leído «desde una copia», no como actividad del día en que la restauras.",
+                "Quitar una obra de la Biblioteca borra sus datos de lectura; el tiempo total de cada día se conserva.",
+            )
             go(LIBRARY)
         }
         topic("valoracion-rapida", "Valoración rápida", "Una nota de 1 a 10 desde la ficha") {

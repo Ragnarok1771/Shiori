@@ -37,13 +37,17 @@ class MalPendingM61Test : MalTestBase() {
     /** Números cuyo envío MyAnimeList rechaza (500). */
     private val failing = ConcurrentHashMap.newKeySet<Int>()
     private var queued = 0
+    /** Sin ninguna conexión: también falla la lectura de tu lista. */
+    @Volatile private var listOffline = false
+    /** Mientras no se abra, la lectura de tu lista espera (una sincronización «en marcha»). */
+    @Volatile private var listGate: java.util.concurrent.CountDownLatch? = null
     /** Números que MyAnimeList ya no tiene (404). */
     private val gone = ConcurrentHashMap.newKeySet<Int>()
     /** Lo que pasa en Shiori mientras MyAnimeList recibe el envío de ese número. */
     private val duringSend = ConcurrentHashMap<Int, () -> Unit>()
 
     @Before fun fakeList() {
-        ((9650..9669) + (9670..9675) + (9693..9699)).forEach { byId[it] = node(it, "Obra inventada $it") }
+        ((9650..9669) + (9670..9679) + (9693..9699)).forEach { byId[it] = node(it, "Obra inventada $it") }
         onApi = { r ->
             val id = Regex("/v2/manga/(\\d+)/my_list_status").find(r.url.encodedPath)?.groupValues?.get(1)?.toInt()
             when {
@@ -54,6 +58,11 @@ class MalPendingM61Test : MalTestBase() {
                 id != null && r.method == "PATCH" && duringSend.containsKey(id) -> { duringSend.remove(id)!!.invoke(); remoteList[id] = "reading"; null }
                 id != null && r.method == "PATCH" -> { remoteList[id] = "reading"; null }
                 id != null && r.method == "DELETE" -> { remoteList.remove(id); null }
+                listOffline && r.url.encodedPath.endsWith("/users/@me/mangalist") -> throw java.net.UnknownHostException("sin conexión")
+                r.url.encodedPath.endsWith("/users/@me/mangalist") && listGate != null -> {
+                    listGate!!.await(10, java.util.concurrent.TimeUnit.SECONDS)
+                    null
+                }
                 r.url.encodedPath.endsWith("/users/@me/mangalist") -> respond(
                     r, 200,
                     "{\"data\":[" + remoteList.entries.joinToString(",") { (k, v) ->
@@ -397,6 +406,64 @@ class MalPendingM61Test : MalTestBase() {
         failing -= 9699
         s.pushPending()
         assertEquals(1, remoteList.count { it.key == 9699 })
+        s.autoSync = true
+    }
+
+    /**
+     * Auditoría de M6.1 (M7): sin ninguna conexión, «Sincronizar ahora» falla ya al leer tu lista. Lo que esperaba a que
+     * sincronizaras queda autorizado igual: tras cerrar y abrir Shiori se envía al volver la conexión, una sola vez y
+     * solo a esta cuenta. Lo vinculado después y lo que decides después mandan.
+     */
+    @Test fun anAuthorizedSyncWhoseFirstListReadFailsIsRetriedAfterRestart() = runBlocking {
+        val s = newSync(autoAdd = false)
+        s.autoSync = false
+        val a = add("md-m70a", "Obra m70a").also { s.link(it, entry(9676)) }
+        val b = add("md-m70b", "Obra m70b").also { s.link(it, entry(9677)) }
+        // Una obra seguida por otra cuenta, con cambios: nunca se toca.
+        val other = add("md-m70o", "Obra m70o")
+        db.malLinkDao().upsert(MalLinkEntity(other, 9678, "Obra inventada 9678", 0, System.currentTimeMillis(), account = 2, dirty = true))
+        listOffline = true
+        queued = 0
+        assertTrue("se dio por buena", runCatching { s.syncAll() }.isFailure)
+        assertEquals(0, patches.count { it.startsWith("PATCH") })
+        assertTrue("no se programó el reintento", queued > 0)
+        // Después de pulsar: vinculas otra (espera a la próxima vez) y dices «Esta no es mi obra» de b.
+        val c = add("md-m70c", "Obra m70c").also { s.link(it, entry(9679)) }
+        s.notMine(b)
+        // Cerrar y abrir Shiori; vuelve la conexión.
+        val again = restart(autoAdd = false)
+        again.afterAppStart()
+        listOffline = false
+        assertEquals(ListenableWorker.Result.success(), MalPushWorker.run(again, MalOptions(autoAdd = false), 0))
+        again.afterAppStart()
+        again.pushPending()
+        assertEquals("la autorizada no llegó o llegó dos veces", 1, sendsTo(9676))
+        assertEquals("se envió la que rechazaste después", 0, sendsTo(9677))
+        assertEquals("se envió la vinculada después de pulsar", 0, sendsTo(9679))
+        assertEquals("se tocó la de otra cuenta", 0, sendsTo(9678))
+        assertFalse(db.malLinkDao().get(a)!!.dirty)
+        again.refreshQueue()
+        assertEquals(1, again.state.value.waiting)
+        assertEquals(c, db.malLinkDao().get(c)!!.mangaId)
+        s.autoSync = true
+    }
+
+    /** M6.1 (sin prueba propia hasta M7): «Sincronizar ahora» pulsado durante otra sincronización se hace al acabar esa. */
+    @Test fun syncNowPressedDuringAnotherSyncRunsAfterIt() = runBlocking {
+        val s = newSync(autoAdd = false)
+        s.autoSync = false
+        add("md-m70d", "Obra m70d").also { s.link(it, entry(9665)) }
+        val gate = java.util.concurrent.CountDownLatch(1)
+        listGate = gate
+        s.syncNow(userAsked = false) // la de conectar la cuenta: no autoriza lo que espera
+        val start = System.currentTimeMillis()
+        while (!s.state.value.running && System.currentTimeMillis() - start < 5_000) delay(10)
+        assertTrue("no arrancó la primera", s.state.value.running)
+        s.syncNow() // la pulsas tú mientras tanto
+        listGate = null
+        gate.countDown()
+        while ((s.state.value.running || sendsTo(9665) == 0) && System.currentTimeMillis() - start < 10_000) delay(20)
+        assertEquals("se perdió la pulsación", 1, sendsTo(9665))
         s.autoSync = true
     }
 }

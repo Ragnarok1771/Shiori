@@ -233,14 +233,61 @@ class LibraryViewModel(
         ).copy(pending = PendingSummary.of(all), downloads = downloads, ratings = RatingSummary.of(all))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    // ---- M7: Resumen, Actividad y Objetivos ----
+
+    private val section = MutableStateFlow(StatsSection.SUMMARY)
+    val statsSection: StateFlow<StatsSection> = section.asStateFlow()
+    fun setStatsSection(s: StatsSection) { section.value = s }
+
+    private val periodChoice = MutableStateFlow(PeriodChoice())
+    fun setPeriod(choice: PeriodChoice) { periodChoice.value = choice }
+
+    /**
+     * M7 §3–6: actividad, periodos, gráficos y clasificaciones. Unas pocas consultas (ninguna por obra) y el cálculo
+     * entero fuera del hilo principal; solo mientras se mira el Resumen.
+     */
+    val activity: StateFlow<ActivityView?> = combine(
+        repository.observeActivity(),
+        items,
+        periodChoice,
+        com.mangamanhwa.app.data.Today.day,
+    ) { data, (all, _), choice, day -> buildActivityView(data, all, choice, day.date, day.zone) }
+        .flowOn(kotlinx.coroutines.Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val goals: StateFlow<List<com.mangamanhwa.app.data.stats.ReadingGoalEntity>?> = repository.observeGoals()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun saveGoal(goal: com.mangamanhwa.app.data.stats.ReadingGoalEntity) {
+        viewModelScope.launch { repository.saveGoal(goal) }
+    }
+
+    fun deleteGoal(id: String) {
+        viewModelScope.launch { repository.deleteGoal(id) }
+    }
+
+    /** M7 §3: el grupo abierto desde el Resumen y los filtros que había antes, para volver tal cual. */
+    private val groupReturn = MutableStateFlow<Pair<String, LibraryFilters>?>(null)
+    val openGroup: StateFlow<String?> = groupReturn.map { it?.first }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Vuelve del grupo: la Biblioteca recupera sus filtros de antes. */
+    fun closeGroup() {
+        groupReturn.value?.let { (_, before) -> filters.value = before }
+        groupReturn.value = null
+    }
+
     /** Abre la Biblioteca con solo ese grupo (desde el Resumen): sin búsqueda ni otros filtros. */
     fun showGroup(group: LibraryGroup) {
+        if (groupReturn.value == null) groupReturn.value = group.label to filters.value
+        else groupReturn.update { it?.copy(first = group.label) }
         filters.value = when (group) {
             is LibraryGroup.Status -> LibraryFilters(status = group.status)
             is LibraryGroup.Kind -> LibraryFilters(kind = group.kind)
             is LibraryGroup.Genre -> LibraryFilters(genres = setOf(group.genre))
             is LibraryGroup.Pending -> LibraryFilters(pending = group.pending)
             is LibraryGroup.Rating -> LibraryFilters(rating = group.rating)
+            is LibraryGroup.Pub -> LibraryFilters(pub = group.pub)
+            is LibraryGroup.Works -> LibraryFilters(only = group.ids, onlyLabel = group.label)
         }
     }
 

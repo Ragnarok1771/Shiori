@@ -63,11 +63,20 @@ data class PendingSummary(val chapters: Int = 0, val works: Int = 0, val upToDat
 
 /** Un grupo de obras al que se llega desde el Resumen (M3 §13). */
 sealed interface LibraryGroup {
-    data class Status(val status: ReadingStatus) : LibraryGroup
-    data class Kind(val kind: KindFilter) : LibraryGroup
-    data class Genre(val genre: String) : LibraryGroup
-    data class Pending(val pending: PendingFilter) : LibraryGroup
-    data class Rating(val rating: RatingFilter) : LibraryGroup
+    /** Lo que se lee arriba de la Biblioteca mientras se ve el grupo (M7). */
+    val label: String
+
+    data class Status(val status: ReadingStatus) : LibraryGroup { override val label get() = status.label }
+    data class Kind(val kind: KindFilter) : LibraryGroup { override val label get() = kind.label }
+    data class Genre(val genre: String) : LibraryGroup { override val label get() = genre }
+    data class Pending(val pending: PendingFilter) : LibraryGroup { override val label get() = pending.label }
+    data class Rating(val rating: RatingFilter) : LibraryGroup { override val label get() = rating.label }
+
+    /** M7: por estado real de publicación. */
+    data class Pub(val pub: com.mangamanhwa.app.data.calendar.PubStatus) : LibraryGroup { override val label get() = pub.label }
+
+    /** M7: unas obras concretas (con reseña, con marcadores…). */
+    data class Works(override val label: String, val ids: Set<String>) : LibraryGroup
 }
 
 /**

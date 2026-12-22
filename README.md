@@ -39,7 +39,8 @@ Lector y biblioteca de manga, manhwa y manhua para Android
 <td width="50%" valign="top">
 
 **📚 Biblioteca personal**<br>
-Cinco apartados arriba, cada uno con su icono (Biblioteca, Colecciones, Historial, Descargas y Resumen; mantén pulsado para ver su nombre). Cinco estados con su recuento, búsqueda también por títulos alternativos y alias, filtros combinables (estado, formato, publicación, pendientes, descargas, géneros y tu valoración), orden en los dos sentidos y vista en cuadrícula o lista con el estado de publicación, los capítulos por leer y los descargados.
+Cinco apartados arriba, cada uno con su icono (Biblioteca, Colecciones, Historial, Descargas y Resumen; mantén pulsado para ver su nombre). Cinco estados con su recuento, búsqueda también por títulos alternativos y alias, filtros combinables (estado, formato, publicación, pendientes, descargas, géneros y tu valoración), orden en los dos sentidos y vista en cuadrícula o lista con el estado de publicación, los capítulos por leer y los descargados.<br>
+**Estadísticas y objetivos** (Resumen): actividad por periodos comparada con el periodo anterior, gráficos con su valor exacto, rachas, clasificaciones, «Tus estadísticas» en cada ficha y objetivos opcionales sin avisos. Todo en el móvil.
 
 </td>
 <td width="50%" valign="top">
@@ -137,7 +138,7 @@ Las portadas no se pierden entre pantallas y puedes elegir otra sin cambiar de f
 <td valign="top">
 
 **🎓 Tutoriales completos**<br>
-146 temas en 12 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
+153 temas en 12 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
 
 </td>
 <td valign="top">
@@ -184,6 +185,13 @@ Se instala y se usa. Shiori no trae ni recomienda repositorios de extensiones: d
 <img src="docs/img/capturas/quitar-obra.webp" width="160" alt="Quitar una obra">
 
 <sub>Valoración avanzada · Reseña · Resumen · Quitar una obra conservando tus datos</sub>
+
+<img src="docs/img/capturas/estadisticas-actividad.webp" width="160" alt="Actividad de los últimos 7 días con una barra elegida">
+<img src="docs/img/capturas/estadisticas-clasificaciones.webp" width="160" alt="Clasificaciones de obras">
+<img src="docs/img/capturas/estadisticas-objetivos.webp" width="160" alt="Objetivos de lectura en curso">
+<img src="docs/img/capturas/estadisticas-obra.webp" width="160" alt="Tus estadísticas en la ficha">
+
+<sub>Actividad · Clasificaciones · Objetivos · «Tus estadísticas» en la ficha (datos de ejemplo)</sub>
 
 <img src="docs/img/capturas/colecciones.webp" width="160" alt="Colecciones">
 <img src="docs/img/capturas/coleccion-inteligente.webp" width="160" alt="Una colección inteligente">

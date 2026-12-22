@@ -197,8 +197,20 @@ implementa hasta que lo autorice el usuario.** Este documento no sustituye al do
     - M6.1 (v1.0.221, corrección): vinculaciones a mano que esperan a «Sincronizar ahora» con «Sincronizar sola»
       apagada, la última decisión manda, aislamiento de cuentas en los envíos y renovaciones, 403 sin cerrar la
       sesión y sincronizaciones fallidas del todo que no cuentan como hechas.
-    - M6 se cierra administrativamente tras verificar en el teléfono las correcciones de MyAnimeList. M7 sigue sin
-      autorizar.
+    - M6 se cierra administrativamente tras verificar en el teléfono las correcciones de MyAnimeList. M6.1 queda
+      aprobado funcionalmente con la auditoría que autoriza M7 (A1 comprobado en el teléfono: añadida una sola vez,
+      149 → 150). Siguen pendientes, documentadas, las comprobaciones de uso prolongado y contra el servicio real.
+22. **M7: estadísticas y objetivos de lectura** (v1.0.223): Biblioteca › Resumen con selector Resumen / Actividad /
+    Objetivos; periodos (hoy, semana, mes, año, últimos 7 y 30 días, todo, fechas elegidas) comparados con el periodo
+    anterior equivalente; barras por día, semana o mes con su valor exacto; mapa de actividad; rachas; clasificaciones
+    (obras, géneros, formatos; reglas de M3 para las notas); «Tus estadísticas» en la ficha (se calcula al
+    desplegarla); objetivos opcionales de capítulos, minutos, días u obras (ninguno por defecto, sin avisos). Registro
+    preciso del origen de cada capítulo (lector, a mano, MyAnimeList, copia, relectura, sin conexión) y del tiempo por
+    obra; una importación nunca cuenta como actividad. Base de datos v29 (una columna y tres tablas nuevas, migración
+    desde la v28 sin perder datos). Corrección de M6.1 incluida: lectura inicial de la lista de MyAnimeList después de
+    autorizar los envíos manuales. Tutoriales (153 temas). Ver `docs/m7-especificacion.md` (especificación y matriz),
+    `docs/m7-rendimiento.md` y `docs/m7-informe-plugins.md`.
+    - **Pendiente de verificar en el teléfono:** todo M7. M8 sigue sin autorizar.
 
 ### Comprobaciones pendientes de la etapa C (no se borran)
 

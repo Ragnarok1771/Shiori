@@ -2,6 +2,8 @@
 
 - **Sin cuentas obligatorias**, sin anuncios ni analíticas.
 - Tu biblioteca, progreso e historial se guardan **solo en el móvil** (y en las copias que hagas tú).
+- **Estadísticas y objetivos**: se calculan y guardan **solo en el móvil** (y en tus copias). No se envían a
+  MyAnimeList ni a ningún servidor, y no hay analíticas ni cuentas nuevas.
 - **MyAnimeList** (opcional): se conecta en el navegador; Shiori nunca ve tu contraseña. La sesión se
   guarda cifrada con Android Keystore y **no entra en ninguna copia de seguridad**.
 - **Consultas públicas**: para el estado de publicación se pregunta a MangaUpdates por el título de la
