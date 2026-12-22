@@ -449,7 +449,7 @@ internal fun CalendarPage(settings: Settings, repo: SettingsRepository) {
         title = "Consultar MangaUpdates",
         subtitle = "Catálogo público, sin cuenta: si la obra está en publicación, terminada, en hiatus o " +
             "cancelada, además de MyAnimeList (si está vinculada). Se guarda una semana y se consulta poco a poco. " +
-            "Si no coinciden, queda «Por confirmar: catálogos en desacuerdo». AniList no se consulta: sus condiciones exigen su autorización.",
+            "Si no coinciden, queda «Por confirmar: catálogos en desacuerdo». AniList no se consulta: sus condiciones no lo permiten en apps de seguimiento.",
         checked = t.catalogs,
         onChange = { scope.launch { repo.setCalendarCatalogs(it) } },
     )

@@ -376,7 +376,12 @@ class MalClient(
     }
 
     fun logout() {
-        prefs.edit().clear().apply()
+        // M6: solo la sesión; las preferencias de la sincronización que comparten el archivo (p. ej. «Sincronizar sola»)
+        // se conservan al caducar o revocarse la sesión.
+        prefs.edit().apply {
+            listOf(KEY_ACCESS, KEY_REFRESH, KEY_ACCESS_SEALED, KEY_REFRESH_SEALED, KEY_EXPIRES, KEY_USER, KEY_USER_ID,
+                KEY_LEGACY, KEY_PICTURE, KEY_VERIFIER, KEY_STATE).forEach(::remove)
+        }.apply()
         _account.value = null
     }
 
@@ -571,7 +576,8 @@ class MalClient(
         client.newCall(build(token)).execute().use { response ->
             if (response.code != 401) return@withContext readOrThrow(response, allowMissing)
         }
-        val fresh = refresh(force = true)
+        // M6: si otra petición ya la renovó mientras tanto, se usa esa (una sola renovación para varios 401 a la vez).
+        val fresh = refresh(force = true, stale = token)
         client.newCall(build(fresh)).execute().use { readOrThrow(it, allowMissing) }
     }
 
@@ -627,11 +633,12 @@ class MalClient(
         return refresh(force = false)
     }
 
-    private suspend fun refresh(force: Boolean): String = refreshLock.withLock {
+    private suspend fun refresh(force: Boolean, stale: String? = null): String = refreshLock.withLock {
         val current = readSealed(KEY_ACCESS_SEALED)
         if (!force && current != null && System.currentTimeMillis() < prefs.getLong(KEY_EXPIRES, 0) - 60_000) {
             return current
         }
+        if (force && stale != null && current != null && current != stale) return current
         val refreshToken = readSealed(KEY_REFRESH_SEALED)
             ?: throw IOException("No hay ninguna cuenta de MyAnimeList conectada.")
         val form = FormBody.Builder()
@@ -655,7 +662,10 @@ class MalClient(
         val request = Request.Builder().url(TOKEN_URL).post(form).build()
         client.newCall(request).execute().use { response ->
             val body = response.body.string()
-            if (response.code in 400..499) throw MalAuthException("MyAnimeList no aceptó la conexión (${response.code}).")
+            // 408 y 429 son esperas, no un permiso retirado: la sesión se conserva y se reintenta más tarde.
+            if (response.code in 400..499 && response.code != 408 && response.code != 429) {
+                throw MalAuthException("MyAnimeList no aceptó la conexión (${response.code}).")
+            }
             if (!response.isSuccessful) throw IOException("MyAnimeList no responde ahora mismo (error ${response.code}).")
             json.decodeFromString<MalToken>(body)
         }

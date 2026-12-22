@@ -73,6 +73,13 @@ class MalIdentifier(
     private val dao get() = db.malIdentifyDao()
     private val works get() = repository.works
     private val gate = Mutex()
+
+    /**
+     * M6 §4: cambiar los números de MyAnimeList de una obra (vincular, sustituir) y retirar uno antiguo en la reparación
+     * no se cruzan: la reparación comprueba que la vinculación vigente sigue igual y retira el antiguo sin que nadie la
+     * cambie entre medias. Nunca se pide [gate] dentro de este (el orden es siempre gate → refsLock).
+     */
+    internal val refsLock = Mutex()
     private val queryCache = LinkedHashMap<String, Pair<Long, List<MalEntry>>>()
 
     fun observe(workId: String) = dao.observe(workId)
@@ -280,17 +287,24 @@ class MalIdentifier(
                 continue
             }
             // La vinculación pudo cambiar mientras se pedía la ficha (desde la ficha de la obra): se deja para otra vez.
-            if (works.malRef(workId) != current) { repairPending = true; break }
-            forget(workId, old, keepLinked = current != null)
+            // M6 §4: se comprueba y se retira en un solo paso, sin que un cambio de vinculación se cuele entre los dos.
+            val unchanged = refsLock.withLock {
+                (works.malRef(workId) == current).also { if (it) forget(workId, old, keepLinked = current != null) }
+            }
+            if (!unchanged) { repairPending = true; break }
             changed++
         }
-        changed += retireTitles(workId, dao.get(workId)?.rejectedIds.orEmpty() - setOfNotNull(current))
-        if (current != null) {
-            val norms = meta?.let { m -> (listOf(m.title) + m.altTitleList).map(TitleQueries::norm).toSet() }.orEmpty()
-            val backed = db.workTitleRefDao().of(workId).mapTo(HashSet()) { it.norm }
-            val own = db.workTitleDao().of(workId).filter { it.kind == WorkTitleEntity.MAL && it.norm !in backed && it.norm in norms }
-            db.workTitleRefDao().upsertAll(own.map { WorkTitleRefEntity(workId, it.norm, MalIds.of(current), now()) })
-            changed += own.size
+        // M6 §4: lo demás, también solo si la vinculación sigue siendo la misma (en el mismo paso).
+        refsLock.withLock {
+            if (works.malRef(workId) != current) { repairPending = true; return changed }
+            changed += retireTitles(workId, dao.get(workId)?.rejectedIds.orEmpty() - setOfNotNull(current))
+            if (current != null) {
+                val norms = meta?.let { m -> (listOf(m.title) + m.altTitleList).map(TitleQueries::norm).toSet() }.orEmpty()
+                val backed = db.workTitleRefDao().of(workId).mapTo(HashSet()) { it.norm }
+                val own = db.workTitleDao().of(workId).filter { it.kind == WorkTitleEntity.MAL && it.norm !in backed && it.norm in norms }
+                db.workTitleRefDao().upsertAll(own.map { WorkTitleRefEntity(workId, it.norm, MalIds.of(current), now()) })
+                changed += own.size
+            }
         }
         return changed
     }
@@ -353,10 +367,11 @@ class MalIdentifier(
     /**
      * Identifica [workId] (una obra de la Biblioteca). [force]: buscar aunque ya se buscara hace poco con los
      * mismos títulos («Volver a buscar coincidencias», la revisión de vinculaciones); tiene más consultas por
-     * intento. Una obra que ya tiene su número de MyAnimeList no se toca nunca.
+     * intento. Una obra que ya tiene su número de MyAnimeList no se toca nunca. [autoLink] = false (búsqueda manual): una
+     * coincidencia segura queda como propuesta para confirmar, sin vincular.
      */
-    suspend fun identify(workId: String, force: Boolean = false, fetchDetails: Boolean = true): Outcome =
-        identifyLocked(workId, force, fetchDetails).also { o ->
+    suspend fun identify(workId: String, force: Boolean = false, fetchDetails: Boolean = true, autoLink: Boolean = true): Outcome =
+        identifyLocked(workId, force, fetchDetails, autoLink).also { o ->
             // M4.4 §10: solo lo que de verdad se buscó (no lo guardado ni lo ya vinculado).
             if (!o.cached && !o.alreadyLinked) {
                 val ids = o.verdict?.candidates.orEmpty().take(8).joinToString(", ") { "${it.entry.id} (${it.score})" }
@@ -373,7 +388,19 @@ class MalIdentifier(
             .onFailure { if (it is CancellationException) throw it }
     }
 
-    private suspend fun identifyLocked(workId: String, force: Boolean, fetchDetails: Boolean): Outcome = gate.withLock {
+    /**
+     * M6-1 §3.1: obras cuya búsqueda manual está abierta. Mientras lo estén, ninguna identificación (al abrir la ficha, la
+     * revisión, otra fuente) vincula sola: lo seguro queda como propuesta y decide el usuario.
+     */
+    private val manualHold = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    fun holdManual(workId: String) { manualHold.merge(workId, 1, Int::plus) }
+
+    fun releaseManual(workId: String) { manualHold.computeIfPresent(workId) { _, n -> (n - 1).takeIf { it > 0 } } }
+
+    fun isHeld(workId: String): Boolean = manualHold.containsKey(workId)
+
+    private suspend fun identifyLocked(workId: String, force: Boolean, fetchDetails: Boolean, autoLink: Boolean): Outcome = gate.withLock {
         works.malRef(workId)?.let { return@withLock Outcome(IdStatus.LINKED, alreadyLinked = true, message = "Ya estaba vinculada.") }
         val gatherNotes = mutableListOf<String>()
         val g = gather(workId, fetchDetails, gatherNotes, allLinked = force) ?: return@withLock Outcome(IdStatus.ERROR, message = "No está en la Biblioteca.")
@@ -444,6 +471,19 @@ class MalIdentifier(
         val queried = run.queried.joinToString("\n")
         val rejected = previous?.rejected.orEmpty()
         val record: MalIdentifyEntity = when {
+            // M6: en la búsqueda manual, un número que ya es de otra obra se sigue explicando como conflicto.
+            verdict.confidence == IdConfidence.HIGH && (!autoLink || isHeld(workId)) &&
+                works.workIdOf(MalIds.of(verdict.best!!.entry.id)).let { it != null && it != workId } -> {
+                val entry = verdict.best!!.entry
+                val conflict = conflictMessage(entry)
+                MalIdentifyEntity(workId, IdStatus.CONFLICT.name, entry.id, entry.title, entry.id.toString(), conflict, finalKey, at, rejected, ENGINE, queried, diagnosticBase(conflict, emptyList()).encode())
+            }
+            verdict.confidence == IdConfidence.HIGH && (!autoLink || isHeld(workId)) -> MalIdentifyEntity(
+                workId, IdStatus.TO_CONFIRM.name, verdict.best!!.entry.id, verdict.best.entry.title,
+                verdict.candidates.take(MAX_CANDIDATES).joinToString("|") { it.entry.id.toString() },
+                "Coincidencia muy probable (confírmala tú): ${verdict.reason}", finalKey, at, rejected,
+                ENGINE, queried, diagnosticBase(verdict.reason, emptyList()).encode(),
+            )
             verdict.confidence == IdConfidence.HIGH -> {
                 val entry = verdict.best!!.entry
                 val conflict = link(workId, entry, prefer = false)
@@ -880,7 +920,7 @@ class MalIdentifier(
      * guarda nada: ni títulos ni autores de la candidata).
      */
     private suspend fun link(workId: String, entry: MalEntry, prefer: Boolean): String? {
-        if (!works.attach(workId, MalIds.of(entry.id), prefer = prefer)) return conflictMessage(entry)
+        if (!refsLock.withLock { works.attach(workId, MalIds.of(entry.id), prefer = prefer) }) return conflictMessage(entry)
         rememberTitles(workId, listOf(entry.title) + entry.altTitles, WorkTitleEntity.MAL, MalIds.of(entry.id))
         rememberPeople(workId, entry)
         runCatching { repository.malMeta.get(entry.id) }.onFailure { if (it is CancellationException) throw it }

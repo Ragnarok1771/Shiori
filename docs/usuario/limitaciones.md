@@ -4,7 +4,7 @@
   consulta todavía (la marca «Confirmada» queda para cuando lo haya).
 - Si una fuente no da la fecha de sus capítulos y ninguna fuente vinculada en español la da, la obra
   queda en «Sin día fijo» hasta tener publicaciones nuevas.
-- AniList no se consulta (sus condiciones exigen autorización para apps de listas o seguimiento).
+- AniList no se consulta ni se puede conectar: sus condiciones de uso no permiten usar su servicio (ni los datos de cuentas ni los de obras) en apps de listas o seguimiento como Shiori, y desde agosto de 2026 ya no prevén autorizarlo a petición. Ver `docs/m6-viabilidad-anilist.md`.
 - MangaUpdates solo se usa con una identidad suficiente (mismo título y formato, y a ser posible
   autor); si hay varias obras con el mismo título, no se elige ninguna.
 - Las extensiones dependen de webs de terceros que pueden cambiar o caer sin aviso.

@@ -61,6 +61,12 @@ abstract class MalTestBase {
     protected var onSearch: (() -> Unit)? = null
     /** Después de apuntar cada cambio enviado a la lista de MyAnimeList (método y ruta). */
     protected var onPatch: ((String) -> Unit)? = null
+    /** M6-1: al pedir la ficha de un número de MyAnimeList (para provocar cambios a mitad de una operación). */
+    protected var onDetails: ((Int) -> Unit)? = null
+    /** M6: responde a la renovación de la sesión (null = 503). */
+    protected var onToken: ((okhttp3.Request) -> Response)? = null
+    /** M6: si devuelve algo, es la respuesta de la API de MyAnimeList (p. ej. 401 a una llave vieja). */
+    protected var onApi: ((okhttp3.Request) -> Response?)? = null
     protected var searchCode = 200
     protected val mdByTitle = HashMap<String, String>()
     protected val mdById = HashMap<String, String>()
@@ -80,6 +86,9 @@ abstract class MalTestBase {
         val request = chain.request()
         val url = request.url
         val path = url.encodedPath
+        // M6: renovación de la sesión y respuestas de la API con la llave (pruebas de credenciales).
+        if (path.endsWith("/oauth2/token")) return@addInterceptor onToken?.invoke(request) ?: respond(request, 503)
+        if (url.host == "api.myanimelist.net") onApi?.invoke(request)?.let { return@addInterceptor it }
         if (url.host == "mu.test") {
             return@addInterceptor when {
                 path.endsWith("/series/search") -> {
@@ -119,7 +128,10 @@ abstract class MalTestBase {
                 onSearch?.invoke()
                 searchByQuery[offset?.let { "$q@$it" } ?: q] ?: """{"data":[]}"""
             }
-            Regex(".*/v2/manga/(\\d+)$").matches(path) -> byId[url.pathSegments.last().toInt()] ?: return@addInterceptor respond(request, 404, "{}")
+            Regex(".*/v2/manga/(\\d+)$").matches(path) -> {
+                onDetails?.invoke(url.pathSegments.last().toInt())
+                byId[url.pathSegments.last().toInt()] ?: return@addInterceptor respond(request, 404, "{}")
+            }
             else -> return@addInterceptor respond(request, 503)
         }
         respond(request, 200, body)

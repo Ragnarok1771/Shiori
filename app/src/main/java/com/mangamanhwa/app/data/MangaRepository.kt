@@ -191,7 +191,7 @@ class MangaRepository(
 
     /**
      * Catálogo público de MangaUpdates (cierre de M1.1 §5); null = no se consulta (pruebas sin él). La app
-     * lo da con su cliente de red. AniList no se consulta (sus condiciones exigen autorización: ver
+     * lo da con su cliente de red. AniList no se consulta (sus condiciones no lo permiten en apps de seguimiento: ver
      * data/meta/Catalogs.kt).
      */
     @Volatile var mangaUpdates: com.mangamanhwa.app.data.meta.MangaUpdatesApi? = null

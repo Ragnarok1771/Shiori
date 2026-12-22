@@ -24,6 +24,7 @@ import com.mangamanhwa.app.data.works.SearchOutcome
 import com.mangamanhwa.app.data.works.SourceCheckEntity
 import com.mangamanhwa.app.data.mal.MalLinkEntity
 import com.mangamanhwa.app.data.mal.MalSync
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -733,6 +734,7 @@ class DetailViewModel(
         val fallback = state.value.manga?.title.orEmpty()
         remote.update { it.copy(malSearching = true, malError = null) }
         viewModelScope.launch {
+            holdMal(true)
             val shown = state.value.manga?.let { listOf(it.title) + it.altTitles }.orEmpty()
             val chips = runCatching { sync.titleChips(mangaId, shown) }.getOrDefault(emptyList())
             remote.update { it.copy(malChips = chips) }
@@ -796,8 +798,8 @@ class DetailViewModel(
 
     /**
      * «Volver a buscar coincidencias»: busca ya en MyAnimeList con todos los títulos conocidos de la obra (aunque
-     * se buscara hace poco). Si la coincidencia es fiable queda vinculada; si hay dudas se muestran las
-     * candidatas para elegir. Nada se añade a tu lista por buscar.
+     * se buscara hace poco) y muestra las candidatas para elegir. M6-1: nunca vincula sola, ni con una
+     * coincidencia segura; nada se añade a tu lista por buscar.
      */
     fun malResearch() {
         val sync = mal ?: return
@@ -808,7 +810,7 @@ class DetailViewModel(
                     val failed = r.status.unfinished && r.status != com.mangamanhwa.app.data.mal.IdStatus.INCOMPLETE
                     val notice = when (r.status) {
                         com.mangamanhwa.app.data.mal.IdStatus.LINKED -> if (r.alreadyLinked) "La obra ya estaba vinculada." else "Coincidencia encontrada y vinculada: ${r.message}"
-                        com.mangamanhwa.app.data.mal.IdStatus.TO_CONFIRM -> "Coincidencia probable: confírmala o elige otra de la lista (${r.message})"
+                        com.mangamanhwa.app.data.mal.IdStatus.TO_CONFIRM -> "Elige la correcta de la lista y confírmala; nada se vincula sin tu confirmación. ${r.message}"
                         com.mangamanhwa.app.data.mal.IdStatus.MULTIPLE -> "Varias coincidencias posibles: elige la correcta de la lista (${r.message})"
                         com.mangamanhwa.app.data.mal.IdStatus.NOT_FOUND -> "Sin coincidencias con ningún título conocido. ${r.message} Puede que aún no esté en MyAnimeList: se volverá a mirar más adelante. También puedes buscar a mano por título, número o enlace."
                         com.mangamanhwa.app.data.mal.IdStatus.INCOMPLETE -> "${r.message} Vuelve a tocar «Volver a buscar coincidencias» para seguir."
@@ -1440,7 +1442,33 @@ class DetailViewModel(
         }
     }
 
-    fun malDismiss() = remote.update { it.copy(malResults = null, malError = null, malSearching = false, malNotice = null) }
+    fun malDismiss() {
+        remote.update { it.copy(malResults = null, malError = null, malSearching = false, malNotice = null) }
+        viewModelScope.launch { holdMal(false) }
+    }
+
+    /** M6-1 §3.1: con la búsqueda manual abierta, ninguna identificación automática vincula esta obra por ti. */
+    /** La obra retenida (null = ninguna). Poner y quitar van en orden (holdLock): nunca queda puesta sin querer. */
+    private var malHeld: String? = null
+    private val holdLock = kotlinx.coroutines.sync.Mutex()
+
+    private suspend fun holdMal(on: Boolean) {
+        val sync = mal ?: return
+        holdLock.withLock {
+            if ((malHeld != null) == on) return
+            if (on) malHeld = runCatching { sync.holdManual(mangaId) }.getOrNull()
+            else malHeld?.let { sync.releaseManual(it) }.also { malHeld = null }
+        }
+    }
+
+    /** El diálogo de búsqueda se cerró por cualquier vía (elegir, confirmar, girar la pantalla): se suelta la retención. */
+    fun malReleaseHold() { viewModelScope.launch { holdMal(false) } }
+
+    override fun onCleared() {
+        // Solo memoria: se suelta sin corrutinas (viewModelScope ya está cancelado).
+        malHeld?.let { id -> mal?.releaseManual(id) }
+        super.onCleared()
+    }
 
     fun setStatus(status: ReadingStatus) {
         val manga = state.value.manga ?: return

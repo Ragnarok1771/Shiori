@@ -9,7 +9,12 @@ lista de MyAnimeList.
 - **Vincular** una obra de Shiori es saber cuál es su entrada de MyAnimeList (su número). Queda en
   la tabla `mal_links` y no cambia nada en tu lista.
 - **Añadir** es crear esa entrada en tu lista de MyAnimeList (con un estado). Solo ocurre si la
-  preferencia «Añadir obras nuevas a tu lista» está encendida, o si vinculas o confirmas la obra a mano.
+  preferencia «Añadir obras nuevas a tu lista» está encendida, o si vinculas o confirmas la obra a mano
+  con «Sincronizar sola» activada (M6: desactivada, la vinculación queda pendiente en Shiori hasta «Sincronizar ahora»).
+- **Buscar a mano** («Buscar coincidencias», «Volver a buscar coincidencias») nunca vincula sola, aunque la
+  coincidencia sea segura: queda como propuesta hasta que eliges un resultado y confirmas. Mientras la búsqueda de
+  una obra está abierta, la identificación automática de fondo y la revisión no la vinculan. Solo «Vincular
+  automáticamente» vincula sola lo seguro.
 - En la ficha, una obra vinculada que aún no consta en tu lista lo indica: «vinculada (no consta aún
   en tu lista)».
 
@@ -65,7 +70,18 @@ capítulo N», nunca como «+1».
 
 - Un fallo con una obra no detiene las demás.
 - Sin internet o con MyAnimeList caído: la obra queda pendiente (ver arriba).
-- Sesión caducada: se renueva sola; si no se puede, hay que volver a conectar la cuenta.
+- Sesión caducada: se renueva sola, una sola vez aunque haya varias peticiones a la vez. Sin internet, con
+  un error del servidor o si MyAnimeList pide esperar, la sesión se conserva y se reintenta más tarde.
+- Solo si MyAnimeList rechaza la renovación (sesión demasiado antigua o permiso retirado desde tu cuenta)
+  hay que volver a conectar la cuenta. La Biblioteca, el progreso, las vinculaciones y los cambios
+  pendientes se conservan y se envían al reconectar la misma cuenta.
+- Una sincronización que falla (toda o en parte) lo dice: no se muestra como hecha, no cuenta como
+  «última sincronización» y lo no enviado sigue pendiente.
+- Los mensajes, errores y diagnósticos nunca incluyen las llaves de la sesión.
+- Si la sesión se cierra o cambia la cuenta durante una sincronización, se detiene ahí: lo que faltaba queda pendiente.
+- Que la sesión caduque o se revoque no cambia «Sincronizar sola» ni las demás preferencias.
+- Una obra que vinculas a mano se añade a tu lista al sincronizar aunque «Añadir obras nuevas» esté desactivado (lo
+  elegiste tú); se recuerda hasta que llega, aunque el envío falle o «Sincronizar sola» esté apagada.
 - Ningún error borra datos de Shiori ni de MyAnimeList.
 
 ## Conflictos

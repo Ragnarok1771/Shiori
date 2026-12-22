@@ -184,7 +184,18 @@ implementa hasta que lo autorice el usuario.** Este documento no sustituye al do
     reescribe datos sin cambios. Sin cambios en la base de datos (v28). Tutoriales (146 temas). Ver
     `docs/documento-maestro.md` (M5.1), `docs/m5.1-matriz-cumplimiento.md` y `docs/m5.1-rendimiento.md`.
     - **Pendiente de verificar en el teléfono:** todo M5.1, sobre todo la nueva «Medición de apertura».
-    - Trabajo detenido aquí: **M6 no empieza sin autorización expresa**.
+21. **M6: AniList y corrección de la búsqueda manual de MyAnimeList** (autorizado con el cierre de M5.1):
+    - **M6 — Evaluación de viabilidad completada. Integración de AniList descartada por las condiciones actuales del proveedor.** La cláusula 5 prohíbe su API en apps de seguimiento y ya no prevé
+      autorizaciones (`docs/m6-viabilidad-anilist.md`). Solo se reconsidera con una nueva petición expresa si cambian
+      sus condiciones. No hay proveedor sustituto.
+    - Búsqueda manual de MyAnimeList sin vinculaciones solas, con el ajuste «Sincronizar sola» respetado al
+      confirmar.
+    - «Descubrimiento inteligente» de Inicio aclarado: se mantiene.
+    - Sesión de MyAnimeList: renovación única con peticiones simultáneas, errores temporales que no cierran la
+      sesión y sincronizaciones fallidas que no se muestran como hechas.
+    - «Comprobar vinculaciones»: limpieza interna protegida frente a cambios simultáneos y textos más claros.
+    - M6 se cierra administrativamente tras verificar en el teléfono las correcciones de MyAnimeList. M7 sigue sin
+      autorizar.
 
 ### Comprobaciones pendientes de la etapa C (no se borran)
 
@@ -373,8 +384,9 @@ Limitaciones que quedan: ver `docs/auditoria-v1.0.62.md`.
 
 - Valoraciones propias de las obras.
 - Colecciones (agrupar obras a gusto del usuario).
-- Descubrimiento inteligente (recomendaciones a partir de lo leído): hecho en M5 como pestaña Descubrir y
-  **descartado en M5.1 por decisión expresa del usuario**; no vuelve sin una nueva solicitud.
+- Pestaña Descubrir (recomendaciones locales a partir de lo leído): hecha en M5 y **descartada en M5.1 por decisión
+  expresa del usuario**; no vuelve sin una nueva solicitud. No confundir con la sección «Descubrimiento inteligente»
+  de Inicio (Para ti, Gemas ocultas, Recién llegadas, Sorpréndeme), que existe desde antes y **se mantiene**.
 - AniList como alternativa o complemento de MyAnimeList.
 
 ### Estadísticas y objetivos
