@@ -23,7 +23,8 @@ requisitos no se reducen por los límites de uso; si algo queda pendiente o bloq
 | M2 | Lector avanzado (con el cierre funcional de M1.2 y su complemento) | **Implementado** (pendiente de comprobar en el móvil; `docs/m2-lector-avanzado.md`, matriz en `docs/m2-matriz-pruebas.md`) |
 | M3 | Biblioteca avanzada, valoraciones y reseñas (con las correcciones iniciales de M2) | **Implementado** (pendiente de comprobar en el móvil; `docs/m3-biblioteca-avanzada.md`, matriz en `docs/m3-matriz-pruebas.md`) |
 | M4 | Colecciones manuales e inteligentes, portadas, estado de publicación, autores (complementos C1–C9 y auditoría previa al cierre) | **Implementado** (pendiente de comprobar en el móvil; `docs/m4-colecciones-portadas-y-publicacion.md`, matriz en `docs/m4-matriz-cumplimiento.md`, guía en `docs/m4-checklist-telefono.md`) |
-| M5 | Inicio, Explorar y Descubrir (con el cierre de M4.4) | **Implementado** (pendiente de comprobar en el móvil; matriz en `docs/m5-matriz-cumplimiento.md`, rendimiento en `docs/m5-rendimiento.md`) |
+| M5 | Inicio, Explorar y Descubrir (con el cierre de M4.4) | **Implementado** (pendiente de comprobar en el móvil; matriz en `docs/m5-matriz-cumplimiento.md`, rendimiento en `docs/m5-rendimiento.md`). Descubrir, retirado en M5.1 |
+| M5.1 | Corrección de M5: retirar Descubrir, cinco pestañas, iconos en la Biblioteca, panel MyAnimeList con tres operaciones y apertura de fichas | **Implementado** (pendiente de comprobar en el móvil; matriz en `docs/m5.1-matriz-cumplimiento.md`, rendimiento en `docs/m5.1-rendimiento.md`) |
 | M6 | AniList | Sin autorizar |
 | M7 | Estadísticas y objetivos | Sin autorizar |
 | M8 | Calendario y notificaciones avanzadas (lo que no entra en M1.1) | Sin autorizar |
@@ -565,12 +566,46 @@ depende de títulos concretos ni de la biblioteca del usuario; las pruebas usan 
 - **Comprobaciones reales de M4.4 pendientes** (sin provocar vinculaciones incorrectas ni tocar obras importantes):
   propuestas que se quedan, sincronización inmediata tras vincular y limpieza completa de metadatos heredados.
 
+## M5.1 — Corrección de M5
+
+**Estado:** implementado y probado automáticamente; **pendiente de verificar en el teléfono**. Base de datos sin
+cambios (v28) y sin migraciones destructivas; las copias de la v1.0.214 se siguen restaurando (los ajustes de
+Descubrir que traigan se ignoran). Matriz: `docs/m5.1-matriz-cumplimiento.md`; rendimiento: `docs/m5.1-rendimiento.md`;
+plugins: `docs/m5.1-informe-plugins.md`.
+
+- **Descubrir queda descartado por decisión expresa del usuario. No debe trasladarse a una fase posterior ni volver
+  a implementarse sin una nueva solicitud.** Se retiraron la pestaña, su pantalla y rutas, el motor de
+  recomendaciones, «Tus gustos», «No me interesa»/«Deshacer», «Otras recomendaciones», sus preferencias (las que
+  quedaban en el móvil se borran una vez), sus consultas, los accesos de Inicio, su visualización, sus tutoriales
+  y sus recursos. Lo compartido con otras pantallas (búsqueda de MangaDex, visualización de Explorar) se conserva.
+- **Cinco pestañas abajo**, en el orden Inicio, Biblioteca, Explorar, Calendario y Ajustes, con las proporciones de
+  antes de M5; quien dejó la app en Descubrir vuelve a Inicio.
+- **Biblioteca con iconos arriba** (libro, carpeta, reloj, flecha de descarga y barras escalonadas), del mismo ancho,
+  el tercero centrado, sin desplazamiento, iconos de 24 dp y zonas táctiles de al menos 48 dp; el elegido en el color
+  de acento con su indicador; nombre al mantener pulsado y en TalkBack, con el estado de seleccionado; se mantiene el
+  deslizamiento entre apartados.
+- **Panel MyAnimeList con tres operaciones independientes**, más compacto: «N obras · N vinculadas · N pendientes» y,
+  para cada operación, su título con recuento, «▸ Más detalles» plegado y su botón. **Vincular automáticamente** usa
+  el motor de siempre y solo vincula lo seguro. **Buscar coincidencias** › «Revisar pendientes» lista las obras sin
+  vincular con su motivo (Sin coincidencias, Información insuficiente, Coincidencia probable, Búsqueda incompleta,
+  Conflicto de vinculación, Pendiente de revisión) y abre la búsqueda manual de la ficha (título, alternativos,
+  texto libre, número o enlace), que ahora pide confirmación con la obra a la vista y «Abrir en MyAnimeList» antes de
+  vincular. **Comprobar vinculaciones** nunca cambia números, quita obras ni toca la lista remota. Abrir la lista de
+  pendientes no consulta MyAnimeList.
+- **Apertura de fichas:** la medición separa lista local leída, lista preparada, ficha con lista, primera fila
+  compuesta, primera fila visible (o «por debajo de la pantalla») y el origen de la portada; el capítulo actual no se
+  busca al abrir. Los datos de la fuente que no cambian ya no se vuelven a escribir al abrir (provocaban que la
+  Biblioteca de debajo se recalculara durante la subida). En pruebas simuladas no se reproduce el retraso del teléfono
+  por el tamaño de la lista (10 a 2000 capítulos); la explicación más probable de los 930 ms es que la primera fila
+  quedaba por debajo de la cabecera y se dibujaba al desplazar. Pendiente de confirmar con la nueva medición en el
+  teléfono.
+
 ## M10 — Bienvenida y centro de tutoriales (adelantado en la revisión de la v1.0.89)
 
 **Estado:** hecho para todas las funciones actuales (detalle en `docs/revision-v1.0.89.md` §6):
 bienvenida de primera instalación, acceso desde Inicio y Ajustes, 114 temas en 12 categorías (107 en la v1.0.89; 3 de Descargas en M1.2; 4 de borrado y recuperación en su cierre),
 búsqueda, progreso, capturas reales y funcionamiento sin conexión. **Tarea futura:** mantener y
-ampliar los tutoriales a la vez que cada función nueva (AniList, Descubrir, valoraciones, colecciones,
+ampliar los tutoriales a la vez que cada función nueva (AniList, valoraciones, colecciones,
 estadísticas… cuando se aprueben e implementen), sin describir nada que no exista.
 
 Requisitos registrados originalmente:
@@ -586,7 +621,7 @@ Requisitos registrados originalmente:
   navegación; terminar capítulos; precarga y recuperación de errores; descargas manuales y automáticas;
   lectura sin conexión; MyAnimeList; Calendario y notificaciones; copias de seguridad y restauración;
   personalización; diagnóstico y solución de problemas; actualizaciones de Shiori. Más adelante:
-  AniList, Descubrir, valoraciones, colecciones, estadísticas y lo demás que se apruebe.
+  AniList, valoraciones, colecciones, estadísticas y lo demás que se apruebe (Descubrir se descartó en M5.1).
 - Capturas reales, pasos uno a uno y accesos directos a las pantallas cuando se pueda. Funciona sin
   conexión. Se actualiza junto con las funciones.
 - No se hace durante M1: se desarrolla poco a poco cuando se autorice.

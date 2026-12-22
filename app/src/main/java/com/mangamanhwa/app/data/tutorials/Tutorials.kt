@@ -302,6 +302,7 @@ object Tutorials {
                 "Flecha hacia abajo con una línea: Descargas.",
                 "Barras de menor a mayor: Resumen, tus estadísticas.",
             )
+            image("biblioteca", "Los cinco iconos de arriba de la Biblioteca; el abierto, en el color de acento (obras de ejemplo).")
             p("Mantén pulsado un icono para ver su nombre; el lector de pantalla también lo dice. El apartado abierto se marca con el color de acento y la línea de debajo. También puedes deslizar a izquierda o derecha para cambiar de apartado.")
             go(LIBRARY)
         }
@@ -989,6 +990,7 @@ object Tutorials {
                 "Conflicto de vinculación: su número ya es de otra obra.",
                 "Pendiente de revisión: todavía no se ha buscado.",
             )
+            image("mal-pendientes", "Obras pendientes, cada una con su motivo (obras de ejemplo).")
             p("Toca una obra: se abre su ficha con «Vincular con MyAnimeList» ya abierto. Busca por sus títulos conocidos (internacional, original, en español o alternativos: tócalos), escribe otro texto, o elige «Número» o «Enlace» para pegar el número o el enlace de su página de MyAnimeList.")
             p("Al tocar un resultado, nada se vincula todavía: se abre «¿Vincular con esta obra?» con su portada, títulos, capítulos y número, y «Abrir en MyAnimeList» para comprobarla. Solo «Vincular» la vincula. Entonces sale de la lista y las cifras del panel se actualizan.")
             p("La lista usa lo que guardó la última búsqueda de cada obra: mirarla no consulta MyAnimeList. Una obra que no esté en MyAnimeList puede quedarse sin vincular para siempre: no se te vuelve a avisar ni se busca una y otra vez.")
