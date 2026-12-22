@@ -21,15 +21,20 @@ class MalPushWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
     override suspend fun doWork(): Result {
         val container = applicationContext.appContainer
-        if (!container.settings.current().mal.pushOnReconnect) return Result.success()
-        val left = runCatching { container.malSync.pushPending() }.getOrElse { return retryOrStop() }
-        return if (left > 0) retryOrStop() else Result.success()
+        return run(container.malSync, container.settings.current().mal, runAttemptCount)
     }
 
-    /** Unos pocos reintentos espaciados; si no, queda para la próxima sincronización. */
-    private fun retryOrStop(): Result = if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
-
     companion object {
+        /** Lo que hace el trabajo (aparte, para probarlo con la sincronización simulada). */
+        internal suspend fun run(sync: MalSync, options: com.mangamanhwa.app.data.MalOptions, attempt: Int): Result {
+            if (!options.pushOnReconnect) return Result.success()
+            val left = runCatching { sync.pushPending() }.getOrElse { return retryOrStop(attempt) }
+            return if (left > 0) retryOrStop(attempt) else Result.success()
+        }
+
+        /** Unos pocos reintentos espaciados; si no, queda para la próxima sincronización. */
+        private fun retryOrStop(attempt: Int): Result = if (attempt < MAX_ATTEMPTS) Result.retry() else Result.success()
+
         private const val WORK_NAME = "mal-push-pending"
         private const val MAX_ATTEMPTS = 4
 

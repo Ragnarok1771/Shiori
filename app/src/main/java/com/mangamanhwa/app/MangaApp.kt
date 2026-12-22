@@ -205,11 +205,7 @@ class MangaApp : Application(), SingletonImageLoader.Factory {
         // MyAnimeList: si hace más de unas horas de la última sincronización, se hace al rato de abrir.
         ProcessScope.launch {
             kotlinx.coroutines.delay(20_000)
-            if (container.malSync.autoSync) container.malSync.syncIfDue()
-            // Lo que quedó sin enviar la última vez (y no se envió solo) se manda al volver la conexión.
-            if (container.malSync.refreshQueue() > 0 && container.settings.current().mal.pushOnReconnect) {
-                runCatching { com.mangamanhwa.app.data.mal.MalPushWorker.enqueue(this@MangaApp) }
-            }
+            runCatching { container.malSync.afterAppStart() }
         }
         // Si el sistema no pudiera programar la revisión periódica, la app sigue funcionando
         // y las novedades se revisan al deslizar hacia abajo en la biblioteca.

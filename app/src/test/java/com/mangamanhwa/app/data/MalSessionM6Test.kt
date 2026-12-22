@@ -142,7 +142,8 @@ class MalSessionM6Test : MalTestBase() {
         repository.setStatus(listOf(a), ReadingStatus.COMPLETED)
         db.malLinkDao().setDirty(a, true)
         onApi = { r -> if (r.method == "GET") null else respond(r, 503, "{}") }
-        s.syncAll()
+        // M6.1 §7: era la única obra que tocaba, así que es un fallo total y syncAll lo lanza (las comprobaciones no cambian).
+        assertTrue(runCatching { s.syncAll() }.isFailure)
         val message = s.state.value.message.orEmpty()
         assertTrue(message, "no se pudo enviar" in message && "pendiente" in message)
         assertFalse(message, "al día" in message)

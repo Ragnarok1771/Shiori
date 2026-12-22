@@ -138,8 +138,11 @@ class MalManualFlowM6Test : MalTestBase() {
         try {
             noAdd.link(w, com.mangamanhwa.app.data.mal.MalEntry(9605, "Still Lighthouse", emptyList(), null, 0))
             assertEquals(0, sends())
-            // Antes de sincronizar, el envío de pendientes (al volver la conexión) tampoco la deja colgada para siempre.
+            // M6.1 §2 (auditoría): cada etapa por separado. Antes esta prueba solo miraba el final, y el envío ocurría ya en
+            // pushPending(), antes de sincronizar. El envío de pendientes no la envía…
             noAdd.pushPending()
+            assertEquals("pushPending la envió antes de sincronizar: $patches", 0, sends())
+            // …y «Sincronizar ahora» sí, una vez. Todas las etapas (conexión, reinicio, cambios) en MalPendingM61Test.
             noAdd.syncAll()
             assertEquals("llega a la lista una vez: $patches", 1, patches.count { it.startsWith("PATCH") && "/9605/" in it })
             assertTrue(!db.malLinkDao().get(w)!!.dirty)

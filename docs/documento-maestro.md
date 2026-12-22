@@ -647,6 +647,22 @@ plugins: `docs/m5.1-informe-plugins.md`.
     «Sincronizar sola»; la retención de la búsqueda manual se suelta siempre al cerrar el diálogo; «Volver a buscar»
     vuelve a avisar del conflicto cuando el número ya es de otra obra; y el final de la reparación también va protegido.
 - Base de datos sin cambios (v28).
+- **M6.1 (corrección tras la auditoría de la v1.0.219):** estrictamente correctiva, sin funciones nuevas.
+  - Con «Sincronizar sola» apagada, una vinculación a mano no se envía por ningún camino automático (envío de lo
+    pendiente, WorkManager al volver la conexión, comprobación al abrir la app, envío agrupado de cambios de la obra,
+    sincronización periódica): solo «Sincronizar ahora» o volver a activar «Sincronizar sola». Al pulsar «Sincronizar
+    ahora» queda autorizada y, si falla sin conexión, se reintenta. Ajustes muestra aparte las que esperan.
+  - La preferencia `manual_add` guarda obra, número, cuenta y tipo («espera»/«autorizada»), sin tablas ni migraciones;
+    las entradas de la v1.0.219 se completan al leerlas. Quitar de la lista (también sin conexión), «Esta no es mi
+    obra», cambiar o pasar el número, quitar la obra de Shiori o borrar sus datos la anulan: manda la última decisión.
+  - Aislamiento de cuentas en el cliente de MyAnimeList: cada sesión tiene un número de generación; una petición o una
+    renovación de una sesión anterior nunca se repite con las llaves de la nueva, ni la cierra, ni la sobrescribe.
+  - Un 403 al renovar la sesión ya no la cierra (solo 400/401, RFC 6749 §5.2): la documentación pública de MyAnimeList
+    no distingue una revocación de una denegación pasajera.
+  - Los datos públicos y la portada tras vincular se piden fuera del cerrojo del identificador.
+  - Una sincronización en la que fallan todas las obras intentadas ya no cuenta como hecha.
+  - Prueba de interfaz real (Compose) del recorrido manual completo, con «Cancelar» y «Vincular» pulsados de verdad.
+  - Detalle y pruebas: `docs/m6-matriz-cumplimiento.md` (sección M6.1) y `docs/myanimelist.md`.
 - **Aclaración de M5.1:** «Descubrimiento inteligente» de Inicio se mantiene; solo se retiró la pestaña Descubrir.
 
 ## M10 — Bienvenida y centro de tutoriales (adelantado en la revisión de la v1.0.89)

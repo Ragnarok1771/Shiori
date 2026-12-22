@@ -43,3 +43,20 @@ activarse. **Corregido:** solo se borran las llaves de la sesión. Lo comprueba
 
 - Todo lo de este informe se comprobó con MyAnimeList **simulado** (renovación y API) y obras inventadas.
 - Nada se probó contra la cuenta real ni en el teléfono.
+
+## M6.1
+
+- **Agent Skills (`code-reviewer`)**, revisión independiente del cambio, solo lectura: 14 hallazgos. Corregidos los
+  que tenían un caso concreto (carrera entre un envío y una decisión, 404 permanente, reintento de lo autorizado,
+  «Sincronizar ahora» durante otra sincronización, sesión al guardar la cuenta y al renovar, transferencia de cuenta).
+  Se descartó purgar elecciones a mano que no coinciden (crearía otra carrera). Detalle y pruebas en
+  `m6-matriz-cumplimiento.md`.
+- **Ponytail**: sin tablas, migraciones ni dependencias nuevas. Lo nuevo es el formato de cada elección a mano
+  (obra, número, cuenta y si espera), una comprobación transaccional en el DAO y un número de sesión en el cliente.
+  Pagada la deuda de M6: la portada y los datos públicos ya no se buscan dentro del cerrojo de identificación.
+- **Android CLI**: igual que en M6. Sin dispositivo ni pantallas en este entorno. `android analyze` sobre el APK
+  publicado; la sonda de extensiones corre en el emulador de la CI.
+- **Prueba de interfaz**: el recorrido manual completo (panel MAL › pendientes › ficha › candidata › Cancelar ›
+  Vincular) se ejecuta con Compose sobre Robolectric (`MalManualUiM61Test`). No es el teléfono.
+- **Prueba inestable**: `CalendarM4Test` cerraba la base de datos con un ViewModel aún leyendo (falló la
+  compilación 220 de la rama). Se corrige en la prueba, sin tocar el Calendario.

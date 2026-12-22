@@ -1209,11 +1209,17 @@ private fun MalPage(sync: MalSync, settings: Settings, repo: SettingsRepository)
         mal.importRemote,
     ) { setMal(mal.copy(importRemote = it)) }
     androidx.compose.runtime.LaunchedEffect(Unit) { sync.refreshQueue() }
-    if (state.pending > 0 || state.toConfirm.isNotEmpty() || state.errors.isNotEmpty()) {
+    if (state.pending > 0 || state.waiting > 0 || state.toConfirm.isNotEmpty() || state.errors.isNotEmpty()) {
         Section("Pendiente")
         if (state.pending > 0) {
             StatusText(
                 if (state.pending == 1) "1 obra con cambios sin enviar a esta cuenta." else "${state.pending} obras con cambios sin enviar a esta cuenta.",
+            )
+        }
+        if (state.waiting > 0) {
+            StatusText(
+                (if (state.waiting == 1) "1 obra vinculada a mano espera" else "${state.waiting} obras vinculadas a mano esperan") +
+                    " a que pulses «Sincronizar ahora» («Sincronizar sola» está desactivada): hasta entonces no se añaden a tu lista.",
             )
         }
         state.errors.forEach { StatusText("No se pudo enviar $it") }

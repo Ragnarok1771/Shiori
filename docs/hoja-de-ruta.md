@@ -194,6 +194,9 @@ implementa hasta que lo autorice el usuario.** Este documento no sustituye al do
     - Sesión de MyAnimeList: renovación única con peticiones simultáneas, errores temporales que no cierran la
       sesión y sincronizaciones fallidas que no se muestran como hechas.
     - «Comprobar vinculaciones»: limpieza interna protegida frente a cambios simultáneos y textos más claros.
+    - M6.1 (v1.0.221, corrección): vinculaciones a mano que esperan a «Sincronizar ahora» con «Sincronizar sola»
+      apagada, la última decisión manda, aislamiento de cuentas en los envíos y renovaciones, 403 sin cerrar la
+      sesión y sincronizaciones fallidas del todo que no cuentan como hechas.
     - M6 se cierra administrativamente tras verificar en el teléfono las correcciones de MyAnimeList. M7 sigue sin
       autorizar.
 

@@ -10,7 +10,9 @@ lista de MyAnimeList.
   la tabla `mal_links` y no cambia nada en tu lista.
 - **Añadir** es crear esa entrada en tu lista de MyAnimeList (con un estado). Solo ocurre si la
   preferencia «Añadir obras nuevas a tu lista» está encendida, o si vinculas o confirmas la obra a mano
-  con «Sincronizar sola» activada (M6: desactivada, la vinculación queda pendiente en Shiori hasta «Sincronizar ahora»).
+  con «Sincronizar sola» activada. Con «Sincronizar sola» desactivada, la vinculación a mano queda solo en Shiori
+  hasta que pulsas «Sincronizar ahora» o vuelves a activar «Sincronizar sola» (M6.1, ver «Vinculaciones a mano que
+  esperan»).
 - **Buscar a mano** («Buscar coincidencias», «Volver a buscar coincidencias») nunca vincula sola, aunque la
   coincidencia sea segura: queda como propuesta hasta que eliges un resultado y confirmas. Mientras la búsqueda de
   una obra está abierta, la identificación automática de fondo y la revisión no la vinculan. Solo «Vincular
@@ -23,7 +25,7 @@ lista de MyAnimeList.
 | Qué | Cuándo | Automático |
 | --- | --- | --- |
 | Enviar un cambio de Shiori (estado, capítulo leído) | Unos 4 s después del cambio; los cambios seguidos se agrupan en un envío | Sí, si hay cuenta conectada |
-| Reenviar lo que falló (p. ej. leyendo sin internet) | En cuanto vuelve la conexión, aunque la app esté cerrada (WorkManager, con red) | Sí, con «Enviar lo pendiente al volver la conexión» |
+| Reenviar lo que falló (p. ej. leyendo sin internet) | En cuanto vuelve la conexión, aunque la app esté cerrada (WorkManager, con red) | Sí, con «Enviar lo pendiente al volver la conexión» (salvo las vinculaciones a mano que esperan, ver abajo) |
 | Traer los cambios hechos en MyAnimeList | Al sincronizar: 20 s después de abrir la app si hace más de 6 h de la última, y en la revisión de capítulos nuevos de segundo plano (cada 6 h, si hace más de 5 h) | Sí, con «Sincronizar sola» |
 | Sincronizar toda la biblioteca en los dos sentidos | Al pulsar «Sincronizar ahora» | Manual |
 | Importar toda tu lista a la biblioteca | Al pulsar «Importar mi lista de MyAnimeList» | Manual |
@@ -31,6 +33,25 @@ lista de MyAnimeList.
 
 Android decide el momento exacto de los trabajos en segundo plano (ahorro de batería): no hay
 servicios permanentes ni consultas continuas.
+
+## Vinculaciones a mano que esperan (M6.1)
+
+Con «Sincronizar sola» desactivada, una obra que vinculas a mano no se añade a tu lista por ningún camino automático:
+ni el envío de lo pendiente al volver la conexión (WorkManager), ni la comprobación 20 s después de abrir la app, ni el
+envío agrupado de los cambios de la obra (estado, capítulos leídos), ni la sincronización periódica. Solo la envía
+«Sincronizar ahora» o volver a activar «Sincronizar sola». Ajustes > MyAnimeList > Pendiente dice cuántas esperan, aparte
+de los cambios pendientes de enviar.
+
+- Se guarda en la preferencia `manual_add` (en `mal_auth`, nunca en las copias) como obra, número, cuenta y tipo
+  («espera» o «autorizada»), así que sobrevive a cerrar la app y solo vale para ese número y esa cuenta. Las entradas
+  de la v1.0.219 (solo la obra) se completan al leerlas con el número y la cuenta de su vinculación.
+- Al pulsar «Sincronizar ahora» pasa a «autorizada»: si el envío falla (sin conexión), se reintenta al volver la
+  conexión como cualquier cambio pendiente, una sola vez.
+- Manda tu última decisión: quitarla de tu lista desde Shiori (también sin conexión), «Esta no es mi obra», cambiar o
+  pasar su número a otra obra, quitar la obra de Shiori o borrar sus datos personales anulan el añadido. Volver a
+  vincularla a propósito crea uno nuevo. Una copia de seguridad restaurada no lo resucita.
+- Las obras ya en tu lista siguen enviando sus cambios al momento aunque «Sincronizar sola» esté apagada: así lo describe
+  la preferencia («Los cambios que hagas se envían al momento»).
 
 ## Al añadir una obra a Shiori
 
@@ -75,13 +96,23 @@ capítulo N», nunca como «+1».
 - Solo si MyAnimeList rechaza la renovación (sesión demasiado antigua o permiso retirado desde tu cuenta)
   hay que volver a conectar la cuenta. La Biblioteca, el progreso, las vinculaciones y los cambios
   pendientes se conservan y se envían al reconectar la misma cuenta.
-- Una sincronización que falla (toda o en parte) lo dice: no se muestra como hecha, no cuenta como
-  «última sincronización» y lo no enviado sigue pendiente.
+- Una sincronización que falla entera (sin conexión, sesión cerrada, cambio de cuenta o todas las obras rechazadas)
+  dice «No se pudo sincronizar», no cuenta como «última sincronización» y lo no enviado sigue pendiente. Una parcial lo
+  dice: «N obras sincronizadas. M obras no se pudieron enviar y quedan pendientes (motivo)». Una obra que MyAnimeList
+  ya no tiene no cuenta como fallo de la sincronización. Lo ya autorizado que no salió se reintenta al volver la
+  conexión. «Sincronizar ahora» pulsado durante otra sincronización se hace al acabar esa.
+- Lo que decides mientras se envía una obra («Esta no es mi obra», vincularla con otra) manda: el envío en curso no
+  lo deshace al terminar.
+- Renovación de la sesión: solo un 400 (`invalid_grant`, sesión caducada o revocada) o un 401 (cliente no válido) del
+  servidor de autorización cierran la sesión (RFC 6749 §5.2). Un 403 no: la documentación pública de MyAnimeList no dice
+  si significa permiso retirado o una denegación pasajera, así que se conserva la sesión y se avisa «MyAnimeList denegó
+  la renovación de la sesión (403)…»; si se repite, vuelve a conectar la cuenta.
 - Los mensajes, errores y diagnósticos nunca incluyen las llaves de la sesión.
 - Si la sesión se cierra o cambia la cuenta durante una sincronización, se detiene ahí: lo que faltaba queda pendiente.
 - Que la sesión caduque o se revoque no cambia «Sincronizar sola» ni las demás preferencias.
 - Una obra que vinculas a mano se añade a tu lista al sincronizar aunque «Añadir obras nuevas» esté desactivado (lo
-  elegiste tú); se recuerda hasta que llega, aunque el envío falle o «Sincronizar sola» esté apagada.
+  elegiste tú); se recuerda hasta que llega, aunque el envío falle o «Sincronizar sola» esté apagada (entonces espera a
+  «Sincronizar ahora», ver arriba).
 - Ningún error borra datos de Shiori ni de MyAnimeList.
 
 ## Conflictos
@@ -102,13 +133,16 @@ capítulo N», nunca como «+1».
   solo pasan a la nueva cuenta si lo pides expresamente.
 - Desconectar no cambia tu biblioteca ni tu lista de MyAnimeList; se olvida en qué estado coincidían
   para volver a comparar al reconectar.
+- Aislamiento (M6.1): cada envío lleva la cuenta a la que va. Si la sesión cambia mientras se envía (desconectar,
+  conectar otra cuenta o una renovación), ese envío se para sin repetirse con la otra cuenta ni darse por enviado; un 401
+  o una renovación de la sesión anterior que llega tarde no cierra ni sobrescribe la nueva.
 - Las llaves de sesión se guardan cifradas en el móvil y no van en las copias de seguridad.
 
 ## Preferencias (Ajustes > MyAnimeList)
 
 | Preferencia | Predeterminado | Efecto |
 | --- | --- | --- |
-| Sincronizar sola | Sí | Sincronización completa periódica (ver tabla de arriba) |
+| Sincronizar sola | Sí | Sincronización completa periódica (ver tabla de arriba). Apagada, lo vinculado a mano espera a «Sincronizar ahora» |
 | Capítulos leídos | Sí | Enviar los capítulos leídos |
 | Estados de lectura | Sí | Enviar y recibir el estado. Al añadir una obra a tu lista se envía su estado siempre, porque es lo que crea la entrada |
 | Valoraciones | Sí | Traer tu nota de MyAnimeList para verla en la ficha |
