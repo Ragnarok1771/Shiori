@@ -16,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * M4.4 §5–6 y §14 (pruebas 13 y 14): «Esta no es mi obra» y la comprobación de las vinculaciones que ya existen. Obras y
+ * M4.4 §5–6 y §14 (prueba 14): «Esta no es mi obra» y la comprobación de las vinculaciones que ya existen. Obras y
  * números inventados, sin red.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -27,7 +27,7 @@ class MalManageM44Test : MalTestBase() {
     private fun meta(id: Int, title: String, alts: List<String> = emptyList(), type: String = "manhwa", authors: List<String> = emptyList()) =
         MalMetaEntity(id, title, alts.joinToString("|"), type, "", "white", authors.joinToString("|"), 0, null, System.currentTimeMillis())
 
-    /** §14.13: «Esta no es mi obra» retira la vinculación y lo suyo, conserva la lectura y no toca tu lista de MyAnimeList. */
+    /** §5: «Esta no es mi obra» retira la vinculación y lo suyo, conserva la lectura y no toca tu lista de MyAnimeList. */
     @Test fun notMineKeepsReadingAndNeverTouchesTheRemoteList() = runBlocking {
         val w = add("md-n1", "El caballero del farol")
         db.progressDao().upsert(ChapterProgressEntity("c1", w, "1", 1, 1, completed = true, updatedAt = 1))

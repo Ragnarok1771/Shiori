@@ -1,5 +1,6 @@
 package com.mangamanhwa.app.data
 
+import com.mangamanhwa.app.data.mal.MalEntry
 import com.mangamanhwa.app.data.mal.MalHistoryEntity
 import com.mangamanhwa.app.data.mal.MalSync
 import kotlinx.coroutines.CoroutineScope
@@ -14,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * M4.4 §8–10 y §14 (pruebas 21–27): sincronizar en cuanto una obra queda vinculada sola, respetando tus opciones; recuentos
+ * M4.4 §8–10 y §14 (pruebas 13, 21–27): sincronizar en cuanto una obra queda vinculada sola, respetando tus opciones; recuentos
  * del panel e historial de decisiones. Obras y números inventados, sin red ni cuenta real.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -81,7 +82,7 @@ class MalSyncNowM44Test : MalTestBase() {
         assertEquals(1, sends(7504))
     }
 
-    /** §14.25: una que quitaste de tu lista desde Shiori no se vuelve a añadir sola. */
+    /** §14.27: una que quitaste de tu lista desde Shiori no se vuelve a añadir sola. */
     @Test fun removedFromRemoteListIsNotReAdded() = runBlocking {
         byId[7505] = node(7505, "Mirror of Last Winter")
         val w = autoLinked(sync, "md-s5", 7505, "Mirror of Last Winter")
@@ -90,7 +91,7 @@ class MalSyncNowM44Test : MalTestBase() {
         assertEquals(0, sends(7505))
     }
 
-    /** §14.26: si ya estaba en tu lista, se respeta lo de MyAnimeList (antes se reescribía con lo de Shiori). */
+    /** §8: si ya estaba en tu lista, se respeta lo de MyAnimeList (antes se reescribía con lo de Shiori). */
     @Test fun alreadyInRemoteListIsRespected() = runBlocking {
         byId[7506] = inList(7506, "Orchard of Paper Kings", "reading", 5)
         val w = autoLinked(sync, "md-s6", 7506, "Orchard of Paper Kings")
@@ -99,7 +100,7 @@ class MalSyncNowM44Test : MalTestBase() {
         assertEquals(5, db.malLinkDao().get(w)!!.malChaptersRead)
     }
 
-    /** §14.27: una propuesta por confirmar (sin número) nunca se sincroniza. */
+    /** §7–8: una propuesta por confirmar (sin número) nunca se sincroniza. */
     @Test fun pendingProposalIsNeverSynced() = runBlocking {
         val w = add("md-s7", "Horizon")
         searchByQuery["Horizon"] = page(node(7507, "Horizon"), node(7508, "Horizon"))
@@ -124,5 +125,42 @@ class MalSyncNowM44Test : MalTestBase() {
         assertTrue(text.contains("Lo último de cada tipo"))
         assertTrue(text.contains("Búsqueda 19"))
         assertTrue(!text.contains("Búsqueda 0 "))
+    }
+
+    /** §14.13: una corrección con el envío aún pendiente no manda nada a la equivocada (lo pendiente va a la vigente). */
+    @Test fun correctionWithPendingOperations() = runBlocking {
+        val w = autoLinked(sync, "md-s9", 7511, "Clocktower of Brine")
+        assertEquals(1, sync.drainLinkQueue()) // sin conexión: pendiente
+        sync.link(w, MalEntry(7512, "Clocktower of Brine (2nd)", emptyList(), null, 0))
+        byId[7511] = node(7511, "Clocktower of Brine")
+        byId[7512] = node(7512, "Clocktower of Brine (2nd)")
+        sync.drainLinkQueue()
+        sync.pushPending()
+        assertEquals("nada a la equivocada: $patches", 0, sends(7511))
+        assertEquals(0, sync.drainLinkQueue())
+    }
+
+    /** §14.25: lo pendiente de una cuenta no se envía a otra tras cambiar de cuenta, ni se queda en la cola para siempre. */
+    @Test fun accountChangeWithPendingSendsNothingToTheNewAccount() = runBlocking {
+        val w = autoLinked(sync, "md-s10", 7513, "Lighthouse of Saltglass")
+        assertEquals(1, sync.drainLinkQueue())
+        // La vinculación se hizo con otra cuenta (la conectada ahora es la 1).
+        db.malLinkDao().upsert(db.malLinkDao().get(w)!!.copy(account = 99))
+        byId[7513] = node(7513, "Lighthouse of Saltglass")
+        assertEquals(0, sync.drainLinkQueue())
+        assertEquals(0, sends(7513))
+        assertEquals("la vinculación se conserva", 7513, db.malLinkDao().get(w)!!.malId)
+    }
+
+    /** §14.26: varios reintentos fallidos y luego uno bueno envían una sola vez; volver a encolarla no la duplica. */
+    @Test fun retriesDoNotDuplicate() = runBlocking {
+        val w = autoLinked(sync, "md-s11", 7514, "Harbor of Quiet Tides")
+        repeat(3) { assertEquals(1, sync.drainLinkQueue()) }
+        sync.identifyNow(w) // otra identificación de la misma obra
+        byId[7514] = node(7514, "Harbor of Quiet Tides")
+        assertEquals(0, sync.drainLinkQueue())
+        assertEquals(0, sync.drainLinkQueue())
+        sync.pushPending()
+        assertEquals(1, sends(7514))
     }
 }

@@ -2,6 +2,7 @@ package com.mangamanhwa.app.ui.library
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -142,7 +143,8 @@ private fun MalReviewPanel(
         modifier = Modifier.testTag(MAL_REVIEW_CARD_TAG),
         title = { Text("MyAnimeList") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Con «Comprobar las vinculadas» (M4.4) no cabe en un móvil pequeño: se desplaza en vez de cortar los últimos botones.
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("${counts.total} obras en la Biblioteca · ${counts.linked} vinculadas · ${counts.unlinked} sin vincular" +
                     if (counts.toConfirm > 0) " · ${counts.toConfirm} por elegir" else "")
                 // M4.4 §9: el resto, plegado (un solo resumen arriba).
@@ -273,7 +275,7 @@ internal fun countsDetailText(c: MalLinkCounts, now: Long): String = buildString
 internal fun checkSummaryText(c: com.mangamanhwa.app.data.mal.LinkCheckState): String = buildString {
     append("${c.done} de ${c.total} vinculadas comprobadas")
     if (c.suspects.isNotEmpty()) append(" · ${c.suspects.size} para revisar")
-    if (c.repaired > 0) append(" · ${c.repaired} restos de vinculaciones anteriores retirados")
+    if (c.repaired > 0) append(" · ${c.repaired} " + if (c.repaired == 1) "resto de una vinculación anterior retirado" else "restos de vinculaciones anteriores retirados")
     if (c.online > 0) append(" · ${c.online} por consultar en MyAnimeList")
     if (c.cancelled && !c.running) append(". Detenida: lo comprobado se conserva.")
     else if (c.finished) append(". Ninguna vinculación se ha cambiado.")

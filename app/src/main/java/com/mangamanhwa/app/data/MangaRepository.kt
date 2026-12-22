@@ -817,6 +817,13 @@ class MangaRepository(
     fun cachedChapters(ref: String): List<Chapter>? = chapterCache[ref]
 
     /**
+     * M4.4 §11.3: la lista de [id] que ya está en memoria, sin esperar a la base de datos (una obra de Shiori, por la fuente
+     * de su tarjeta de la Biblioteca), para que la ficha la tenga desde su primer fotograma. null = no está o no se sabe.
+     */
+    fun chaptersInMemory(id: String): List<Chapter>? =
+        if (WorkIds.isWork(id)) libraryMemory[id]?.sourceId?.let { chapterCache[it] } else if (MalIds.isMal(id)) null else chapterCache[id]
+
+    /**
      * Capítulos de la obra [id] en su fuente activa (o en la fuente [id], si es una referencia).
      * [offlineFallback]: sin internet, devolver los descargados (si no, se lanza el error: la ficha ya
      * muestra la lista guardada y no debe cambiarla por una parte de ella).

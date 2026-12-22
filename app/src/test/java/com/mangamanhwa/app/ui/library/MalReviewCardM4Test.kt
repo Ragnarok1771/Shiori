@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import com.mangamanhwa.app.data.mal.LinkReviewState
 import com.mangamanhwa.app.data.mal.MalLinkCounts
@@ -93,7 +94,7 @@ class MalReviewCardM4Test {
         val fake = Fake()
         compose.setContent { MangaTheme { MalReviewButton(fake) {} } }
         compose.onNodeWithTag(MAL_REVIEW_BUTTON_TAG).performClick()
-        compose.onNodeWithText("Diagnóstico para copiar").performClick()
+        compose.onNodeWithText("Diagnóstico para copiar").performScrollTo().performClick() // el panel se desplaza (M4.4)
         compose.onNodeWithText("Diagnóstico de vinculaciones con MyAnimeList (toda la Biblioteca)").assertExists()
     }
 

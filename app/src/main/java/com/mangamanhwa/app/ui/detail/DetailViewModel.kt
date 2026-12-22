@@ -331,12 +331,16 @@ class DetailViewModel(
     /** La ficha empieza con lo que se mostró antes o con la tarjeta de la Biblioteca (no con lo de la fuente en memoria). */
     private var previewPending = repository.cachedManga(mangaId) == null && repository.shownManga(mangaId) != null
     val opening = FichaOpening.started(FichaOpening(again = repository.shownInSession(mangaId) != null))
-    private val chaptersInMemory = repository.cachedChapters(mangaId) != null
+    // M4.4 §11.3: la lista ya vista en esta sesión entra en el primer fotograma (no a mitad de la subida).
+    private val memoryChapters = repository.chaptersInMemory(mangaId)
+    private val chaptersInMemory = memoryChapters != null || repository.cachedChapters(mangaId) != null
 
     private val remote = MutableStateFlow(
         DetailState(
             manga = repository.shownManga(mangaId),
             loading = repository.shownManga(mangaId) == null,
+            chapters = memoryChapters.orEmpty(),
+            chaptersLoading = memoryChapters == null,
             // Lo de la Biblioteca o de antes en la sesión, no recién pedido a la fuente: se dice que se actualiza.
             detailsRefreshing = previewPending,
             downloadedOnly = downloadedOnly,
@@ -643,7 +647,9 @@ class DetailViewModel(
         }
         viewModelScope.launch {
             val shown = remote.value.chapters.isNotEmpty()
-            remote.update { it.copy(chaptersLoading = !shown, chaptersError = null, chaptersRefreshError = null, chaptersRefreshing = shown) }
+            // La de la memoria es la de la fuente de hace un momento: no se presenta como «comprobando novedades».
+            val fromMemory = !refresh && shown && remote.value.chapters === memoryChapters
+            remote.update { it.copy(chaptersLoading = !shown, chaptersError = null, chaptersRefreshError = null, chaptersRefreshing = shown && !fromMemory) }
             // Primera vez que se abre la ficha (o tras reiniciar): la última lista guardada, si la hay.
             if (!shown) {
                 val readAt = opening.elapsed()
@@ -667,7 +673,8 @@ class DetailViewModel(
             runCatching { repository.chapters(mangaId, refresh, offlineFallback = !keep) }
                 .onSuccess { chapters ->
                     if (!refresh) opening.op(if (chaptersInMemory) "lista de la memoria" else "lista de la fuente", opening.elapsed() - askedAt)
-                    awaitTransition()
+                    // La misma lista que ya se ve no tiene que esperar a la subida (no cambia nada en pantalla).
+                    if (chapters != remote.value.chapters) awaitTransition()
                     remote.update {
                         it.copy(
                             chapters = chapters, chaptersLoading = false, chaptersSavedAt = null,
