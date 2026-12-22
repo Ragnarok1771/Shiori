@@ -136,7 +136,9 @@ class LibraryViewModel(
         }
     }.map { it to LibraryCounts.of(it) }
         // M5 §2: con una Biblioteca grande, rehacer las tarjetas tras cada escritura cuesta; fuera del hilo de la pantalla
-        // (antes se hacía en él, también durante la subida de una ficha abierta encima).
+        // (antes se hacía en él, también durante la subida de una ficha abierta encima). Solo esta parte: lo que va detrás
+        // (filtros, Historial, Resumen) es ligero y sigue en el hilo de la pantalla; con todo fuera, la cuadrícula llegó a
+        // quedarse sin las tarjetas nuevas aunque el recuento ya decía «5 resultados» (LibraryPubM4Test t13).
         .flowOn(kotlinx.coroutines.Dispatchers.Default)
         // La Biblioteca y el Resumen usan las mismas obras: se calculan una vez para los dos.
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
@@ -170,7 +172,7 @@ class LibraryViewModel(
             order = s.statusOrder,
             counts = counts,
         )
-    }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
     private val historyQuery = MutableStateFlow("")
 
@@ -211,7 +213,7 @@ class LibraryViewModel(
             query = query,
             filter = filter,
         )
-    }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
 
     fun setHistoryQuery(query: String) { historyQuery.value = query }
     fun setHistoryFilter(filter: HistoryFilter) { historyFilter.value = filter }
@@ -229,7 +231,7 @@ class LibraryViewModel(
             all.map { it.entry }, readingStats, s.statusOrder, installedAt, day.date, day.zone,
             formatOf = { formats[it.mangaId] },
         ).copy(pending = PendingSummary.of(all), downloads = downloads, ratings = RatingSummary.of(all))
-    }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Abre la Biblioteca con solo ese grupo (desde el Resumen): sin búsqueda ni otros filtros. */
     fun showGroup(group: LibraryGroup) {

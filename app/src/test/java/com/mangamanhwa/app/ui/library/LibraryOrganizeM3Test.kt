@@ -1,5 +1,6 @@
 package com.mangamanhwa.app.ui.library
 
+import com.mangamanhwa.app.stopViewModels
 import android.os.Looper
 import androidx.room.Room
 import com.mangamanhwa.app.data.LibraryLayout
@@ -56,6 +57,7 @@ import java.time.ZoneOffset
 class LibraryOrganizeM3Test {
     private val context = RuntimeEnvironment.getApplication()
     private lateinit var db: AppDatabase
+    private val vms = mutableListOf<androidx.lifecycle.ViewModel>()
     private lateinit var repository: MangaRepository
     private lateinit var settings: SettingsRepository
     private val collectors = mutableListOf<Job>()
@@ -108,6 +110,7 @@ class LibraryOrganizeM3Test {
 
     @After fun tearDown() {
         collectors.forEach { it.cancel() }
+        stopViewModels(vms)
         db.close()
     }
 
@@ -122,7 +125,7 @@ class LibraryOrganizeM3Test {
     }
 
     private fun viewModel(): LibraryViewModel {
-        val vm = LibraryViewModel(repository, settings)
+        val vm = LibraryViewModel(repository, settings).also { vms += it }
         // Como la pantalla abierta: alguien recoge el estado (si no, no se calcula).
         collectors += CoroutineScope(Dispatchers.Main).launch { vm.state.collect {} }
         collectors += CoroutineScope(Dispatchers.Main).launch { vm.stats.collect {} }
@@ -140,7 +143,7 @@ class LibraryOrganizeM3Test {
         settings.setAdultFilter(com.mangamanhwa.app.data.AdultFilter.EXCLUDE)
         settings.setQuality(com.mangamanhwa.app.data.QualityFilters(hideNoCover = true, hideZeroChapters = true, hideUnchecked = true, hideUnknownFormat = true))
         db.libraryDao().upsert(entry("w:adult", "Obra para adultos", ReadingStatus.READING, genres = "Hentai"))
-        val vm = LibraryViewModel(repository, settings)
+        val vm = LibraryViewModel(repository, settings).also { vms += it }
         collectors += CoroutineScope(Dispatchers.Main).launch { vm.state.collect {} }
         await("seis obras") { vm.state.value.totalInLibrary == 6 }
         // Sin portada, sin formato conocido, sin capítulos, para adultos: todas siguen aquí.

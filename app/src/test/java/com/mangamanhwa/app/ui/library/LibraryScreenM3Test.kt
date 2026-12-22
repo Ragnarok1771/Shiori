@@ -1,5 +1,6 @@
 package com.mangamanhwa.app.ui.library
 
+import com.mangamanhwa.app.stopViewModels
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.performScrollTo
@@ -63,6 +64,7 @@ class LibraryScreenM3Test {
     private val context = RuntimeEnvironment.getApplication()
     private val outDir = System.getProperty("screenshots")?.let { File(it).apply { mkdirs() } }
     private lateinit var db: AppDatabase
+    private val vms = mutableListOf<androidx.lifecycle.ViewModel>()
     private lateinit var repository: MangaRepository
     private lateinit var settings: SettingsRepository
     private lateinit var downloads: DownloadManager
@@ -108,7 +110,10 @@ class LibraryScreenM3Test {
         )
     }
 
-    @After fun tearDown() = db.close()
+    @After fun tearDown() {
+        stopViewModels(vms)
+        db.close()
+    }
 
     private fun shot(name: String, tag: String? = null) {
         val dir = outDir ?: return
@@ -118,7 +123,7 @@ class LibraryScreenM3Test {
     }
 
     private fun show(): LibraryViewModel {
-        val vm = LibraryViewModel(repository, settings)
+        val vm = LibraryViewModel(repository, settings).also { vms += it }
         val dvm = DownloadsViewModel(downloads, settings, repository)
         rule.setContent { MangaTheme { androidx.compose.material3.Surface { LibraryScreen(vm, dvm, onOpenManga = {}, onRead = { _, _, _ -> }) } } }
         until(15_000) { vm.state.value.loaded && vm.state.value.totalInLibrary == 4 }

@@ -1,5 +1,6 @@
 package com.mangamanhwa.app.data
 
+import com.mangamanhwa.app.stopViewModels
 import android.os.Looper
 import androidx.room.Room
 import com.mangamanhwa.app.data.backup.BackupManager
@@ -61,6 +62,7 @@ import org.robolectric.annotation.Config
 class RatingsM3Test {
     private val context = RuntimeEnvironment.getApplication()
     private lateinit var db: AppDatabase
+    private val vms = mutableListOf<androidx.lifecycle.ViewModel>()
     private lateinit var manager: ExtensionManager
     private lateinit var repository: MangaRepository
     private lateinit var settings: SettingsRepository
@@ -85,6 +87,7 @@ class RatingsM3Test {
         collectors.forEach { it.cancel() }
         settings.setRatingWeights(null)
         settings.setLibrarySort(LibrarySort.UPDATED.name, false)
+        stopViewModels(vms)
         db.close()
     }
 
@@ -301,7 +304,7 @@ class RatingsM3Test {
         repository.ratings.setQuick("w:b", 4.0)
         repository.ratings.setAdvanced("w:c", full, RatingWeights.DEFAULT)
         // w:d sin valorar.
-        val vm = LibraryViewModel(repository, settings)
+        val vm = LibraryViewModel(repository, settings).also { vms += it }
         collectors += CoroutineScope(Dispatchers.Main).launch { vm.state.collect {} }
         collectors += CoroutineScope(Dispatchers.Main).launch { vm.stats.collect {} }
         await("Biblioteca cargada") { vm.state.value.totalInLibrary == 4 && vm.stats.value?.ratings?.rated == 3 }

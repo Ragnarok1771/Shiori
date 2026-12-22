@@ -1,5 +1,6 @@
 package com.mangamanhwa.app.ui.library
 
+import com.mangamanhwa.app.stopViewModels
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
@@ -61,6 +62,7 @@ class LibraryPubM4Test {
     private val context = RuntimeEnvironment.getApplication()
     private val outDir = System.getProperty("screenshots")?.let { File(it).apply { mkdirs() } }
     private lateinit var db: AppDatabase
+    private val vms = mutableListOf<androidx.lifecycle.ViewModel>()
     private lateinit var repository: MangaRepository
     private lateinit var settings: SettingsRepository
     private lateinit var downloads: DownloadManager
@@ -101,6 +103,7 @@ class LibraryPubM4Test {
     @After fun tearDown() = runBlocking {
         settings.setLibrarySort(LibrarySort.UPDATED.name, false)
         settings.setLibraryLayout(LibraryLayout.GRID3)
+        stopViewModels(vms)
         db.close()
     }
 
@@ -116,7 +119,7 @@ class LibraryPubM4Test {
     }
 
     private fun show(): LibraryViewModel {
-        val vm = LibraryViewModel(repository, settings, backgroundWork = false)
+        val vm = LibraryViewModel(repository, settings, backgroundWork = false).also { vms += it }
         val dvm = DownloadsViewModel(downloads, settings, repository)
         rule.setContent { MangaTheme { androidx.compose.material3.Surface { LibraryScreen(vm, dvm, onOpenManga = {}, onRead = { _, _, _ -> }) } } }
         until(15_000) { vm.state.value.loaded && vm.state.value.totalInLibrary == 5 }
@@ -177,12 +180,13 @@ class LibraryPubM4Test {
         val vm = show()
         // «Pausada» por ti y «En publicación» en su publicación: el filtro de cada uno ve solo lo suyo.
         vm.setStatusFilter(ReadingStatus.PAUSED)
-        until(5_000) { vm.state.value.resultCount == 1 }
+        until(5_000) { vm.state.value.filters.status == ReadingStatus.PAUSED && vm.state.value.resultCount == 1 }
         assertEquals(PubStatus.ONGOING, vm.state.value.sections.flatMap { it.items }.single().pub)
         rule.waitUntil(5_000) { pills("En publicación") == 1 }
         vm.setStatusFilter(null)
         vm.setPub(PubStatus.HIATUS)
-        until(5_000) { vm.state.value.resultCount == 1 }
+        // Se espera a la lista que ya lleva este filtro, no a la anterior (que también tenía 1 resultado).
+        until(5_000) { vm.state.value.filters.pub == PubStatus.HIATUS && vm.state.value.filters.status == null && vm.state.value.resultCount == 1 }
         assertEquals(ReadingStatus.READING.name, vm.state.value.sections.flatMap { it.items }.single().entry.status)
         vm.setPub(null)
         // Cambiar tu estado no cambia el de publicación (ni al revés).

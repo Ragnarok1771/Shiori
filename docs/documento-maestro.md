@@ -535,7 +535,7 @@ depende de títulos concretos ni de la biblioteca del usuario; las pruebas usan 
 - **M5-1, cierre de M4.4.** La primera obra de «Leyendo» se abría a saltos porque cada apertura escribía en la base
   de datos durante la subida y la Biblioteca de debajo se recalculaba entera en el hilo de la pantalla. Ahora lo que
   la ficha apunta al abrirse se hace al terminar la subida, «marcar vistos» no escribe si no hay cambios, la
-  Biblioteca calcula fuera del hilo de la pantalla y la app lleva un perfil de referencia (Android compila de
+  Biblioteca prepara sus tarjetas fuera del hilo de la pantalla y la app lleva un perfil de referencia (Android compila de
   antemano su código). «Medición de apertura» dice qué tablas se escribieron durante la subida. Sin esperas
   artificiales ni excepciones por posición u obra; la subida y el cierre no cambian.
 - **Panel MyAnimeList con dos operaciones:** «Buscar coincidencias (N pendientes)» (obras sin vincular) y
@@ -559,6 +559,9 @@ depende de títulos concretos ni de la biblioteca del usuario; las pruebas usan 
   que perdía letras, consultas de Descubrir acotadas a 4 búsquedas y 40 comprobaciones, obras añadidas que dejan de
   salir, caché sin grupos fallidos, zona táctil, TalkBack, «Deshacer»), 2 que se dejan con motivo. Plugins:
   `docs/m5-informe-plugins.md`.
+- **Compilación**: las ejecuciones 210 y 211 fallaron en GitHub (dos pruebas que esperaban un estado anterior y una
+  cuadrícula que no mostraba las tarjetas nuevas con filtros, Historial y Resumen calculados fuera del hilo de la
+  pantalla; ahora solo van fuera las tarjetas). La publicación válida es la v1.0.212.
 - **Comprobaciones reales de M4.4 pendientes** (sin provocar vinculaciones incorrectas ni tocar obras importantes):
   propuestas que se quedan, sincronización inmediata tras vincular y limpieza completa de metadatos heredados.
 
