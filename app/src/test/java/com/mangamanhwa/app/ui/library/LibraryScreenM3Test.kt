@@ -147,7 +147,7 @@ class LibraryScreenM3Test {
 
     @Test fun t01_fourTabsInsideTheLibrary() {
         show()
-        listOf("Biblioteca", "Historial", "Descargas", "Resumen").forEach { rule.onNodeWithText(it).assertExists() }
+        listOf("Biblioteca", "Historial", "Descargas", "Resumen").forEach { rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag(it)).assertExists() }
         rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Descargas")).performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithTag(com.mangamanhwa.app.ui.downloads.DOWNLOADED_WORK_TAG).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Historial")).performClick()

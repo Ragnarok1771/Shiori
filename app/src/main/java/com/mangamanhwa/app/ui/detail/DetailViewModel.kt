@@ -421,7 +421,10 @@ class DetailViewModel(
         }
         // M5.1 §5.5: la ficha con su lista llega a la pantalla (el estado combina progreso, descargas y MyAnimeList).
         viewModelScope.launch {
-            state.first { it.chapters.isNotEmpty() || it.chaptersError != null }
+            // Acotado a la medición: una obra sin capítulos no deja la espera (ni el estado) vivos para siempre.
+            kotlinx.coroutines.withTimeoutOrNull(FichaOpening.WINDOW_MS) {
+                state.first { it.chapters.isNotEmpty() || it.chaptersError != null }
+            } ?: return@launch
             opening.stateReady()
         }
         viewModelScope.launch {

@@ -19,6 +19,7 @@ import com.mangamanhwa.app.data.mal.LinkReviewState
 import com.mangamanhwa.app.data.mal.MalLinkCounts
 import com.mangamanhwa.app.ui.theme.MangaTheme
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -176,6 +177,13 @@ class MalPanelM5Test {
         assertEquals(1, cancelled)
         compose.onNodeWithText("Vincular").performClick()
         assertEquals(1, linked)
+    }
+
+    /** Prueba 11: en la ficha, elegir un resultado sin vinculación previa o distinto de la vigente pide confirmación. */
+    @Test fun manualPickConfirmsUnlessItIsTheCurrentLink() {
+        assertTrue("primera vinculación", com.mangamanhwa.app.ui.detail.pickNeedsConfirmation(null, 7))
+        assertTrue("cambiar la vinculación", com.mangamanhwa.app.ui.detail.pickNeedsConfirmation(5, 7))
+        assertFalse("la misma que ya está", com.mangamanhwa.app.ui.detail.pickNeedsConfirmation(7, 7))
     }
 
     @Test fun theSyncNoteFollowsAutomaticSync() {

@@ -27,6 +27,9 @@ import com.mangamanhwa.app.data.mal.ReviewItem
 import com.mangamanhwa.app.ui.detail.MalManageDialog
 import com.mangamanhwa.app.ui.detail.MalProposal
 import com.mangamanhwa.app.ui.library.MAL_REVIEW_BUTTON_TAG
+import com.mangamanhwa.app.ui.library.MAL_PENDING_OPEN_TAG
+import com.mangamanhwa.app.data.mal.PendingState
+import com.mangamanhwa.app.data.mal.PendingWork
 import com.mangamanhwa.app.ui.library.MalReviewButton
 import com.mangamanhwa.app.ui.library.MalReviewSource
 import com.mangamanhwa.app.ui.theme.MangaTheme
@@ -58,6 +61,7 @@ class MalScreensM44Test {
         override val counts = MutableStateFlow(counts)
         override val state = MutableStateFlow(LinkReviewState())
         override val check = MutableStateFlow(check)
+        override val pending = MutableStateFlow(emptyList<PendingWork>())
         override fun start() = true
         override fun cancel() {}
         override fun dismiss() {}
@@ -82,6 +86,24 @@ class MalScreensM44Test {
         shot("mal-panel", compose.onAllNodes(isDialog()).onLast())
         compose.onNodeWithText("▸ Sincronización y diagnóstico").performScrollTo().performClick()
         compose.onNodeWithText("Pendientes de sincronizar: 2", substring = true).assertExists()
+    }
+
+    /** M5.1 §4.2: la lista de obras pendientes, cada una con su motivo (obras inventadas, sin portada). */
+    @Test fun pendingWorks() {
+        val fake = Fake(checked, counts)
+        fake.pending.value = listOf(
+            PendingWork("w:1", "Academia Kirin", null, PendingState.PROBABLE, "Hay 2 obras con el mismo título"),
+            PendingWork("w:2", "Crónicas del Valle Gris", null, PendingState.NOT_FOUND, ""),
+            PendingWork("w:3", "La Espada sin Nombre", null, PendingState.INSUFFICIENT, "Solo se conocen títulos en español"),
+            PendingWork("w:4", "Jardín de Medianoche", null, PendingState.INCOMPLETE, ""),
+            PendingWork("w:5", "Torre del Alba", null, PendingState.CONFLICT, ""),
+            PendingWork("w:6", "Río de Ceniza", null, PendingState.UNREVIEWED, ""),
+        )
+        compose.setContent { MangaTheme { MalReviewButton(fake) {} } }
+        compose.onNodeWithTag(MAL_REVIEW_BUTTON_TAG).performClick()
+        compose.onNodeWithTag(MAL_PENDING_OPEN_TAG).performScrollTo().performClick()
+        compose.onNodeWithText("Obras pendientes (6)").assertExists()
+        shot("mal-pendientes", compose.onAllNodes(isDialog()).onLast())
     }
 
     @Test fun linkCheckResults() {

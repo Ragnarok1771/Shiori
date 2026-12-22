@@ -334,12 +334,16 @@ private fun OpButton(label: String, enabled: Boolean = true, tag: String? = null
  */
 @Composable
 private fun PendingDialog(source: MalReviewSource, onSearch: (String) -> Unit, onDismiss: () -> Unit) {
-    val rows by source.pending.collectAsStateWithLifecycle(emptyList())
+    // null hasta el primer dato: no se dice «0» ni «no queda ninguna» antes de leerlas.
+    val loaded by source.pending.collectAsStateWithLifecycle(null)
+    val rows = loaded.orEmpty()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Obras pendientes (${rows.size})") },
+        title = { Text(if (loaded == null) "Obras pendientes" else "Obras pendientes (${rows.size})") },
         text = {
-            if (rows.isEmpty()) {
+            if (loaded == null) {
+                Text("Cargando…")
+            } else if (rows.isEmpty()) {
                 Text("No queda ninguna obra sin vincular.")
             } else {
                 LazyColumn(Modifier.heightIn(max = 440.dp).testTag(MAL_PENDING_LIST_TAG), verticalArrangement = Arrangement.spacedBy(2.dp)) {

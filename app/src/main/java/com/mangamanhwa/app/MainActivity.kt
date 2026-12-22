@@ -325,7 +325,7 @@ private fun App() {
                                 navController.goToTab(top.route)
                             },
                             icon = { Icon(if (selected) top.selectedIcon else top.icon, contentDescription = null) },
-                            label = { Text(top.label) },
+                            label = { Text(top.label, maxLines = 1, softWrap = false) },
                         )
                     }
                 }

@@ -141,6 +141,9 @@ class NavM5Test {
                 val node = rule.onNodeWithTag(tag(label))
                 node.assertIsDisplayed()
                 node.assert(hasContentDescription(label))
+                // Nombre, tocar y mantener pulsado en el mismo elemento de TalkBack (ninguno aparte sin nombre).
+                node.assert(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.OnLongClick))
+                node.assert(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.OnClick))
                 node.fetchSemanticsNode().boundsInRoot
             }
             // Sin texto visible en la fila: solo iconos.
@@ -161,6 +164,10 @@ class NavM5Test {
                 rule.onNodeWithTag(tag(label)).assertIsSelected()
                 labels.filter { it != label }.forEach { rule.onNodeWithTag(tag(it)).assertIsNotSelected() }
             }
+            val unnamed = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.OnLongClick) and
+                androidx.compose.ui.test.SemanticsMatcher.keyNotDefined(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription) and
+                androidx.compose.ui.test.SemanticsMatcher.keyNotDefined(androidx.compose.ui.semantics.SemanticsProperties.Text)).fetchSemanticsNodes()
+            assertEquals("elementos con «mantener pulsado» sin nombre", 0, unnamed.size)
             // Con el dedo, tocar no saca ningún nombre; mantener pulsado, sí (el del apartado pulsado).
             val tooltip = androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())
             assertEquals(0, rule.onAllNodes(hasText("Colecciones") and tooltip).fetchSemanticsNodes().size)

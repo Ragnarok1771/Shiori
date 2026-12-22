@@ -1,5 +1,11 @@
 package com.mangamanhwa.app.ui.library
 
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -129,18 +135,31 @@ fun LibraryScreen(
         // M5.1 §3: cinco iconos en espacios iguales (la tercera justo en el centro), sin desplazamiento.
         androidx.compose.material3.PrimaryTabRow(selectedTabIndex = pagerState.currentPage) {
             TABS.forEachIndexed { index, (label, icon) ->
+                val selected = pagerState.currentPage == index
+                val tip = androidx.compose.material3.rememberTooltipState()
+                val open: () -> Unit = { scope.launch { pagerState.animateScrollToPage(index) } }
                 androidx.compose.material3.TooltipBox(
                     positionProvider = androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider(
                         androidx.compose.material3.TooltipAnchorPosition.Below,
                     ),
                     tooltip = { PlainTooltip { Text(label) } },
-                    state = androidx.compose.material3.rememberTooltipState(),
+                    state = tip,
+                    // Un solo elemento para TalkBack con nombre, rol, estado, tocar y mantener pulsado (el del nombre
+                    // emergente, si no, sería otro elemento sin nombre).
+                    modifier = Modifier.clearAndSetSemantics {
+                        contentDescription = label
+                        role = androidx.compose.ui.semantics.Role.Tab
+                        this.selected = selected
+                        testTag = libraryTabTag(label)
+                        onClick { open(); true }
+                        onLongClick { scope.launch { tip.show() }; true }
+                    },
                 ) {
                     Tab(
-                        selected = pagerState.currentPage == index,
-                        onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                        icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(24.dp)) },
-                        modifier = Modifier.heightIn(min = 48.dp).testTag(libraryTabTag(label)),
+                        selected = selected,
+                        onClick = open,
+                        icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
                     )
                 }
             }

@@ -632,7 +632,7 @@ fun DetailScreen(
             onSearch = viewModel::malSearch,
             onPick = { entry, alias ->
                 val currentId = state.malLink?.malId?.takeIf { it > 0 } ?: state.identity?.malId
-                if (currentId == entry.id) {
+                if (!pickNeedsConfirmation(currentId, entry.id)) {
                     malDialog = false
                     viewModel.malLink(entry, alias)
                 } else {
@@ -910,6 +910,9 @@ private fun Description(manga: Manga) {
         }
     }
 }
+
+/** M5.1 §4.2: elegir a mano solo vincula sin preguntar si es la que ya está vinculada; si no, siempre con confirmación. */
+internal fun pickNeedsConfirmation(currentMalId: Int?, pickedMalId: Int): Boolean = currentMalId != pickedMalId
 
 private fun coverSource(source: coil3.decode.DataSource): String = when (source) {
     coil3.decode.DataSource.MEMORY_CACHE, coil3.decode.DataSource.MEMORY -> "memoria"

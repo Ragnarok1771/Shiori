@@ -199,7 +199,7 @@ class LibraryPubM4Test {
 
     @Test fun fiveTabsAndCollectionsTab() {
         val vm = show()
-        listOf("Biblioteca", "Colecciones", "Historial", "Descargas", "Resumen").forEach { rule.onNodeWithText(it).assertExists() }
+        listOf("Biblioteca", "Colecciones", "Historial", "Descargas", "Resumen").forEach { rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag(it)).assertExists() }
         rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Colecciones")).performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Aún no tienes colecciones").fetchSemanticsNodes().isNotEmpty() }
         shot("colecciones-vacia")

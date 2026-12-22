@@ -171,7 +171,7 @@ class ExploreViewModel(
     private val _state = MutableStateFlow(ExploreState())
     val state: StateFlow<ExploreState> = _state.asStateFlow()
 
-    /** M5 §4.4: cómo se ven los resultados de Explorar (independiente de la Biblioteca y de Descubrir). */
+    /** M5 §4.4: cómo se ven los resultados de Explorar (independiente de la Biblioteca). */
     val layout: StateFlow<com.mangamanhwa.app.data.LibraryLayout> = settings.settings.map { it.exploreLayout }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, com.mangamanhwa.app.data.LibraryLayout.GRID3)
