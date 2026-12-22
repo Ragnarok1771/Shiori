@@ -82,6 +82,12 @@
   descartaron» sin precisar que fuiste tú: el diagnóstico lo detalla. Un autor solo confirma una coincidencia
   dudosa si el nombre completo es igual (un apellido compartido no basta), así que una romanización distinta
   del nombre deja la obra para que la confirmes tú.
+- **Corrección M4.4 sin comprobar en el teléfono.** Las vinculaciones, la sincronización inmediata y las propuestas
+  tienen pruebas con obras inventadas y MyAnimeList simulado. La apertura de fichas se midió en la JVM con una fuente
+  simulada: compara la v1.0.199 con M4.4 en las mismas condiciones, pero no dice cuánto tarda en tu móvil (para eso,
+  «Medición de apertura»). Si la lista llega mientras la ficha sube, espera a que termine la subida (como mucho
+  400 ms). Una lista de nombres separados solo por comas que termina en punto sigue sin leerse como lista (se
+  confunde con una frase); con «;», « / », «|», «·» o «•» sí.
 - **Corrección M4.3 sin comprobar en el teléfono.** La identificación nueva tiene pruebas de principio a fin con
   datos ficticios y MyAnimeList simulado (no se consulta de verdad desde las pruebas). Las mediciones de apertura
   de fichas se hicieron en la JVM con una fuente simulada: comparan versiones, pero no dicen cuánto tarda en tu

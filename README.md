@@ -87,7 +87,7 @@ Qué se publicó cada día y cuándo se espera lo siguiente, con el origen de ca
 <td valign="top">
 
 **🔗 MyAnimeList**<br>
-Opcional: importa tu lista y sincroniza estados y capítulos leídos. Encuentra cada obra por todos sus títulos (también en español) y las dudosas esperan tu confirmación. La sesión se guarda cifrada.
+Opcional: importa tu lista y sincroniza estados y capítulos leídos. Encuentra cada obra por todos sus títulos (también en español), confirma con autores, formato y país, y las dudosas esperan tu confirmación. Puedes comprobar, cambiar o retirar cada vinculación. La sesión se guarda cifrada.
 
 </td>
 </tr>
@@ -194,8 +194,10 @@ Se instala y se usa. Shiori no trae ni recomienda repositorios de extensiones: d
 <sub>Colecciones · Colección inteligente · Editor de condiciones · Elegir la portada · Más filtros</sub>
 
 <img src="docs/img/capturas/mal-revision.webp" width="200" alt="Resumen de la revisión de vinculaciones con MyAnimeList">
+<img src="docs/img/capturas/mal-gestionar.webp" width="200" alt="Gestionar la vinculación de una obra con MyAnimeList">
+<img src="docs/img/capturas/mal-comprobacion.webp" width="200" alt="Comprobación de las obras vinculadas">
 
-<sub>Revisión de vinculaciones con MyAnimeList (por grupos)</sub>
+<sub>Revisión de vinculaciones con MyAnimeList (por grupos) · Gestionar una vinculación · Comprobar las vinculadas</sub>
 
 </div>
 

@@ -483,6 +483,43 @@ usuario: las obras del usuario solo sirvieron como muestras de diagnóstico y qu
   el ritmo si hay al menos 3 numerados.
 - Tutoriales (141 temas, 5 actualizados) y documentación al día.
 
+## M4.4 — Vinculaciones con MyAnimeList fiables y apertura de fichas sin tirones
+
+**Estado:** implementado y probado automáticamente; **pendiente de verificar en el teléfono**. Base de datos v28
+(`MIGRATION_27_28` solo añade dos tablas: `work_title_refs` y `mal_history`). Ninguna regla depende de títulos
+concretos, identificadores fijos ni de la biblioteca del usuario; las pruebas usan obras inventadas.
+
+- **Procedencia de cada título** (biblioteca, cada fuente, cada ficha de MyAnimeList, alias del usuario). Al cambiar
+  o retirar una vinculación se retiran los títulos, autores, catálogos y la portada automática que solo traía esa
+  entrada; se conservan los alias, los títulos que también aporta una fuente, la portada elegida a mano, la lectura
+  y la vinculación vigente. Los títulos de MyAnimeList no sirven de prueba para confirmar su propia vinculación.
+- **Reparación de datos heredados** al abrir la versión nueva, repetible y sin duplicar: retira restos de
+  vinculaciones anteriores sin tocar lo válido ni exigir reinstalar o volver a añadir obras.
+- **Confianza:** un solo título igual sin nada más no basta; formato, país o autores contradictorios llevan a
+  «por confirmar» aunque el título sea idéntico; un apellido compartido o las mismas letras en otro orden no son el
+  mismo autor; una homónima débil en la primera página no detiene la búsqueda en las siguientes.
+- **Gestionar una vinculación** desde la ficha: «Abrir en MyAnimeList», «Cambiar por otra» y «Esta no es mi obra»
+  (retira la vinculación y lo suyo; no toca la lista de MyAnimeList, que se puede limpiar aparte con su propia
+  confirmación).
+- **Comprobar las vinculadas** (panel MAL): señala posibles errores (formato, país, autores, títulos, secuelas,
+  número repetido) con lo guardado y solo consulta las que no tienen ficha; no cambia ninguna vinculación.
+- **Propuestas persistentes:** «Sí, vincular», «No es esta», «Elegir otra», «Revisar después»; ya no se sustituyen
+  solas a los pocos segundos (la identificación automática al abrir la ficha respeta la propuesta pendiente) y no se
+  vincula una distinta de la que se mostró.
+- **Sincronización inmediata** tras una vinculación automática segura o confirmada, con la sincronización automática
+  activada y respetando «Añadir obras nuevas», lo que ya hay en tu lista y las obras que quitaste; cola guardada en
+  el móvil, sin duplicados, nada a otra cuenta, nunca una propuesta sin confirmar.
+- **Panel MAL** con «Más detalles» (por confirmar, pendientes, última sincronización, en tu lista, para revisar) e
+  **historial técnico** por obra en el diagnóstico (últimos 12 pasos, sin datos de la cuenta).
+- **Apertura de fichas:** «Medición de apertura» cuenta desde el toque y separa la subida de lo demás. La lista de
+  capítulos que llega a mitad de la subida se pone al terminarla (como mucho 400 ms de espera), sin rueda durante la
+  subida; la ya vista en la sesión está desde el primer fotograma. Comparación simulada en el
+  paquete privado de entrega (no son medidas del teléfono).
+- Analizador de nombres alternativos: una lista con separadores que termina en punto ya no se descarta entera.
+- Privacidad: los títulos reales de la biblioteca del usuario que quedaban en pruebas y documentos se sustituyeron
+  por obras inventadas (sin reescribir el historial de git).
+- Tutoriales (143 temas: 2 nuevos y 5 actualizados) y documentación al día.
+
 ## M10 — Bienvenida y centro de tutoriales (adelantado en la revisión de la v1.0.89)
 
 **Estado:** hecho para todas las funciones actuales (detalle en `docs/revision-v1.0.89.md` §6):

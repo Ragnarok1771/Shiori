@@ -158,6 +158,14 @@ implementa hasta que lo autorice el usuario.** Este documento no sustituye al do
     «Sin datos suficientes» con pocas publicaciones. Sin cambios en la base de datos (v27). Tutoriales (141
     temas). Ver `docs/documento-maestro.md` (M4.3).
     - **Pendiente de verificar en el teléfono:** todo M4.3 (guía en el paquete privado de entrega).
+
+18. **M4.4: vinculaciones con MyAnimeList fiables y apertura de fichas** (revisión en el teléfono de la
+    v1.0.199): procedencia de cada título y limpieza al cambiar o retirar una vinculación, reparación de datos
+    heredados, confianza con autores/formato/país, «Gestionar una vinculación», «Comprobar las vinculadas»,
+    propuestas que no se sustituyen solas, sincronización inmediata tras vincular, panel con más detalles e
+    historial técnico; apertura de fichas sin la lista a mitad de la subida. Base de datos v28 (solo añade dos
+    tablas). Tutoriales (143 temas). Ver `docs/documento-maestro.md` (M4.4).
+    - **Pendiente de verificar en el teléfono:** todo M4.4 (guía en el paquete privado de entrega).
     - Trabajo detenido aquí: **M5 no empieza sin autorización expresa**.
 
 ### Comprobaciones pendientes de la etapa C (no se borran)
