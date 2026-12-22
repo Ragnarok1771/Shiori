@@ -36,7 +36,7 @@ lo tolera.
 
 ## Fallos de la compilación (CI) y su corrección
 
-Las dos primeras publicaciones de M5 (ejecuciones 210 y 211) no salieron: la batería de GitHub falló en dos pruebas que
+Las primeras publicaciones de M5 (ejecuciones 210 a 213) no salieron: la batería de GitHub falló en dos pruebas que
 aquí pasaban. Ninguna expectativa se cambió; se corrigió lo que esperaban o la causa:
 
 - `DiscoverM5Test`: contaba también la consulta de la ficha que hace «Añadir» (por número de obra), no solo las
@@ -52,6 +52,9 @@ aquí pasaban. Ninguna expectativa se cambió; se corrigió lo que esperaban o l
   no se cierra). Las cinco pruebas que crean la Biblioteca la detienen ahora antes de cerrar su base
   (`stopViewModels`). Se midió también quitar del todo el trabajo en segundo plano: el arranque con 2000 obras volvía
   a un fotograma de 50 ms, así que las tarjetas siguen fuera del hilo de la pantalla.
+- En la ejecución 212, `DiscoverM5Test` contó también la búsqueda por título con que la app identifica una obra al
+  añadirla (llega en segundo plano, según el momento). Ahora cuenta solo las búsquedas sin título, que son las de
+  Descubrir.
 
-La publicación válida es la v1.0.212.
+La publicación válida es la v1.0.214.
 
