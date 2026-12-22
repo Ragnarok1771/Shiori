@@ -14,6 +14,7 @@ enum class TutorialTarget(val label: String) {
     EXTENSIONS("Abrir Extensiones"),
     LIBRARY("Abrir Biblioteca"),
     EXPLORE("Abrir Explorar"),
+    DISCOVER("Abrir Descubrir"),
     CALENDAR("Abrir Calendario"),
     DOWNLOADS("Abrir Descargas"),
     SETTINGS_APPEARANCE("Abrir Ajustes › Apariencia"),

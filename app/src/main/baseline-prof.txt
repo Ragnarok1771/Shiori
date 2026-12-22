@@ -1,0 +1,5 @@
+# M5 §2: perfil de referencia de Shiori. Con él, Android compila de antemano el código propio de la app al instalarla
+# (lo instala androidx.profileinstaller también fuera de Google Play) y la primera apertura de cada pantalla tras arrancar
+# no se ejecuta interpretada. Solo el código de la app; las bibliotecas traen el suyo.
+HSPLcom/mangamanhwa/app/**;->**(**)**
+Lcom/mangamanhwa/app/**;

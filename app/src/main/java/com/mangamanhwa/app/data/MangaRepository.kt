@@ -37,9 +37,13 @@ data class NewChapters(val mangaId: String, val title: String, val count: Int)
 
 /** Obras de extensiones que se completan cada vez que se abre la biblioteca (para no saturar las fuentes). */
 private const val BACKFILL_EXT_MAX = 25
+/** M5 §2: lo que mira la Biblioteca y la ficha puede escribir al abrirse (para «Medición de apertura»). */
+private val WATCHED_TABLES = arrayOf("library", "work_tracking", "external_meta", "source_checks", "ref_meta")
 private const val READABILITY_PARALLEL = 6
 private const val DAY_MS = 24 * 60 * 60 * 1000L
 private const val HOME_CACHE_MS = 10 * 60 * 1000L
+/** M5 §4.3: las búsquedas de Descubrir se guardan una hora (no se repiten al cambiar de pestaña). */
+private const val RECOMMEND_CACHE_MS = 60 * 60 * 1000L
 
 /** Fuentes alternativas vinculadas (M1.1 §20): cada cuánto como mucho, cuántas y cuánto esperar a cada una. */
 internal const val ALT_SPACING_MS = 6 * 60 * 60 * 1000L
@@ -486,6 +490,18 @@ class MangaRepository(
             filled++
         }
         return filled
+    }
+
+    /**
+     * M5 §2: avisa cuando se escriben las tablas que mira la Biblioteca (para «Medición de apertura» de la ficha). Llamar
+     * fuera del hilo de la pantalla; devuelve cómo dejar de avisar.
+     */
+    fun watchWrites(onWrite: (Set<String>) -> Unit): () -> Unit {
+        val observer = object : androidx.room.InvalidationTracker.Observer(WATCHED_TABLES) {
+            override fun onInvalidated(tables: Set<String>) = onWrite(tables)
+        }
+        db.invalidationTracker.addObserver(observer)
+        return { db.invalidationTracker.removeObserver(observer) }
     }
 
     /** Comprueba de verdad una imagen (la app pone el cargador de imágenes; sin él, no se puede saber). */
@@ -1047,6 +1063,63 @@ class MangaRepository(
         val result = filterReadable(fresh, showIncomplete = false).map { it.first }.take(DISCOVER_SIZE)
         discoverCache[key] = System.currentTimeMillis() to result
         return result
+    }
+
+    private val recommendCache = boundedCache<String, Pair<Long, List<com.mangamanhwa.app.data.discover.RecGroup>>>(8)
+
+    /**
+     * M5 §4.3: los grupos de Descubrir para [taste] (ver [com.mangamanhwa.app.data.discover.Recommender]). Como mucho
+     * cuatro búsquedas en MangaDex (sin contenido +18), guardadas una hora; [seed] pide otra tanda («Actualizar»).
+     * Nunca obras que ya tienes ni las de [hidden]; solo manga, manhwa y manhua con capítulos legibles.
+     */
+    suspend fun recommendations(taste: com.mangamanhwa.app.data.discover.Taste, hidden: Set<String>, seed: Int = 0): List<com.mangamanhwa.app.data.discover.RecGroup> {
+        val R = com.mangamanhwa.app.data.discover.Recommender
+        val cacheKey = "${taste.hashCode()}:$seed"
+        val owned = works.observeLibraryIds().first().toHashSet()
+        recommendCache[cacheKey]?.takeIf { System.currentTimeMillis() - it.first < RECOMMEND_CACHE_MS }?.let { (_, groups) ->
+            return R.mix(groups) { it.id in owned || it.id in hidden }
+        }
+        val all = runCatching { genres() }.getOrDefault(emptyList()).filterNot { it.adult }.associateBy { R.key(it.name) }
+        fun ids(names: List<String>, n: Int) = names.mapNotNull { all[R.key(it)]?.id }.distinct().take(n)
+        // Cada tanda empieza en otro punto de la lista (variedad sin pedir más).
+        val offset = (seed % 4) * 30
+        suspend fun search(genreIds: List<String>, any: Boolean, order: SortOrder, kind: ComicKind = ComicKind.ALL, since: String? = null) =
+            runCatching {
+                api.searchManga("", genreIds, kind, order, offset, limit = 30, anyGenre = any, createdSince = since, ratings = ContentPrefs.SAFE_RATINGS).items
+            }.getOrDefault(emptyList())
+        val groups = mutableListOf<com.mangamanhwa.app.data.discover.RecGroup>()
+        var failures = 0
+        suspend fun group(kind: com.mangamanhwa.app.data.discover.RecKind, reason: String, fetch: suspend () -> List<Manga>) {
+            if (groups.size >= R.MAX_QUERIES) return
+            val items = fetch()
+            if (items.isEmpty()) failures++
+            groups += com.mangamanhwa.app.data.discover.RecGroup(kind, reason, items)
+        }
+        taste.liked.firstOrNull()?.let { (title, genres) ->
+            val g = ids(genres, 2)
+            if (g.isNotEmpty()) group(com.mangamanhwa.app.data.discover.RecKind.LIKED, "Porque te gustó «$title»") { search(g, any = false, order = SortOrder.RATING) }
+        }
+        ids(taste.recentGenres, 2).takeIf { it.isNotEmpty() && !taste.isNew }?.let { g ->
+            group(com.mangamanhwa.app.data.discover.RecKind.RECENT, "Similar a tus lecturas recientes") { search(g, any = false, order = SortOrder.POPULAR) }
+        }
+        ids(taste.genres, 3).takeIf { it.isNotEmpty() }?.let { g ->
+            group(com.mangamanhwa.app.data.discover.RecKind.GENRES, "Basado en tus géneros favoritos") { search(g, any = true, order = SortOrder.POPULAR) }
+        }
+        val since = java.time.LocalDate.now().minusMonths(12).atStartOfDay()
+            .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"))
+        val format = taste.formats.firstOrNull() ?: ComicKind.MANHWA
+        group(com.mangamanhwa.app.data.discover.RecKind.FORMAT, "Descubre nuevos ${R.formatLabel(format)}") { search(emptyList(), any = false, order = SortOrder.POPULAR, kind = format, since = since) }
+        if (taste.isNew && taste.genres.isEmpty()) {
+            group(com.mangamanhwa.app.data.discover.RecKind.START, "Las más valoradas para empezar") { search(emptyList(), any = false, order = SortOrder.RATING) }
+        }
+        if (failures == groups.size) throw java.io.IOException("No se pudo consultar MangaDex. Comprueba la conexión e inténtalo de nuevo.")
+        // Solo manga, manhwa y manhua con portada y capítulos que se puedan leer (lo mismo que en Inicio).
+        val candidates = groups.flatMap { it.items }.filter { it.id !in owned && !it.coverUrl.isNullOrBlank() && compatibleFormat(it) }.distinctBy { it.id }
+        candidates.forEach { mangaCache.putIfAbsent(it.id, it) }
+        val readable = filterReadable(candidates, showIncomplete = false).mapTo(HashSet()) { it.first.id }
+        val checked = groups.map { g -> g.copy(items = g.items.filter { it.id in readable }) }
+        recommendCache[cacheKey] = System.currentTimeMillis() to checked
+        return R.mix(checked) { it.id in owned || it.id in hidden }
     }
 
     /** No es de formato incompatible (cómic occidental o novela), contando las correcciones manuales. */

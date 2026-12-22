@@ -157,8 +157,11 @@ fun ExploreScreen(
         )
     }
 
+    val layout by viewModel.layout.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
         // M4.1 §9: la búsqueda por autor o dibujante se retiró; solo se busca por título.
+        // M5 §4.4: al lado, cómo se ven los resultados (2, 3 o 4 columnas, o lista; solo en Explorar).
+        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = state.query,
             onValueChange = viewModel::onQueryChange,
@@ -174,8 +177,10 @@ fun ExploreScreen(
             singleLine = true,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
             shape = MaterialTheme.shapes.extraLarge,
-            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp).testTag(EXPLORE_SEARCH_FIELD_TAG),
+            modifier = Modifier.weight(1f).padding(start = 12.dp, top = 8.dp).testTag(EXPLORE_SEARCH_FIELD_TAG),
         )
+            Box(Modifier.padding(top = 8.dp, end = 4.dp)) { com.mangamanhwa.app.ui.library.LayoutPicker(layout, viewModel::setLayout) }
+        }
 
         // Filtros como desplegables: tipo, estado, géneros y orden.
         LazyRow(
@@ -326,7 +331,7 @@ fun ExploreScreen(
             )
             else -> LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.Adaptive(minSize = 110.dp),
+                columns = GridCells.Fixed(layout.columns),
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -378,6 +383,7 @@ fun ExploreScreen(
                         obscured = LocalFilters.coverPending(manga, meta, state.adultNow, manga.id in failedChecks),
                         coverLoading = card.cover == null && card.coverPending,
                         onClick = { onOpenManga(manga.id) },
+                        list = layout.isList,
                     )
                 }
                 if (state.loadingMore) {

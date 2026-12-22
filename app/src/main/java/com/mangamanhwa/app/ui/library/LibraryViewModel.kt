@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
@@ -134,6 +135,9 @@ class LibraryViewModel(
             )
         }
     }.map { it to LibraryCounts.of(it) }
+        // M5 §2: con una Biblioteca grande, rehacer las tarjetas tras cada escritura cuesta; fuera del hilo de la pantalla
+        // (antes se hacía en él, también durante la subida de una ficha abierta encima).
+        .flowOn(kotlinx.coroutines.Dispatchers.Default)
         // La Biblioteca y el Resumen usan las mismas obras: se calculan una vez para los dos.
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
@@ -166,7 +170,7 @@ class LibraryViewModel(
             order = s.statusOrder,
             counts = counts,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
+    }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
     private val historyQuery = MutableStateFlow("")
     private val historyFilter = MutableStateFlow(HistoryFilter.ALL)
@@ -200,7 +204,7 @@ class LibraryViewModel(
             query = query,
             filter = filter,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
+    }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
 
     fun setHistoryQuery(query: String) { historyQuery.value = query }
     fun setHistoryFilter(filter: HistoryFilter) { historyFilter.value = filter }
@@ -218,7 +222,7 @@ class LibraryViewModel(
             all.map { it.entry }, readingStats, s.statusOrder, installedAt, day.date, day.zone,
             formatOf = { formats[it.mangaId] },
         ).copy(pending = PendingSummary.of(all), downloads = downloads, ratings = RatingSummary.of(all))
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Abre la Biblioteca con solo ese grupo (desde el Resumen): sin búsqueda ni otros filtros. */
     fun showGroup(group: LibraryGroup) {

@@ -2024,7 +2024,7 @@ data class MalLinkCounts(
     val lastSync: Long = 0,
     /** Vinculadas que, según la última sincronización, están en tu lista de MyAnimeList. */
     val inRemoteList: Int = 0,
-    /** Señaladas por «Comprobar las vinculadas» ([checked] = se comprobó en esta sesión). */
+    /** Señaladas por «Comprobar vinculaciones existentes» ([checked] = se comprobó en esta sesión). */
     val needsReview: Int = 0,
     val checked: Boolean = false,
 )

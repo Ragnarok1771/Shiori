@@ -112,10 +112,16 @@ class DemoServer(private val today: LocalDate = LocalDate.now(ZoneId.systemDefau
     private fun iso(date: LocalDate) = date.atTime(12, 0).atOffset(java.time.ZoneOffset.UTC)
         .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 
+    private val counts = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
+
+    /** Cuántas peticiones llegaron a [path] (para comprobar que algo no se pide otra vez). */
+    fun requests(path: String): Int = counts[path]?.get() ?: 0
+
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val url = request.url
         val path = url.encodedPath
+        counts.getOrPut(path) { java.util.concurrent.atomic.AtomicInteger() }.incrementAndGet()
         fun json(body: String, code: Int = 200) = Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
             .code(code).message(if (code == 200) "OK" else "Not Found").body(body.toResponseBody("application/json".toMediaType())).build()
         fun png(bytes: ByteArray) = Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")

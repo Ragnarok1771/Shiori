@@ -245,13 +245,15 @@ interface LibraryDao {
     suspend fun setNewMark(mangaId: String, at: Long?, count: Int)
 
     /** Al abrir la obra, los capítulos nuevos pasan a "vistos" (la etiqueta "NUEVO" sigue hasta medianoche). */
-    @Query("UPDATE library SET knownChapter = latestChapter, newCount = 0 WHERE mangaId = :mangaId")
+    // M5 §2: sin cambios no se escribe (cada escritura hace que todo lo que mira la Biblioteca se vuelva a leer).
+    @Query("UPDATE library SET knownChapter = latestChapter, newCount = 0 WHERE mangaId = :mangaId AND NOT (knownChapter IS latestChapter AND newCount = 0)")
     suspend fun markSeen(mangaId: String)
 
     /** Igual que [markSeen], pero con el último capítulo que se acaba de ver en la lista. */
     @Query(
         "UPDATE library SET latestChapter = MAX(COALESCE(latestChapter, :number), :number), " +
-            "knownChapter = MAX(COALESCE(latestChapter, :number), :number), newCount = 0 WHERE mangaId = :mangaId",
+            "knownChapter = MAX(COALESCE(latestChapter, :number), :number), newCount = 0 WHERE mangaId = :mangaId " +
+            "AND NOT (latestChapter IS NOT NULL AND latestChapter >= :number AND knownChapter IS latestChapter AND newCount = 0)",
     )
     suspend fun markSeenUpTo(mangaId: String, number: Double)
 }

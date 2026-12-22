@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
@@ -65,7 +66,32 @@ fun MangaCoverCard(
     obscured: Boolean = false,
     /** Se está buscando la portada (en vez del marcador de "sin portada", un indicador de carga). */
     coverLoading: Boolean = false,
+    /** M5 §4.4: vista de lista (portada pequeña y, al lado, título y datos) en vez de la tarjeta de cuadrícula. */
+    list: Boolean = false,
 ) {
+    if (list) {
+        androidx.compose.foundation.layout.Row(
+            modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.width(56.dp).aspectRatio(0.7f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                CoverImage(title, coverUrl, onCoverError, obscured, coverLoading)
+            }
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (badge != null || highlight != null) {
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 3.dp)) {
+                        if (badge != null) Pill(badge, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
+                        if (highlight != null) Pill(highlight, NewBadgeColor, com.mangamanhwa.app.ui.theme.contentOn(NewBadgeColor), bold = true)
+                    }
+                }
+                if (caption != null) {
+                    Text(caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                }
+            }
+        }
+        return
+    }
     Column(modifier = modifier.clickable(onClick = onClick)) {
         Box(
             modifier = Modifier
@@ -74,34 +100,7 @@ fun MangaCoverCard(
                 .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
-            var failed by remember(coverUrl) { mutableStateOf(false) }
-            if (coverUrl == null && coverLoading) {
-                androidx.compose.material3.CircularProgressIndicator(
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.align(Alignment.Center).size(24.dp),
-                )
-            } else if (coverUrl == null || failed) {
-                // Sin portada: un marcador en su lugar (nunca un hueco vacío).
-                Icon(
-                    Icons.AutoMirrored.Filled.MenuBook,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.align(Alignment.Center).size(40.dp),
-                )
-            }
-            val canBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
-            if (coverUrl != null && (!obscured || canBlur)) {
-                AsyncImage(
-                    model = coverUrl,
-                    contentDescription = title,
-                    contentScale = ContentScale.Crop,
-                    onError = {
-                        failed = true
-                        onCoverError?.invoke()
-                    },
-                    modifier = Modifier.fillMaxSize().then(if (obscured) Modifier.blur(28.dp) else Modifier),
-                )
-            }
+            CoverImage(title, coverUrl, onCoverError, obscured, coverLoading)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -148,6 +147,46 @@ fun MangaCoverCard(
                 modifier = Modifier.padding(top = 3.dp, start = 2.dp),
             )
         }
+    }
+}
+
+
+/** La portada (o su marcador mientras carga o si no hay), difuminada mientras no se sabe si es +18. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.CoverImage(
+    title: String,
+    coverUrl: String?,
+    onCoverError: (() -> Unit)?,
+    obscured: Boolean,
+    coverLoading: Boolean,
+) {
+    var failed by remember(coverUrl) { mutableStateOf(false) }
+    if (coverUrl == null && coverLoading) {
+        androidx.compose.material3.CircularProgressIndicator(
+            strokeWidth = 2.dp,
+            modifier = Modifier.align(Alignment.Center).size(24.dp),
+        )
+    } else if (coverUrl == null || failed) {
+        // Sin portada: un marcador en su lugar (nunca un hueco vacío).
+        Icon(
+            Icons.AutoMirrored.Filled.MenuBook,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+            modifier = Modifier.align(Alignment.Center).size(40.dp),
+        )
+    }
+    val canBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+    if (coverUrl != null && (!obscured || canBlur)) {
+        AsyncImage(
+            model = coverUrl,
+            contentDescription = title,
+            contentScale = ContentScale.Crop,
+            onError = {
+                failed = true
+                onCoverError?.invoke()
+            },
+            modifier = Modifier.fillMaxSize().then(if (obscured) Modifier.blur(28.dp) else Modifier),
+        )
     }
 }
 
