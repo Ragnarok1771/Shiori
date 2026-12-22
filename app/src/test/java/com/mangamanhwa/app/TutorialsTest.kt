@@ -111,7 +111,8 @@ class TutorialsTest {
     @Test fun t02_nothingUnimplementedIsPresentedAsAvailable() {
         Tutorials.topics.forEach { t ->
             val text = t.blocks.joinToString(" ") { it.text }
-            if ("AniList" in text) assertTrue(t.id, "no se consulta" in text && "pendiente" in text.lowercase())
+            // M6-0: AniList no es viable por sus condiciones (ya no «pendiente»): nunca se presenta como disponible.
+            if ("AniList" in text) assertTrue(t.id, "no se consulta ni se puede conectar" in text && "condiciones" in text)
             assertFalse(t.id, "Oficial" in text) // la marca «Oficial» aún no se usa
             // Las colecciones (M4) ya existen; los bloques futuros (M6 en adelante) aún no salen en ningún tema.
             // M5.1: Descubrir se retiró; ningún tema lo presenta como disponible.
