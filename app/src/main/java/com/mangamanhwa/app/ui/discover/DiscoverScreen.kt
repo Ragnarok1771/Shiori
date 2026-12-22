@@ -83,6 +83,8 @@ fun DiscoverScreen(viewModel: DiscoverViewModel, onOpenManga: (String) -> Unit, 
             if (r == SnackbarResult.ActionPerformed) viewModel.unhide(id) else viewModel.clearUndo()
         }
     }
+    // Al salir de la pestaña, el «Deshacer» pendiente se da por visto (no vuelve a salir al volver).
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { viewModel.clearUndo() } }
     if (tasteOpen) TasteDialog(viewModel, onTasteClose)
 
     Box(Modifier.fillMaxSize()) {
@@ -141,7 +143,7 @@ fun DiscoverScreen(viewModel: DiscoverViewModel, onOpenManga: (String) -> Unit, 
                                 if (layout.isList || layout.columns <= 2) {
                                     TextButton(onClick = { viewModel.hide(manga) }, modifier = Modifier.testTag(DISCOVER_HIDE_TAG)) { Text("No me interesa") }
                                 } else {
-                                    IconButton(onClick = { viewModel.hide(manga) }, modifier = Modifier.heightIn(max = 36.dp).testTag(DISCOVER_HIDE_TAG)) {
+                                    IconButton(onClick = { viewModel.hide(manga) }, modifier = Modifier.testTag(DISCOVER_HIDE_TAG)) {
                                         Icon(Icons.Outlined.ThumbDown, contentDescription = "No me interesa: ${manga.title}")
                                     }
                                 }

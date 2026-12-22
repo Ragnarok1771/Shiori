@@ -117,6 +117,9 @@ class DemoServer(private val today: LocalDate = LocalDate.now(ZoneId.systemDefau
     /** Cuántas peticiones llegaron a [path] (para comprobar que algo no se pide otra vez). */
     fun requests(path: String): Int = counts[path]?.get() ?: 0
 
+    /** Peticiones a las rutas que cumplen [match] (por ejemplo, todas las «/aggregate»). */
+    fun requestsWhere(match: (String) -> Boolean): Int = counts.filterKeys(match).values.sumOf { it.get() }
+
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val url = request.url

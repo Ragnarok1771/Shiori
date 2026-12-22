@@ -345,4 +345,20 @@ class LibraryOrganizeM3Test {
         // Los filtros no se guardan: al volver a abrir, se ve toda la Biblioteca.
         assertFalse(again.state.value.filters.anyFilter)
     }
+
+    /**
+     * Revisión de M5: las listas se calculan fuera del hilo de la pantalla, pero lo escrito en las búsquedas está al
+     * momento (sin esperar a esa vuelta), así que escribir o dictar deprisa no pierde letras.
+     */
+    @Test fun typedSearchIsThereAtOnceWhileTheListCatchesUp() {
+        val vm = viewModel()
+        collectors += CoroutineScope(Dispatchers.Main).launch { vm.query.collect {} }
+        "Pieza".forEachIndexed { i, _ ->
+            vm.setQuery("Pieza".take(i + 1))
+            assertEquals("Pieza".take(i + 1), vm.query.value)
+        }
+        vm.setHistoryQuery("Tor")
+        assertEquals("Tor", vm.historyText.value)
+        await("lista filtrada") { vm.state.value.filters.query == "Pieza" }
+    }
 }

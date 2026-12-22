@@ -16,6 +16,7 @@ import com.mangamanhwa.app.ui.home.HOME_START_TAG
 import com.mangamanhwa.app.ui.tutorials.WelcomeGate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -53,6 +54,11 @@ class NavM5Test {
         WelcomeGate.testInstallTimes = null
     }
 
+    /** Una pestaña de la barra inferior (rol «pestaña»), por su nombre. */
+    private fun tab(label: String) = androidx.compose.ui.test.SemanticsMatcher.expectValue(
+        androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab,
+    ) and hasText(label)
+
     private fun settle(ms: Long) {
         val end = System.currentTimeMillis() + ms
         while (System.currentTimeMillis() < end) { Thread.sleep(50); shadowOf(android.os.Looper.getMainLooper()).idle(); rule.waitForIdle() }
@@ -65,16 +71,15 @@ class NavM5Test {
             rule.onNode(hasText("Descubrir") and hasClickAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(HOME_START_TAG))).performClick()
             settle(1_000)
             rule.onNodeWithTag("tab-top:Descubrir").assertIsDisplayed()
-            // Las seis pestañas, por su nombre (en estrecho, las no elegidas lo dicen al lector de pantalla).
+            // Las seis pestañas, cada una con su nombre para el lector de pantalla (en estrecho, invisible salvo la elegida).
             listOf("Inicio", "Biblioteca", "Explorar", "Descubrir", "Calendario", "Ajustes").forEach { label ->
-                val nodes = rule.onAllNodes(hasClickAction() and (hasText(label) or hasContentDescription(label))).fetchSemanticsNodes()
-                assertTrue("falta la pestaña $label", nodes.isNotEmpty())
+                assertEquals("pestaña $label", 1, rule.onAllNodes(tab(label)).fetchSemanticsNodes().size)
             }
-            rule.onNode(hasClickAction() and hasContentDescription("Calendario")).performClick()
+            rule.onNode(tab("Calendario")).performClick()
             settle(800)
             rule.onNodeWithTag("tab-top:Calendario").assertIsDisplayed()
             // De vuelta a Inicio: la tarjeta sigue (la Biblioteca sigue vacía).
-            rule.onNode(hasClickAction() and hasContentDescription("Inicio")).performClick()
+            rule.onNode(tab("Inicio")).performClick()
             settle(800)
             rule.onNodeWithTag(HOME_START_TAG).assertIsDisplayed()
         }
@@ -84,7 +89,7 @@ class NavM5Test {
     @Test fun exploreKeepsQueryAndResultsAcrossTabs() {
         ActivityScenario.launch(MainActivity::class.java).use {
             settle(1_500)
-            rule.onNode(hasClickAction() and (hasText("Explorar") or hasContentDescription("Explorar")) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(HOME_START_TAG)).not()).performClick()
+            rule.onNode(tab("Explorar")).performClick()
             settle(1_000)
             rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("Faro")
             rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performImeAction()
@@ -92,9 +97,9 @@ class NavM5Test {
             val title = server.works[3].title // «El Último Guardián del Faro»
             assertTrue(rule.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty())
             val before = server.requests("/manga")
-            rule.onNode(hasClickAction() and hasContentDescription("Calendario")).performClick()
+            rule.onNode(tab("Calendario")).performClick()
             settle(800)
-            rule.onNode(hasClickAction() and hasContentDescription("Explorar")).performClick()
+            rule.onNode(tab("Explorar")).performClick()
             settle(800)
             rule.onNode(androidx.compose.ui.test.hasSetTextAction() and hasText("Faro")).assertIsDisplayed()
             assertTrue(rule.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty())

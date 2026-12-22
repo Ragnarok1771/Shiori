@@ -250,6 +250,16 @@ class DemoTour {
         tab("Explorar")
         settle(3500)
         shot("explorar")
+        // M5: Explorar en lista (su propia visualización) y vuelta a la cuadrícula.
+        rule.onNodeWithContentDescription("Visualización", substring = true).performClick()
+        settle(600)
+        rule.onNodeWithText("Lista").performClick()
+        settle(1500)
+        shot("explorar-lista")
+        rule.onNodeWithContentDescription("Visualización", substring = true).performClick()
+        settle(600)
+        rule.onNodeWithText("3 columnas").performClick()
+        settle(800)
 
         tab("Calendario")
         settle(3000)
@@ -407,6 +417,18 @@ class DemoTour {
         shot("tutoriales-categoria")
 
         println("Peticiones sin respuesta simulada: ${server.unknown.distinct()}")
+        scenario.close()
+    }
+
+    /** M5: alguien que acaba de instalar Shiori: «Empieza aquí» en Inicio y Descubrir con sus primeros grupos. */
+    @Test fun newUserTour() {
+        runBlocking { container.settings.setWelcomeSeen() }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        settle(4000)
+        shot("inicio-empezar")
+        tab("Descubrir")
+        settle(4000)
+        shot("descubrir")
         scenario.close()
     }
 

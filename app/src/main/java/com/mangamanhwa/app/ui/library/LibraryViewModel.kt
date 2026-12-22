@@ -173,6 +173,13 @@ class LibraryViewModel(
     }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
     private val historyQuery = MutableStateFlow("")
+
+    /**
+     * Lo escrito en las búsquedas, al momento: los estados de arriba se calculan fuera del hilo de la pantalla (M5) y
+     * un campo de texto que esperase a esa vuelta perdería letras al escribir o dictar deprisa.
+     */
+    val query: StateFlow<String> = filters.map { it.query }.stateIn(viewModelScope, SharingStarted.Eagerly, "")
+    val historyText: StateFlow<String> get() = historyQuery
     private val historyFilter = MutableStateFlow(HistoryFilter.ALL)
 
     /**

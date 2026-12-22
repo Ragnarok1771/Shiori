@@ -47,6 +47,9 @@ Cinco pestañas (Biblioteca, Colecciones, Historial, Descargas y Resumen). Cinco
 **🧩 Múltiples fuentes de lectura**<br>
 MangaDex y las extensiones compatibles con Mihon de los repositorios que tú añadas. Solo capítulos en español.
 
+**✨ Descubrir**<br>
+Recomendaciones calculadas en tu móvil a partir de tu Biblioteca, cada grupo con su motivo («Porque te gustó…», «Basado en tus géneros favoritos»…). «No me interesa» con «Deshacer». Sin cuentas ni servidores.
+
 </td>
 </tr>
 <tr>
@@ -137,7 +140,7 @@ Las portadas no se pierden entre pantallas y puedes elegir otra sin cambiar de f
 <td valign="top">
 
 **🎓 Tutoriales completos**<br>
-143 temas en 12 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
+148 temas en 13 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
 
 </td>
 <td valign="top">
@@ -165,11 +168,12 @@ Se instala y se usa. Shiori no trae ni recomienda repositorios de extensiones: d
 <div align="center">
 
 <img src="docs/img/capturas/explorar.webp" width="160" alt="Explorar">
+<img src="docs/img/capturas/descubrir.webp" width="160" alt="Descubrir">
 <img src="docs/img/capturas/ficha.webp" width="160" alt="Ficha de una obra">
 <img src="docs/img/capturas/descargas.webp" width="160" alt="Descargas con una obra automática">
 <img src="docs/img/capturas/tutoriales.webp" width="160" alt="Centro de tutoriales">
 
-<sub>Explorar · Ficha de una obra · Descargas (con descarga automática) · Centro de tutoriales</sub>
+<sub>Explorar · Descubrir · Ficha de una obra · Descargas (con descarga automática) · Centro de tutoriales</sub>
 
 <img src="docs/img/capturas/lector-zoom.webp" width="160" alt="Lector vertical ampliado">
 <img src="docs/img/capturas/lector-doble.webp" width="160" alt="Doble página">

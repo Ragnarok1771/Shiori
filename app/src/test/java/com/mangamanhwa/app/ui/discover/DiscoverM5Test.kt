@@ -84,8 +84,15 @@ class DiscoverM5Test {
     private val app: Context = ApplicationProvider.getApplicationContext()
     private val server = DemoServer()
 
+    /** Hace fallar las búsquedas de MangaDex que cumplan esto (como un error 429 o un corte). */
+    @Volatile private var failSearch: (okhttp3.HttpUrl) -> Boolean = { false }
+
     @Before fun setUp() {
-        AppContainer.testInterceptor = server
+        AppContainer.testInterceptor = okhttp3.Interceptor { chain ->
+            val url = chain.request().url
+            if (url.encodedPath == "/manga" && failSearch(url)) throw java.io.IOException("fallo simulado")
+            server.intercept(chain)
+        }
         val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
         val caps = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
         org.robolectric.Shadows.shadowOf(caps).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -132,5 +139,47 @@ class DiscoverM5Test {
         rule.onNodeWithText("Deshacer").performClick()
         await { runBlocking { !c.settings.settings.first().discoverDismissed.containsKey(hidden.id) } }
         await { !vm.state.value.loading && vm.state.value.groups.flatMap { it.items }.any { it.id == hidden.id } }
+    }
+
+    /**
+     * Revisión independiente de M5: como mucho [Recommender.MAX_QUERIES] búsquedas y [com.mangamanhwa.app.data.RECOMMEND_CHECK]
+     * comprobaciones por tanda; una tanda con alguna búsqueda fallida no se guarda (la próxima vez se repite) y una
+     * obra que añades mientras tanto deja de salir sin consultar otra vez.
+     */
+    @Test fun fewQueriesNoCachedFailuresAndAddedWorksLeave() {
+        val c = app.appContainer
+        runBlocking {
+            val all = c.repository.search("", emptyList(), ComicKind.ALL, SortOrder.POPULAR, 0).items
+            c.repository.setStatus(all.first { it.title == server.works[1].title }, ReadingStatus.COMPLETED, notify = false)
+        }
+        val taste = runBlocking { Recommender.taste(c.repository.observeLibrary().first(), emptyMap(), emptyList()) }
+        val searches = { server.requests("/manga") }
+        val checks = { server.requestsWhere { it.endsWith("/aggregate") } }
+
+        // Una búsqueda falla: se muestra lo demás, pero no se guarda.
+        failSearch = { it.queryParameter("order[rating]") != null }
+        val s0 = searches(); val k0 = checks()
+        val partial = runBlocking { c.repository.recommendations(taste, emptySet(), seed = 0) }
+        assertTrue(partial.isNotEmpty())
+        assertTrue("como mucho ${Recommender.MAX_QUERIES} búsquedas", searches() - s0 <= Recommender.MAX_QUERIES)
+        assertTrue("comprobaciones limitadas", checks() - k0 <= com.mangamanhwa.app.data.RECOMMEND_CHECK)
+        failSearch = { false }
+        val s1 = searches()
+        val full = runBlocking { c.repository.recommendations(taste, emptySet(), seed = 0) }
+        assertTrue("se vuelve a buscar tras un fallo", searches() > s1)
+        assertTrue(full.any { it.kind == RecKind.LIKED })
+        // Ya guardada: la misma tanda (y la que se repite cuatro después) no consulta nada.
+        val s2 = searches()
+        runBlocking { c.repository.recommendations(taste, emptySet(), seed = 4) }
+        assertEquals("guardada", s2, searches())
+
+        // En la pantalla: añadir una obra recomendada la quita sin volver a buscar.
+        val vm = DiscoverViewModel(c.repository, c.settings)
+        await { !vm.state.value.loading && vm.state.value.groups.isNotEmpty() }
+        val pick = vm.state.value.groups.first().items.first()
+        val s3 = searches()
+        runBlocking { c.repository.setStatus(pick, ReadingStatus.PLANNED, notify = false) }
+        await { vm.state.value.groups.flatMap { it.items }.none { it.id == pick.id } }
+        assertEquals(s3, searches())
     }
 }

@@ -44,6 +44,8 @@ private const val DAY_MS = 24 * 60 * 60 * 1000L
 private const val HOME_CACHE_MS = 10 * 60 * 1000L
 /** M5 §4.3: las búsquedas de Descubrir se guardan una hora (no se repiten al cambiar de pestaña). */
 private const val RECOMMEND_CACHE_MS = 60 * 60 * 1000L
+/** M5 §4.3: cuántas obras de una tanda se comprueban como mucho (una consulta cada una si no está guardada). */
+internal const val RECOMMEND_CHECK = 40
 
 /** Fuentes alternativas vinculadas (M1.1 §20): cada cuánto como mucho, cuántas y cuánto esperar a cada una. */
 internal const val ALT_SPACING_MS = 6 * 60 * 60 * 1000L
@@ -1074,10 +1076,14 @@ class MangaRepository(
      */
     suspend fun recommendations(taste: com.mangamanhwa.app.data.discover.Taste, hidden: Set<String>, seed: Int = 0): List<com.mangamanhwa.app.data.discover.RecGroup> {
         val R = com.mangamanhwa.app.data.discover.Recommender
-        val cacheKey = "${taste.hashCode()}:$seed"
+        // Las tandas se repiten cada cuatro (mismo desplazamiento): la misma clave aprovecha lo guardado.
+        val cacheKey = "${taste.hashCode()}:${seed % 4}"
         val owned = works.observeLibraryIds().first().toHashSet()
+        // También por título: una obra tuya leída desde una extensión puede no tener el número de MangaDex.
+        val ownedTitles = observeLibrary().first().mapTo(HashSet()) { R.key(it.title) }
+        val excluded: (Manga) -> Boolean = { it.id in owned || it.id in hidden || R.key(it.title) in ownedTitles }
         recommendCache[cacheKey]?.takeIf { System.currentTimeMillis() - it.first < RECOMMEND_CACHE_MS }?.let { (_, groups) ->
-            return R.mix(groups) { it.id in owned || it.id in hidden }
+            return R.mix(groups, excluded)
         }
         val all = runCatching { genres() }.getOrDefault(emptyList()).filterNot { it.adult }.associateBy { R.key(it.name) }
         fun ids(names: List<String>, n: Int) = names.mapNotNull { all[R.key(it)]?.id }.distinct().take(n)
@@ -1086,14 +1092,14 @@ class MangaRepository(
         suspend fun search(genreIds: List<String>, any: Boolean, order: SortOrder, kind: ComicKind = ComicKind.ALL, since: String? = null) =
             runCatching {
                 api.searchManga("", genreIds, kind, order, offset, limit = 30, anyGenre = any, createdSince = since, ratings = ContentPrefs.SAFE_RATINGS).items
-            }.getOrDefault(emptyList())
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
         val groups = mutableListOf<com.mangamanhwa.app.data.discover.RecGroup>()
         var failures = 0
-        suspend fun group(kind: com.mangamanhwa.app.data.discover.RecKind, reason: String, fetch: suspend () -> List<Manga>) {
+        suspend fun group(kind: com.mangamanhwa.app.data.discover.RecKind, reason: String, fetch: suspend () -> List<Manga>?) {
             if (groups.size >= R.MAX_QUERIES) return
             val items = fetch()
-            if (items.isEmpty()) failures++
-            groups += com.mangamanhwa.app.data.discover.RecGroup(kind, reason, items)
+            if (items == null) failures++
+            groups += com.mangamanhwa.app.data.discover.RecGroup(kind, reason, items.orEmpty())
         }
         taste.liked.firstOrNull()?.let { (title, genres) ->
             val g = ids(genres, 2)
@@ -1112,14 +1118,19 @@ class MangaRepository(
         if (taste.isNew && taste.genres.isEmpty()) {
             group(com.mangamanhwa.app.data.discover.RecKind.START, "Las más valoradas para empezar") { search(emptyList(), any = false, order = SortOrder.RATING) }
         }
-        if (failures == groups.size) throw java.io.IOException("No se pudo consultar MangaDex. Comprueba la conexión e inténtalo de nuevo.")
-        // Solo manga, manhwa y manhua con portada y capítulos que se puedan leer (lo mismo que en Inicio).
-        val candidates = groups.flatMap { it.items }.filter { it.id !in owned && !it.coverUrl.isNullOrBlank() && compatibleFormat(it) }.distinctBy { it.id }
+        if (groups.isNotEmpty() && failures == groups.size) throw java.io.IOException("No se pudo consultar MangaDex. Comprueba la conexión e inténtalo de nuevo.")
+        // Solo manga, manhwa y manhua con portada y capítulos que se puedan leer (lo mismo que en Inicio). Cada
+        // comprobación es una consulta: solo las que se pueden mostrar, unas pocas por grupo y [RECOMMEND_CHECK] en total.
+        val seen = HashSet<String>()
+        val candidates = groups.flatMap { g ->
+            g.items.filter { !excluded(it) && !it.coverUrl.isNullOrBlank() && compatibleFormat(it) && seen.add(it.id) }.take(R.PER_GROUP + 2)
+        }.take(RECOMMEND_CHECK)
         candidates.forEach { mangaCache.putIfAbsent(it.id, it) }
         val readable = filterReadable(candidates, showIncomplete = false).mapTo(HashSet()) { it.first.id }
         val checked = groups.map { g -> g.copy(items = g.items.filter { it.id in readable }) }
-        recommendCache[cacheKey] = System.currentTimeMillis() to checked
-        return R.mix(checked) { it.id in owned || it.id in hidden }
+        // Con alguna búsqueda fallida no se guarda: la próxima vez se vuelve a intentar.
+        if (failures == 0) recommendCache[cacheKey] = System.currentTimeMillis() to checked
+        return R.mix(checked, excluded)
     }
 
     /** No es de formato incompatible (cómic occidental o novela), contando las correcciones manuales. */

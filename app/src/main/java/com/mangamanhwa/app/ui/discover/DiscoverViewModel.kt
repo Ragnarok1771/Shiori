@@ -38,7 +38,12 @@ class DiscoverViewModel(
     private val settings: SettingsRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(DiscoverState())
-    val state: StateFlow<DiscoverState> = _state.asStateFlow()
+
+    /** Sin las obras que añades mientras tanto (al volver de su ficha ya no salen), sin consultar otra vez. */
+    val state: StateFlow<DiscoverState> = kotlinx.coroutines.flow.combine(_state, repository.observeLibraryIds()) { s, owned ->
+        if (owned.isEmpty()) s
+        else s.copy(groups = s.groups.map { g -> g.copy(items = g.items.filterNot { it.id in owned }) }.filter { it.items.isNotEmpty() })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, DiscoverState())
 
     val layout: StateFlow<LibraryLayout> = settings.settings.map { it.discoverLayout }
         .stateIn(viewModelScope, SharingStarted.Eagerly, LibraryLayout.GRID3)

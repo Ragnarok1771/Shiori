@@ -320,9 +320,11 @@ private fun App() {
         // barra llegaba antes que la pantalla al salir de Inicio). Inicio no lleva barra: la ruleta llega hasta arriba.
         bottomBar = {
             if (currentTop != null) {
-                // M5 §4.3: seis pestañas; en pantallas estrechas solo la elegida lleva su nombre (las demás, el icono,
-                // que el lector de pantalla nombra igual).
-                val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
+                // M5 §4.3: seis pestañas; en pantallas estrechas solo la elegida muestra su nombre. Las demás lo
+                // siguen teniendo (invisible), así que el lector de pantalla las nombra igual.
+                val narrow = with(androidx.compose.ui.platform.LocalDensity.current) {
+                    androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp() < 400.dp
+                }
                 NavigationBar {
                     topLevels.forEach { top ->
                         val selected = top == currentTop
@@ -331,7 +333,7 @@ private fun App() {
                             onClick = {
                                 navController.goToTab(top.route)
                             },
-                            icon = { Icon(if (selected) top.selectedIcon else top.icon, contentDescription = if (narrow && !selected) top.label else null) },
+                            icon = { Icon(if (selected) top.selectedIcon else top.icon, contentDescription = null) },
                             label = { Text(top.label, maxLines = 1, softWrap = false) },
                             alwaysShowLabel = !narrow,
                         )

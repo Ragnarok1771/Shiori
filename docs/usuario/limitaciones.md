@@ -82,6 +82,19 @@
   descartaron» sin precisar que fuiste tú: el diagnóstico lo detalla. Un autor solo confirma una coincidencia
   dudosa si el nombre completo es igual (un apellido compartido no basta), así que una romanización distinta
   del nombre deja la obra para que la confirmes tú.
+- **M5 sin comprobar en el teléfono.** Inicio, Explorar, Descubrir, la presentación y la apertura de la primera obra
+  tienen pruebas automáticas con obras inventadas y una fuente simulada, y mediciones en la JVM (no en un emulador ni
+  en un móvil: aquí no hay emulador). Comparan la v1.0.208 con M5 en las mismas condiciones, pero no dicen cuánto
+  tarda en tu móvil.
+- **Descubrir (M5).** Las recomendaciones salen de MangaDex (las extensiones no se consultan para no lanzar cientos de
+  búsquedas) y la primera vez necesitan conexión; después se guardan una hora. Una obra tuya leída desde una
+  extensión se reconoce por su número de MangaDex o por su título; con otro título podría salir recomendada.
+- **Columnas fijas en Explorar y Descubrir (M5).** Se elige 2, 3 o 4 columnas, como en la Biblioteca: en una tableta o
+  en horizontal las portadas salen más grandes que antes (Explorar ajustaba las columnas solo).
+- **Nombres sacados de la sinopsis (M4.4/M5).** Un fragmento de la sinopsis que parece un nombre alternativo solo
+  cuenta si coincide entero con otro catálogo; aun así, puede quedar como título por confirmar.
+- **Prueba del 404 de MyAnimeList (M5).** El aviso de error al confirmar una propuesta cuya ficha ya no existe se
+  comprueba por el camino de una propuesta caducada: el entorno de pruebas no deja simular ese 404 de principio a fin.
 - **Corrección M4.4 sin comprobar en el teléfono.** Las vinculaciones, la sincronización inmediata y las propuestas
   tienen pruebas con obras inventadas y MyAnimeList simulado. La apertura de fichas se midió en la JVM con una fuente
   simulada: compara la v1.0.199 con M4.4 en las mismas condiciones, pero no dice cuánto tarda en tu móvil (para eso,
@@ -89,7 +102,7 @@
   400 ms). Una lista de nombres separados solo por comas que termina en punto sigue sin leerse como lista (se
   confunde con una frase); con «;», « / », «|», «·» o «•» sí. Al revés, dos frases muy cortas con «;» justo
   después de «Otros nombres: …» pueden tomarse como dos nombres más (solo cuentan si coinciden enteros con otro
-  catálogo). Un título corto en coreano, japonés o chino cuenta como distintivo aunque tenga 2 o 3 caracteres.
+  catálogo). Desde M5, un título en coreano, japonés o chino necesita al menos 4 caracteres para contar solo.
   Si al actualizar no se puede leer la ficha de un número antiguo de MyAnimeList (sin conexión), sus restos se
   retiran en una apertura posterior.
 - **Corrección M4.3 sin comprobar en el teléfono.** La identificación nueva tiene pruebas de principio a fin con

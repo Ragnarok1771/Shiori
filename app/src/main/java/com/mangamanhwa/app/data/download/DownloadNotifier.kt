@@ -290,7 +290,8 @@ object DownloadNotifier {
 class DownloadActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val manager = context.appContainer.downloads
-        val pending = goAsync()
+        // goAsync() no da nada si onReceive no llega de un aviso de verdad (por ejemplo, llamado directamente).
+        val pending: PendingResult? = goAsync()
         com.mangamanhwa.app.ProcessScope.launch {
             try {
                 when (intent.action) {
@@ -299,7 +300,7 @@ class DownloadActionReceiver : BroadcastReceiver() {
                     CANCEL -> manager.cancelBatch()
                 }
             } finally {
-                pending.finish()
+                pending?.finish()
             }
         }
     }

@@ -7,7 +7,7 @@ import java.text.Normalizer
  * (funciona sin conexión) y describe solo lo que Shiori hace hoy. Las capturas son pantallas reales de la
  * app con datos inventados (carpeta assets/tutorials).
  */
-enum class TutorialIcon { START, EXTENSIONS, EXPLORE, LIBRARY, SOURCES, READER, DOWNLOADS, MAL, CALENDAR, BACKUP, CUSTOMIZE, TROUBLE }
+enum class TutorialIcon { START, EXTENSIONS, EXPLORE, DISCOVER, LIBRARY, SOURCES, READER, DOWNLOADS, MAL, CALENDAR, BACKUP, CUSTOMIZE, TROUBLE }
 
 /** A dónde lleva un botón de un tutorial (siempre algo que existe en la app). */
 enum class TutorialTarget(val label: String) {
