@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
@@ -154,16 +155,16 @@ class ScreenshotTour {
                 stats.addToDay(day.toEpochDay(), chapters * 4 * 60_000L)
             }
         }
-        rule.onNodeWithText("Historial").performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Historial")).performClick()
         settle(1500)
         shot("1_historial_vacio")
-        rule.onNodeWithText("Resumen").performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Resumen")).performClick()
         settle(2500)
         shot("1d_resumen")
         rule.onRoot().performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.2f) }
         settle(1500)
         shot("1e_resumen_abajo")
-        rule.onNodeWithText("Descargas").performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Descargas")).performClick()
         settle(1500)
         shot("1f_descargas")
         libraryFirstPage()
@@ -285,7 +286,7 @@ class ScreenshotTour {
 
         tab("Biblioteca")
         settle(1500)
-        rule.onNodeWithText("Historial").performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Historial")).performClick()
         settle(3000)
         shot("12_historial")
         libraryFirstPage()
@@ -300,7 +301,7 @@ class ScreenshotTour {
         back(); settle(1500)
         rule.onNodeWithText("sin fuente").performTextClearance()
         settle(1000)
-        rule.onNodeWithText("Descargas").performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Descargas")).performClick()
         settle(2500)
         shot("15_descargas")
         libraryFirstPage()
@@ -316,7 +317,7 @@ class ScreenshotTour {
 
     /** Vuelve a la primera pestaña de la biblioteca (pasando por "Historial" y deslizando). */
     private fun libraryFirstPage() {
-        rule.onNodeWithText("Historial").performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Historial")).performClick()
         settle(1200)
         rule.onRoot().performTouchInput { swipeRight(startX = width * 0.1f, endX = width * 0.9f) }
         settle(1500)

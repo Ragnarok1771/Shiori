@@ -2,6 +2,12 @@ package com.mangamanhwa.app
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -117,6 +123,50 @@ class NavM5Test {
             val asked = server.requestUrls().filter { it.encodedPath == "/manga" && it.queryParameter("limit") == "30" &&
                 (it.queryParameterValues("includedTags[]").isNotEmpty() || it.queryParameter("createdAtSince") != null) }
             assertEquals("$asked", 0, asked.size)
+        }
+    }
+
+    /**
+     * M5.1 §3: las pestañas de la Biblioteca son cinco iconos en espacios iguales (la tercera en el centro), todos a la
+     * vista en 360 dp, con su nombre para TalkBack, la elegida marcada, y el nombre al mantener pulsado.
+     */
+    @Test fun libraryTabsAreFiveCenteredIconsWithNames() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            settle(1_500)
+            rule.onNode(tab("Biblioteca")).performClick()
+            settle(1_000)
+            val labels = listOf("Biblioteca", "Colecciones", "Historial", "Descargas", "Resumen")
+            val tag: (String) -> String = { com.mangamanhwa.app.ui.library.libraryTabTag(it) }
+            val boxes = labels.map { label ->
+                val node = rule.onNodeWithTag(tag(label))
+                node.assertIsDisplayed()
+                node.assert(hasContentDescription(label))
+                node.fetchSemanticsNode().boundsInRoot
+            }
+            // Sin texto visible en la fila: solo iconos.
+            labels.forEach { label ->
+                assertEquals(0, rule.onAllNodes(hasText(label) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(tag(label)))).fetchSemanticsNodes().size)
+            }
+            val widths = boxes.map { it.width }
+            assertTrue("anchuras iguales: $widths", widths.max() - widths.min() <= 2f)
+            assertTrue("de izquierda a derecha", boxes.zipWithNext().all { (a, b) -> a.right <= b.left + 1f })
+            val screen = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().maxBy { it.boundsInRoot.width }.boundsInRoot
+            assertEquals("la tercera, en el centro", screen.center.x, boxes[2].center.x, 2f)
+            assertTrue("zona táctil de 48 dp", boxes.all { it.height >= 48f * 2f - 1f }) // xhdpi: 1 dp = 2 px
+            assertTrue("ocupan toda la anchura", boxes.first().left <= 1f && boxes.last().right >= screen.right - 1f)
+            rule.onNodeWithTag(tag("Biblioteca")).assertIsSelected()
+            labels.drop(1).forEach { label ->
+                rule.onNodeWithTag(tag(label)).performTouchInput { click() }
+                settle(600)
+                rule.onNodeWithTag(tag(label)).assertIsSelected()
+                labels.filter { it != label }.forEach { rule.onNodeWithTag(tag(it)).assertIsNotSelected() }
+            }
+            // Con el dedo, tocar no saca ningún nombre; mantener pulsado, sí (el del apartado pulsado).
+            val tooltip = androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())
+            assertEquals(0, rule.onAllNodes(hasText("Colecciones") and tooltip).fetchSemanticsNodes().size)
+            rule.onNodeWithTag(tag("Colecciones")).performTouchInput { longClick() }
+            settle(600)
+            assertEquals(1, rule.onAllNodes(hasText("Colecciones") and tooltip).fetchSemanticsNodes().size)
         }
     }
 
