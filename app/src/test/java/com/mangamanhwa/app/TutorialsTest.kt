@@ -76,7 +76,7 @@ class TutorialsTest {
         "primeros-pasos" to listOf("que-es", "tipos", "instalar", "configuracion", "permisos", "navegacion"),
         "extensiones" to listOf("conceptos", "anadir-repositorio", "compatibilidad", "instalar", "idiomas", "activar", "prioridades", "seguridad", "favoritos", "exportar", "eliminar", "falla", "buscar-repositorio"),
         "explorar" to listOf("rapida", "ampliada", "exhaustiva", "limites", "generos", "adultos", "modos", "desconocidos", "presentacion", "agrupacion"),
-        "biblioteca" to listOf("anadir", "estados", "visualizacion", "filtros", "orden", "historial", "progreso", "actualizar"),
+        "biblioteca" to listOf("anadir", "pestanas", "estados", "visualizacion", "filtros", "orden", "historial", "progreso", "actualizar"),
         "fuentes" to listOf("sin-fuente", "buscar", "comparar", "recomendada", "novelas", "confirmar", "cambiar", "identidad", "clasificar"),
         "lector" to listOf("modos", "gestos", "zoom", "doble-pagina", "ajustes", "controles", "final", "marcadores", "notas", "ordenar", "selector", "finalizacion", "posicion", "precarga", "cache", "errores", "alternativa", "ampliar"),
         "descargas" to listOf("individual", "varios", "automatica", "modalidades", "red", "cola", "avisos", "pausar", "simultaneas", "offline", "borrar", "precarga",

@@ -293,6 +293,18 @@ object Tutorials {
             p("Al leer un capítulo, la obra entra sola en «Leyendo» (si estaba en Plan para leer, Pausado o Abandonado, se mueve; Completado se respeta).")
             image("biblioteca", "Biblioteca en cuadrícula (obras de ejemplo).")
         }
+        topic("pestanas", "Las pestañas de la Biblioteca", "Cinco iconos arriba, en el mismo orden") {
+            p("Arriba, la Biblioteca tiene cinco apartados, cada uno con su icono y en este orden, de izquierda a derecha:")
+            steps(
+                "Libro abierto: Biblioteca, tus obras por estado.",
+                "Carpeta: Colecciones.",
+                "Reloj: Historial, lo leído por días.",
+                "Flecha hacia abajo con una línea: Descargas.",
+                "Barras de menor a mayor: Resumen, tus estadísticas.",
+            )
+            p("Mantén pulsado un icono para ver su nombre; el lector de pantalla también lo dice. El apartado abierto se marca con el color de acento y la línea de debajo. También puedes deslizar a izquierda o derecha para cambiar de apartado.")
+            go(LIBRARY)
+        }
         topic("colecciones", "Colecciones", "Agrupar tus obras: manuales e inteligentes") {
             p("En Biblioteca › «Colecciones» agrupas tus obras como quieras. Una obra puede estar en varias colecciones a la vez y nunca se duplica en la Biblioteca.")
             steps(
