@@ -460,6 +460,17 @@ fun DetailScreen(
                         )
                     }
                 }
+                if (state.identity != null) {
+                    item(key = "estadisticas") {
+                        // Capítulos de esta fuente sin leer (cada número una vez); null mientras llega la lista.
+                        val unread = state.takeIf { !it.chaptersLoading && it.chapters.isNotEmpty() }?.let { st ->
+                            val all = st.chapters.mapTo(HashSet()) { it.numberValue ?: it.id }
+                            val done = st.chapters.filter { st.progress[it.id]?.completed == true }.mapTo(HashSet()) { it.numberValue ?: it.id }
+                            (all - done).size
+                        }
+                        WorkStatsSection(unread, viewModel::workStats)
+                    }
+                }
                 state.identity?.let { identity ->
                     item { TechnicalInfo(identity, state.diagnosing, onDiagnose = viewModel::diagnose, onOpening = { openingReport = FichaOpening.report() }) }
                 }

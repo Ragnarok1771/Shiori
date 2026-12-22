@@ -58,6 +58,8 @@ class ActivityIndex(data: ActivityData, private val zone: ZoneId) {
     /** Desde cuándo hay tiempo por obra y relecturas (M7); null = aún nada. */
     val workTimeSince: LocalDate?
     val rereadSince: LocalDate?
+    /** Lecturas en el lector (primeras y relecturas) de capítulos descargados (desde M7; antes no se sabía). */
+    val offlineReads: Int
 
     init {
         val chapters = HashMap<LocalDate, Int>()
@@ -135,6 +137,7 @@ class ActivityIndex(data: ActivityData, private val zone: ZoneId) {
         firstDay = (chapters.keys + millis.keys).minOrNull()
         workTimeSince = data.workTime.minOfOrNull { it.day }?.let(LocalDate::ofEpochDay)
         rereadSince = data.rereads.minOfOrNull { it.at }?.let { dayOf(it, zone) }
+        offlineReads = data.reads.count { it.offline } + data.rereads.count { it.offline }
     }
 
     fun period(from: LocalDate, to: LocalDate): PeriodStats {

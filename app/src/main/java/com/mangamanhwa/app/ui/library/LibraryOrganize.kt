@@ -257,6 +257,9 @@ data class LibraryFilters(
     val pending: PendingFilter = PendingFilter.ANY,
     val downloads: DownloadFilter = DownloadFilter.ANY,
     val rating: RatingFilter = RatingFilter.ANY,
+    /** M7: solo estas obras (un grupo abierto desde el Resumen, p. ej. «Con reseña»); null = todas. */
+    val only: Set<String>? = null,
+    val onlyLabel: String? = null,
 ) {
     val isAscending: Boolean get() = ascending ?: sort.naturalAscending
 
@@ -265,7 +268,7 @@ data class LibraryFilters(
     /** Filtros de "Más filtros" que están puestos (para el número del botón). */
     val extraCount: Int
         get() = genres.size +
-            listOf(pub != null, pending != PendingFilter.ANY, downloads != DownloadFilter.ANY, rating != RatingFilter.ANY).count { it }
+            listOf(pub != null, pending != PendingFilter.ANY, downloads != DownloadFilter.ANY, rating != RatingFilter.ANY, only != null).count { it }
 
     /** Hay algún filtro puesto (la búsqueda y el orden no cuentan: tienen su propio botón). */
     val anyFilter: Boolean get() = status != null || kind != KindFilter.ALL || extraCount > 0
@@ -284,7 +287,8 @@ data class LibraryFilters(
             (pub == null || item.pub == pub) &&
             pending.accepts(item.pending) &&
             downloads.accepts(item.offlineChapters) &&
-            rating.accepts(item.score)
+            rating.accepts(item.score) &&
+            (only == null || item.entry.mangaId in only)
 }
 
 /** El orden de [filters] (ver [LibrarySort]). [today] y [zone], para la etiqueta "NUEVO" de hoy. */

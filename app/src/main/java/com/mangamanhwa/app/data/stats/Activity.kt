@@ -56,7 +56,7 @@ enum class ActivityKind {
 }
 
 /** Un capítulo leído en el lector (o releído), con su obra y su momento. */
-data class ReadMoment(val mangaId: String, val at: Long)
+data class ReadMoment(val mangaId: String, val at: Long, val offline: Boolean = false)
 
 /** Un capítulo que consta como terminado, y si se terminó en el lector. */
 data class CompletedRow(val mangaId: String, val chapterId: String, val chapterNumber: String?, val reader: Boolean)
@@ -99,7 +99,7 @@ interface ActivityDao {
     @Query("SELECT COUNT(*) FROM activity_events WHERE chapterId = :chapterId AND kind = :kind")
     suspend fun countFor(chapterId: String, kind: String): Int
 
-    @Query("SELECT mangaId, at FROM activity_events WHERE kind = :kind")
+    @Query("SELECT mangaId, at, COALESCE(offline, 0) AS offline FROM activity_events WHERE kind = :kind")
     fun observeMoments(kind: String): Flow<List<ReadMoment>>
 
     @Query("DELETE FROM activity_events WHERE mangaId = :mangaId")
@@ -118,7 +118,7 @@ interface ActivityDao {
     @Query("SELECT chapterId, kind, at FROM activity_events WHERE kind IN ('MANUAL', 'MAL', 'RESTORE')")
     fun observeOrigins(): Flow<List<OriginEvent>>
 
-    @Query("SELECT mangaId, readAt AS at FROM chapter_reads")
+    @Query("SELECT mangaId, readAt AS at, COALESCE(offline, 0) AS offline FROM chapter_reads")
     fun observeReads(): Flow<List<ReadMoment>>
 
     @Query("SELECT workId FROM work_reviews")

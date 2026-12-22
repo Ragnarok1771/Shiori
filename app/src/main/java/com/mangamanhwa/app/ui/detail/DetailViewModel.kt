@@ -967,6 +967,13 @@ class DetailViewModel(
     }
 
     /** Diagnóstico de capítulos y fuentes (solo lee; el resultado se puede copiar). */
+    /** M7 §7: «Tus estadísticas» (solo al desplegarlas; fuera del hilo principal). */
+    suspend fun workStats(): com.mangamanhwa.app.data.stats.WorkStats? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val workId = repository.works.workIdOf(mangaId) ?: return@withContext null
+        val day = com.mangamanhwa.app.data.Today.day.value
+        com.mangamanhwa.app.data.stats.WorkStats.of(repository.workActivity(workId), day.date, day.zone)
+    }
+
     fun diagnose() {
         val s = state.value
         val manga = s.manga ?: return
