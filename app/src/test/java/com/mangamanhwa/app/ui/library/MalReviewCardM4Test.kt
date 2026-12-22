@@ -71,15 +71,16 @@ class MalReviewCardM4Test {
         assertEquals(1, fake.started)
         fake.review.value = LinkReviewState(running = true, total = 4, done = 1, current = "Obra de prueba")
         compose.onNodeWithTag(MAL_REVIEW_PROGRESS_TAG).assertExists()
-        compose.onNodeWithText("Revisando 1 de 4 · Obra de prueba").assertExists()
-        compose.onNodeWithText("Detener la revisión").performClick()
+        // M5 §3.1 (cambio de texto pedido): el avance dice qué grupo se procesa.
+        compose.onNodeWithText("Buscando coincidencias en las obras sin vincular: 1 de 4 · Obra de prueba").assertExists()
+        compose.onNodeWithText("Detener la búsqueda").performScrollTo().performClick()
         assertEquals(1, fake.cancelled)
         fake.review.value = LinkReviewState(
             total = 4, done = 2, finished = true, stopped = "Revisión cancelada. Se conservan los resultados obtenidos.",
             linked = listOf(ReviewItem("w:1", "Obra A", "Coincide un título")),
             toConfirm = listOf(ReviewItem("w:2", "Obra B", "Hay 2 obras con el mismo título")),
         )
-        compose.onNodeWithText("Ver resultados").performClick()
+        compose.onNodeWithText("Ver resultados de la búsqueda").performScrollTo().performClick()
         compose.onNodeWithTag(MAL_REVIEW_SUMMARY_TAG).assertExists()
         // El resumen ocupa varias líneas: en la pantalla pequeña de la prueba hay que desplazarse hasta la lista.
         // M4.3 §13 (cambio de expectativa): cada grupo se abre al tocarlo (antes todas las obras salían desplegadas).
@@ -107,7 +108,7 @@ class MalReviewCardM4Test {
         )
         assertEquals(
             listOf(
-                "85 obras en la Biblioteca", "60 ya estaban vinculadas", "25 revisadas:",
+                "Búsqueda de coincidencias (obras sin vincular)", "85 obras en la Biblioteca", "60 ya estaban vinculadas (no se buscan)", "25 de 25 sin vincular procesadas:",
                 "  · 15 vinculadas automáticamente", "  · 5 pendientes de que elijas",
                 "  · 3 sin coincidencias (búsqueda completa)", "  · 0 incompletas (se seguirán buscando)",
                 "  · 0 con información insuficiente", "  · 0 en conflicto con otra obra", "  · 2 con errores de consulta",
@@ -116,6 +117,6 @@ class MalReviewCardM4Test {
         )
         // Detenida a medias: lo que falta se cuenta aparte, nunca como «sin coincidencias».
         val stopped = done.copy(done = 10, linked = items(6, "l"), toConfirm = items(2, "c"), notFound = items(1, "n"), errors = items(1, "e"))
-        assertEquals("15 sin revisar (revisión detenida)", reviewSummaryText(stopped).lines().last())
+        assertEquals("15 sin procesar (búsqueda detenida)", reviewSummaryText(stopped).lines().last())
     }
 }

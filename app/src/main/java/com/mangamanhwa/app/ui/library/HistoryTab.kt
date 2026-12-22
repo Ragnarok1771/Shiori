@@ -91,6 +91,7 @@ internal fun HistoryTab(
     onRead: (String, String, Boolean) -> Unit,
 ) {
     val state by viewModel.history.collectAsStateWithLifecycle()
+    val query by viewModel.historyText.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
 
     if (state.loaded && state.total == 0) {
@@ -111,12 +112,12 @@ internal fun HistoryTab(
         item(key = "top") {
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp)) {
                 OutlinedTextField(
-                    value = state.query,
+                    value = query,
                     onValueChange = viewModel::setHistoryQuery,
                     placeholder = { Text("Buscar en el historial") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
-                        if (state.query.isNotEmpty()) {
+                        if (query.isNotEmpty()) {
                             IconButton(onClick = { viewModel.setHistoryQuery("") }) {
                                 Icon(Icons.Filled.Close, contentDescription = "Borrar búsqueda")
                             }

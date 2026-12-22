@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.mangamanhwa.app.data.mal.LinkReviewState
 import com.mangamanhwa.app.data.mal.MalLinkCounts
 import com.mangamanhwa.app.data.mal.ReviewItem
@@ -59,7 +60,7 @@ class MalScreensM43Test {
         )
         compose.setContent { MangaTheme { MalReviewButton(Fake(done)) {} } }
         compose.onNodeWithTag(MAL_REVIEW_BUTTON_TAG).performClick()
-        compose.onNodeWithText("Ver resultados").performClick()
+        compose.onNodeWithText("Ver resultados de la búsqueda").performScrollTo().performClick()
         compose.onNodeWithText("▸ Por confirmar (elige tú) (2)", substring = true).performClick()
         shot("mal-revision", compose.onAllNodes(isDialog()).onLast())
     }

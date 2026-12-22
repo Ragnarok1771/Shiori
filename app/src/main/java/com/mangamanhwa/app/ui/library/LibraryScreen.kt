@@ -183,7 +183,8 @@ private fun LibraryTab(
                 ) {
                     item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
                         // M4.2 §3: el botón de MyAnimeList está en la barra superior (MainActivity); la búsqueda ocupa la fila.
-                        SearchField(state.filters.query, viewModel::setQuery)
+                        val query by viewModel.query.collectAsStateWithLifecycle()
+                        SearchField(query, viewModel::setQuery)
                     }
                     item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
                         LibraryFilterBar(

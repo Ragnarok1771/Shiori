@@ -408,6 +408,11 @@ class DetailViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), remote.value)
 
     init {
+        // M5 §2: qué se escribe en la base de datos mientras sube la ficha (va en «Medición de apertura»).
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val stop = runCatching { repository.watchWrites(opening::wrote) }.getOrNull() ?: return@launch
+            try { kotlinx.coroutines.delay(FichaOpening.WINDOW_MS) } finally { runCatching { stop() } }
+        }
         load(refresh = false)
         viewModelScope.launch {
             remote.first { it.manga != null }
@@ -614,6 +619,9 @@ class DetailViewModel(
                             detailsError = if (stale) "sin conexión con la fuente" else null,
                         )
                     }
+                    // M5 §2: lo que se apunta al abrir (géneros, estado de publicación, catálogos) escribe en la base de datos
+                    // y hace que la Biblioteca de debajo se recalcule: se deja para cuando la subida haya terminado.
+                    awaitTransition()
                     runCatching { repository.rememberGenres(manga) }
                     // Lo que dice la fuente activa del estado de publicación (M1.1 §13; MyAnimeList manda si lo hay).
                     runCatching {
@@ -682,6 +690,8 @@ class DetailViewModel(
                         )
                     }
                     // Al ver la lista, los capítulos dejan de estar "sin ver"; la etiqueta "NUEVO" sigue hasta medianoche.
+                    // M5 §2: también después de la subida (la misma lista no esperó; apuntarlo escribe en la Biblioteca).
+                    awaitTransition()
                     repository.markSeen(mangaId, ChapterClassifier.narrativeNumbers(chapters).maxOrNull(), chapters)
                     // Lo leído en MyAnimeList se marca también aquí (solo avanza).
                     runCatching { mal?.applyProgress(mangaId, chapters) }

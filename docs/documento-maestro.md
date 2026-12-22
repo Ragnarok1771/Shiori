@@ -8,9 +8,9 @@ complementarios» quedan autorizados, **en este orden**: la **fase previa a M1**
 lector e integridad del progreso), **M1** (descargas automáticas) y **M1.1** (Anexo II: calendario,
 publicaciones y notificaciones). M2 se autorizó después («Cierre funcional de M1.2 e inicio de M2», su
 complemento y la autorización de cierre). M3 se autorizó con «Aprobación funcional de M2 e inicio de M3» y su cierre con «Aprobación de M3-5 y autorización
-del cierre M3-6». M4 se autorizó con su especificación, los complementos C1–C9 y «Auditoría previa al cierre de M4». No
-se empieza M5 ni los siguientes hasta recibir la autorización expresa, después de la revisión en el teléfono y de
-la auditoría externa. Los
+del cierre M3-6». M4 se autorizó con su especificación, los complementos C1–C9 y «Auditoría previa al cierre de M4». M5 (con
+el cierre de M4.4 en el mismo ciclo) se autorizó completo, con su publicación final. **M6 y los siguientes no se
+empiezan hasta recibir la autorización expresa**, después de la revisión en el teléfono y de la auditoría externa. Los
 requisitos no se reducen por los límites de uso; si algo queda pendiente o bloqueado, se documenta.
 
 ## Orden de los bloques
@@ -23,7 +23,7 @@ requisitos no se reducen por los límites de uso; si algo queda pendiente o bloq
 | M2 | Lector avanzado (con el cierre funcional de M1.2 y su complemento) | **Implementado** (pendiente de comprobar en el móvil; `docs/m2-lector-avanzado.md`, matriz en `docs/m2-matriz-pruebas.md`) |
 | M3 | Biblioteca avanzada, valoraciones y reseñas (con las correcciones iniciales de M2) | **Implementado** (pendiente de comprobar en el móvil; `docs/m3-biblioteca-avanzada.md`, matriz en `docs/m3-matriz-pruebas.md`) |
 | M4 | Colecciones manuales e inteligentes, portadas, estado de publicación, autores (complementos C1–C9 y auditoría previa al cierre) | **Implementado** (pendiente de comprobar en el móvil; `docs/m4-colecciones-portadas-y-publicacion.md`, matriz en `docs/m4-matriz-cumplimiento.md`, guía en `docs/m4-checklist-telefono.md`) |
-| M5 | Inicio, Explorar y Descubrir | Sin autorizar |
+| M5 | Inicio, Explorar y Descubrir (con el cierre de M4.4) | **Implementado** (pendiente de comprobar en el móvil; matriz en `docs/m5-matriz-cumplimiento.md`, rendimiento en `docs/m5-rendimiento.md`) |
 | M6 | AniList | Sin autorizar |
 | M7 | Estadísticas y objetivos | Sin autorizar |
 | M8 | Calendario y notificaciones avanzadas (lo que no entra en M1.1) | Sin autorizar |
@@ -395,7 +395,7 @@ para el usuario: `docs/m3-novedades.md`.
 - Tutoriales (142 temas), README, manual y capturas al día.
 - Siguen **abiertas** hasta comprobarlas en el teléfono: las de M1–M3 y las de larga duración de M4 (Calendario con
   publicaciones reales, portadas que se completan con los días, sesiones largas de lectura).
-- **M5 no empieza sin autorización expresa**, después de la revisión en el teléfono y de la auditoría externa.
+- **M5 no empieza sin autorización expresa**, después de la revisión en el teléfono y de la auditoría externa (se autorizó después: ver la sección M5).
 
 ## M4.1 — Actualización correctiva (auditoría externa de M4)
 
@@ -501,7 +501,7 @@ concretos, identificadores fijos ni de la biblioteca del usuario; las pruebas us
 - **Gestionar una vinculación** desde la ficha: «Abrir en MyAnimeList», «Cambiar por otra» y «Esta no es mi obra»
   (retira la vinculación y lo suyo; no toca la lista de MyAnimeList, que se puede limpiar aparte con su propia
   confirmación).
-- **Comprobar las vinculadas** (panel MAL): señala posibles errores (formato, país, autores, títulos, secuelas,
+- **Comprobar las vinculadas** (panel MAL; desde M5 «Comprobar vinculaciones existentes»): señala posibles errores (formato, país, autores, títulos, secuelas,
   número repetido) con lo guardado y solo consulta las que no tienen ficha; no cambia ninguna vinculación.
 - **Propuestas persistentes:** «Sí, vincular», «No es esta», «Elegir otra», «Revisar después»; ya no se sustituyen
   solas a los pocos segundos (la identificación automática al abrir la ficha respeta la propuesta pendiente) y no se
@@ -524,6 +524,43 @@ concretos, identificadores fijos ni de la biblioteca del usuario; las pruebas us
   devolvía una vinculación rechazada; datos de catálogos obsoletos seguían usándose para buscar; la reparación
   borraba los autores de la vinculación vigente) y 6 menores, cada uno con su prueba (`MalReviewFixesM44Test`);
   2 menores documentados en `limitaciones.md`.
+
+## M5 — Inicio, Explorar y Descubrir (con el cierre de M4.4)
+
+**Estado:** implementado y probado automáticamente; **pendiente de verificar en el teléfono**. Sin cambios en la
+base de datos (sigue en v28): lo nuevo se guarda en las preferencias y va en las copias de seguridad. Ninguna regla
+depende de títulos concretos ni de la biblioteca del usuario; las pruebas usan obras inventadas. Matriz:
+`docs/m5-matriz-cumplimiento.md`; rendimiento: `docs/m5-rendimiento.md`.
+
+- **M5-1, cierre de M4.4.** La primera obra de «Leyendo» se abría a saltos porque cada apertura escribía en la base
+  de datos durante la subida y la Biblioteca de debajo se recalculaba entera en el hilo de la pantalla. Ahora lo que
+  la ficha apunta al abrirse se hace al terminar la subida, «marcar vistos» no escribe si no hay cambios, la
+  Biblioteca calcula fuera del hilo de la pantalla y la app lleva un perfil de referencia (Android compila de
+  antemano su código). «Medición de apertura» dice qué tablas se escribieron durante la subida. Sin esperas
+  artificiales ni excepciones por posición u obra; la subida y el cierre no cambian.
+- **Panel MyAnimeList con dos operaciones:** «Buscar coincidencias (N pendientes)» (obras sin vincular) y
+  «Comprobar vinculaciones existentes (N vinculadas)» (todas las vinculadas, sin filtros; nunca cambia una
+  vinculación ni envía nada a tu lista), cada una con su progreso y su resultado. El aviso de sincronización dice
+  lo que pasará según esté activada o no.
+- Títulos nativos (coreano, japonés, chino) de menos de 4 caracteres ya no bastan solos para vincular.
+- **Inicio:** «Empieza aquí» con la Biblioteca vacía (Explorar, Descubrir, Extensiones, Tutoriales); «Ver más» en
+  Descubrimiento inteligente lleva a Descubrir.
+- **Explorar:** su propia visualización (2, 3 o 4 columnas o lista) con un botón junto al buscador. Lo demás de §4.2
+  ya existía y se comprobó (búsqueda y resultados que se conservan al volver, cancelación, fuentes lentas).
+- **Descubrir (pestaña nueva):** recomendaciones calculadas en el móvil a partir de la Biblioteca (géneros, notas,
+  estados, formatos y lecturas recientes), en grupos con su motivo; como mucho cuatro búsquedas en MangaDex por
+  tanda, guardadas una hora; sin +18, sin obras propias ni ocultadas; «No me interesa» con «Deshacer»; «Tus gustos»
+  (formatos y géneros, y la lista de obras ocultas); visualización propia. Sin servidores, cuentas ni IA externa.
+- **Barra inferior de seis pestañas**; en pantallas de menos de 400 dp solo la elegida lleva su nombre.
+- **Visualización por pantalla** (Biblioteca, Explorar, Descubrir) en Ajustes › Biblioteca › Visualización.
+- Tutoriales (148 temas en 13 categorías: categoría Descubrir con 4 temas, 1 tema nuevo en Explorar y 4
+  actualizados) y documentación al día.
+- **Revisión independiente** (agent-skills, solo lectura): 10 hallazgos, 8 corregidos (búsqueda de la Biblioteca
+  que perdía letras, consultas de Descubrir acotadas a 4 búsquedas y 40 comprobaciones, obras añadidas que dejan de
+  salir, caché sin grupos fallidos, zona táctil, TalkBack, «Deshacer»), 2 que se dejan con motivo. Plugins:
+  `docs/m5-informe-plugins.md`.
+- **Comprobaciones reales de M4.4 pendientes** (sin provocar vinculaciones incorrectas ni tocar obras importantes):
+  propuestas que se quedan, sincronización inmediata tras vincular y limpieza completa de metadatos heredados.
 
 ## M10 — Bienvenida y centro de tutoriales (adelantado en la revisión de la v1.0.89)
 

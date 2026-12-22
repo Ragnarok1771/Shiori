@@ -36,6 +36,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import com.mangamanhwa.app.data.AdultMode
 import com.mangamanhwa.app.data.FanoutCount
@@ -166,6 +170,15 @@ class ExploreViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(ExploreState())
     val state: StateFlow<ExploreState> = _state.asStateFlow()
+
+    /** M5 §4.4: cómo se ven los resultados de Explorar (independiente de la Biblioteca y de Descubrir). */
+    val layout: StateFlow<com.mangamanhwa.app.data.LibraryLayout> = settings.settings.map { it.exploreLayout }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, com.mangamanhwa.app.data.LibraryLayout.GRID3)
+
+    fun setLayout(layout: com.mangamanhwa.app.data.LibraryLayout) {
+        viewModelScope.launch { settings.setExploreLayout(layout) }
+    }
 
     private var searchJob: Job? = null
 

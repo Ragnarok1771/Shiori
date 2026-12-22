@@ -71,6 +71,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -504,9 +506,10 @@ private fun LibraryPage(settings: Settings, repo: SettingsRepository) {
     )
     Section("Visualización")
     // También se puede cambiar desde la propia biblioteca; se recuerda y va en las copias de seguridad.
-    com.mangamanhwa.app.data.LibraryLayout.entries.forEach { layout ->
-        RadioRow(layout.label, null, settings.libraryLayout == layout) { scope.launch { repo.setLibraryLayout(layout) } }
-    }
+    // M5 §4.4: Explorar y Descubrir tienen la suya (también con el botón de su pantalla).
+    LayoutChoice("Biblioteca", settings.libraryLayout) { scope.launch { repo.setLibraryLayout(it) } }
+    LayoutChoice("Explorar", settings.exploreLayout) { scope.launch { repo.setExploreLayout(it) } }
+    LayoutChoice("Descubrir", settings.discoverLayout) { scope.launch { repo.setDiscoverLayout(it) } }
     Section("Valoraciones")
     // M3 §17: pesos de la valoración avanzada. Las valoraciones ya guardadas conservan los suyos.
     val weights = com.mangamanhwa.app.data.ratings.RatingWeights.decode(settings.ratingWeights)
@@ -1562,4 +1565,23 @@ private fun SourceTiersDialog(
             }
         },
     )
+}
+
+/** M5 §4.4: cómo se ve una pantalla (2, 3 o 4 columnas, o lista), en una fila de opciones. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun LayoutChoice(screen: String, current: com.mangamanhwa.app.data.LibraryLayout, onChange: (com.mangamanhwa.app.data.LibraryLayout) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Text(screen, style = MaterialTheme.typography.bodyLarge)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.mangamanhwa.app.data.LibraryLayout.entries.forEach { layout ->
+                androidx.compose.material3.FilterChip(
+                    selected = layout == current,
+                    onClick = { onChange(layout) },
+                    label = { Text(layout.label) },
+                    modifier = Modifier.semantics { contentDescription = "$screen: ${layout.label}" },
+                )
+            }
+        }
+    }
 }

@@ -1,6 +1,6 @@
 # Tutoriales de Shiori
 
-Shiori incluye un **centro de tutoriales** con 143 temas en 12 categorías. Está dentro de la app y funciona sin conexión:
+Shiori incluye un **centro de tutoriales** con 148 temas en 13 categorías. Está dentro de la app y funciona sin conexión:
 
 - En **Inicio**, el botón del birrete (🎓) de arriba.
 - En **Ajustes › Tutoriales y ayuda** (la primera opción).
@@ -21,7 +21,7 @@ Cada tema explica, con los nombres que se ven en pantalla, cómo hacer algo que 
 3. **Instalación y actualización** — Descargar el APK y recibir versiones nuevas
 4. **Configuración inicial** — Lo primero que conviene hacer
 5. **Permisos** — Qué pide Shiori y para qué
-6. **Navegación principal** — Las cinco pestañas y los accesos rápidos
+6. **Navegación principal** — Las seis pestañas y los accesos rápidos
 7. **Inicio y su personalización** — Secciones de Inicio y cómo ordenarlas
 
 ### Extensiones y repositorios
@@ -54,7 +54,17 @@ Cada tema explica, con los nombres que se ven en pantalla, cómo hacer algo que 
 6. **Filtro +18** — Excluir, Todos o Solo +18
 7. **Modos Equilibrado y Estricto** — Qué pasa con las obras sin clasificar
 8. **Resultados desconocidos** — «Sin comprobar», «Sin clasificar» y errores
-9. **Agrupación de obras** — La misma obra en varias fuentes
+9. **Cuadrícula o lista** — Cómo se ven los resultados de Explorar
+10. **Agrupación de obras** — La misma obra en varias fuentes
+
+### Descubrir
+
+*Recomendaciones a partir de tu Biblioteca*
+
+1. **Qué es Descubrir** — Obras nuevas para ti, con su motivo
+2. **Cómo se eligen las recomendaciones** — Todo se calcula en tu móvil
+3. **Gestionar recomendaciones** — «No me interesa», obras ocultas y «Tus gustos»
+4. **Cuadrícula o lista en Descubrir** — Su propia visualización
 
 ### Biblioteca
 
@@ -237,7 +247,7 @@ de fuente sola para completar un capítulo.
 
 1. **Tema claro y oscuro** — Temas listos
 2. **Colores disponibles** — La rueda de color
-3. **Cuadrículas** — Biblioteca y Descargas
+3. **Cuadrículas** — Biblioteca, Explorar, Descubrir y Descargas
 4. **Preferencias del lector** — Modo, leídos y datos
 5. **Almacenamiento** — Caché y descargas
 6. **Red** — Wi-Fi, datos y ahorro

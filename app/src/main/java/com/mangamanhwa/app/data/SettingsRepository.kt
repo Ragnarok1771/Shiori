@@ -67,6 +67,14 @@ data class Settings(
     val ratingWeights: String? = null,
     /** Visualización de Descargas (independiente de la Biblioteca; por defecto, lista). */
     val downloadsLayout: LibraryLayout = LibraryLayout.LIST,
+    /** M5 §4.4: visualización de Explorar y de Descubrir, cada una la suya (por defecto, 3 columnas). */
+    val exploreLayout: LibraryLayout = LibraryLayout.GRID3,
+    val discoverLayout: LibraryLayout = LibraryLayout.GRID3,
+    /** M5 §4.3: obras marcadas «No me interesa» en Descubrir (número → título), las más recientes al final. */
+    val discoverDismissed: Map<String, String> = emptyMap(),
+    /** M5 §4.3: lo que eliges para empezar en Descubrir (formatos, nombres de `ComicKind`, y géneros de MangaDex). */
+    val discoverFormats: Set<String> = emptySet(),
+    val discoverGenres: Set<String> = emptySet(),
     /** Cuándo se da un capítulo por leído (sin tiempo mínimo en ningún caso). */
     val completion: CompletionMode = CompletionMode.AUTO,
     /** Qué se sincroniza con MyAnimeList (ver docs/myanimelist.md). */
@@ -288,6 +296,11 @@ class SettingsRepository(private val context: Context) {
         val collectionsKind = stringPreferencesKey("collections_kind")
         val ratingWeights = stringPreferencesKey("rating_weights")
         val downloadsLayout = stringPreferencesKey("downloads_layout")
+        val exploreLayout = stringPreferencesKey("explore_layout")
+        val discoverLayout = stringPreferencesKey("discover_layout")
+        val discoverDismissed = stringPreferencesKey("discover_dismissed")
+        val discoverFormats = stringPreferencesKey("discover_formats")
+        val discoverGenres = stringPreferencesKey("discover_genres")
         val completion = stringPreferencesKey("chapter_completion")
         val prefetchChapters = stringPreferencesKey("prefetch_chapters")
         val prefetchWifiOnly = booleanPreferencesKey("prefetch_wifi_only")
@@ -362,6 +375,11 @@ class SettingsRepository(private val context: Context) {
         collectionsKind = this[Keys.collectionsKind],
         ratingWeights = this[Keys.ratingWeights],
         downloadsLayout = this[Keys.downloadsLayout]?.let(LibraryLayout::from) ?: LibraryLayout.LIST,
+        exploreLayout = LibraryLayout.from(this[Keys.exploreLayout]),
+        discoverLayout = LibraryLayout.from(this[Keys.discoverLayout]),
+        discoverDismissed = DiscoverPrefs.decodeDismissed(this[Keys.discoverDismissed]),
+        discoverFormats = DiscoverPrefs.decodeSet(this[Keys.discoverFormats]),
+        discoverGenres = DiscoverPrefs.decodeSet(this[Keys.discoverGenres]),
         completion = CompletionMode.from(this[Keys.completion]),
         mal = MalOptions(
             chapters = this[Keys.malChapters] ?: true,
@@ -508,6 +526,20 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setDownloadsLayout(layout: LibraryLayout) = edit { it[Keys.downloadsLayout] = layout.name }
+    suspend fun setExploreLayout(layout: LibraryLayout) = edit { it[Keys.exploreLayout] = layout.name }
+    suspend fun setDiscoverLayout(layout: LibraryLayout) = edit { it[Keys.discoverLayout] = layout.name }
+
+    /** M5 §4.3: «No me interesa» ([title] != null) o deshacerlo ([title] == null). */
+    suspend fun setDiscoverDismissed(id: String, title: String?) = edit { prefs ->
+        val now = DiscoverPrefs.decodeDismissed(prefs[Keys.discoverDismissed]).toMutableMap()
+        if (title == null) now.remove(id) else { now.remove(id); now[id] = title }
+        prefs[Keys.discoverDismissed] = DiscoverPrefs.encodeDismissed(now)
+    }
+
+    suspend fun setDiscoverStart(formats: Set<String>, genres: Set<String>) = edit {
+        it[Keys.discoverFormats] = formats.sorted().joinToString(",")
+        it[Keys.discoverGenres] = genres.sorted().joinToString(",")
+    }
     suspend fun setCompletion(mode: CompletionMode) = edit { it[Keys.completion] = mode.name }
     suspend fun setPrefetchChapters(count: Int) = edit { it[Keys.prefetchChapters] = count.coerceIn(0, 2).toString() }
     suspend fun setPrefetchWifiOnly(enabled: Boolean) = edit { it[Keys.prefetchWifiOnly] = enabled }
@@ -697,4 +729,27 @@ object ImageCacheSize {
         val mb = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY, PrefetchOptions.DEFAULT_CACHE_MB)
         return (mb.takeIf { it in PrefetchOptions.CACHE_OPTIONS } ?: PrefetchOptions.DEFAULT_CACHE_MB) * 1024L * 1024L
     }
+}
+
+/** M5 §4.3: cómo se guardan las preferencias de Descubrir (texto, para que vayan en las copias de seguridad). */
+internal object DiscoverPrefs {
+    /** Como mucho estas obras ocultas (las más antiguas salen primero). */
+    const val MAX_DISMISSED = 500
+
+    fun decodeSet(raw: String?): Set<String> = raw?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+
+    fun decodeDismissed(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        val out = LinkedHashMap<String, String>()
+        raw.lineSequence().forEach { line ->
+            val id = line.substringBefore('\t').trim()
+            if (id.isNotEmpty()) out[id] = line.substringAfter('\t', "")
+        }
+        return out
+    }
+
+    fun encodeDismissed(map: Map<String, String>): String =
+        map.entries.toList().takeLast(MAX_DISMISSED).joinToString("\n") { (id, title) ->
+            id.replace(Regex("[\t\n]"), " ") + "\t" + title.replace(Regex("[\t\n]"), " ")
+        }
 }

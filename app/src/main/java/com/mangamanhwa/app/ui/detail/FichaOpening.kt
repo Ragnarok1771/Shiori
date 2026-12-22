@@ -40,6 +40,8 @@ class FichaOpening(
     @Volatile var inTransition: Boolean = false
         private set
     private val ops = ArrayList<Pair<String, Long>>()
+    /** M5 §2: tablas escritas mientras sube la ficha (cada escritura hace que la Biblioteca de debajo se recalcule). */
+    private val writes = ArrayList<Pair<String, Long>>()
     /** Fotogramas durante la subida y en el resto de los [WINDOW_MS] primeros. */
     val transitionFrames = FrameStats(capacity = 120)
     val frames = FrameStats(capacity = 600)
@@ -83,6 +85,13 @@ class FichaOpening(
         if (ops.size < MAX_OPS) ops += name to ms
     }
 
+    /** M5 §2: se escribieron [tables] (solo cuenta mientras sube). */
+    @Synchronized fun wrote(tables: Set<String>) {
+        if (!inTransition) return
+        val at = elapsed()
+        tables.forEach { if (writes.size < MAX_OPS) writes += it to at }
+    }
+
     /** Los fotogramas solo cuentan durante la apertura. */
     fun measuring(): Boolean = elapsed() < WINDOW_MS
 
@@ -99,6 +108,7 @@ class FichaOpening(
         waitedMs?.let { append(" · esperó a la subida $it ms") }
         append(" · capítulos en pantalla ${ms(chaptersShownMs)}")
         if (ops.isNotEmpty()) append(" · operaciones: " + ops.joinToString(", ") { "${it.first} ${it.second} ms" })
+        append(" · escrituras durante la subida: " + if (writes.isEmpty()) "ninguna" else writes.joinToString(", ") { "${it.first} a ${it.second} ms" })
         append(" · fotogramas en la subida ${frameText(transitionFrames)} · después ${frameText(frames)}")
     }
 

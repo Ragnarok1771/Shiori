@@ -568,9 +568,11 @@ object IdentityScorer {
 
     /**
      * M4.4 §4.1: un título que por sí solo distingue la obra: largo (12 letras o más) o en su escritura original (coreano,
-     * japonés, chino…). Uno corto («Return», «The Hero») lo comparten muchas obras.
+     * japonés, chino…). Uno corto («Return», «The Hero») lo comparten muchas obras. M5 §3.3: en esas escrituras, desde
+     * 4 caracteres; con 2 o 3 («花火», «귀환») también se repite entre obras y necesita algo más a favor.
      */
-    private fun distinctive(key: String) = key.length >= 12 || key.any { it.code > 0x2E7F }
+    private fun distinctive(key: String) = key.length >= 12 || key.count { it.code > 0x2E7F } >= MIN_NATIVE_DISTINCTIVE
+    private const val MIN_NATIVE_DISTINCTIVE = 4
     private const val BY_HINT = "Coincide un nombre de otra fuente instalada (sin confirmar)"
 
     /** M4.3 §9: cuántas se descartaron por cada motivo («3 sin ningún título igual, 1 novela u otro formato»). */

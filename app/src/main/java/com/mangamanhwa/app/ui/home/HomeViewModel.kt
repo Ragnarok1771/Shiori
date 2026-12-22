@@ -44,7 +44,7 @@ data class DiscoveryState(
 )
 
 /** Cuántas obras hay de cada estado en la biblioteca (sección "Mi lista"). */
-data class MyListSummary(val total: Int, val byStatus: List<Pair<ReadingStatus, Int>>)
+data class MyListSummary(val total: Int, val byStatus: List<Pair<ReadingStatus, Int>>, val loaded: Boolean = true)
 
 class HomeViewModel(
     private val repository: MangaRepository,
@@ -66,12 +66,13 @@ class HomeViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // Solo mientras se ve Inicio (antes se vigilaba la biblioteca aunque se estuviera en otra pantalla).
-    private val library: StateFlow<List<LibraryEntity>> = repository.observeLibrary()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    // null hasta que responde la base de datos (así la tarjeta de inicio no aparece un instante con la Biblioteca llena).
+    private val library: StateFlow<List<LibraryEntity>?> = repository.observeLibrary()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Obras de la biblioteca con la etiqueta "NUEVO" hoy (hasta medianoche), las más recientes primero. */
     val libraryNews: StateFlow<List<LibraryEntity>> = combine(library, com.mangamanhwa.app.data.Today.day) { list, day ->
-        list.filter { com.mangamanhwa.app.data.NewLabel.count(it, day.date, day.zone) > 0 }
+        list.orEmpty().filter { com.mangamanhwa.app.data.NewLabel.count(it, day.date, day.zone) > 0 }
             .sortedByDescending { it.newMarkAt ?: it.updatedAt }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -81,10 +82,10 @@ class HomeViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     val myList: StateFlow<MyListSummary> = combine(library, settings) { list, s ->
-        val counts = list.groupingBy { ReadingStatus.from(it.status) }.eachCount()
-        MyListSummary(list.size, s.statusOrder.map { it to (counts[it] ?: 0) })
+        val counts = list.orEmpty().groupingBy { ReadingStatus.from(it.status) }.eachCount()
+        MyListSummary(list.orEmpty().size, s.statusOrder.map { it to (counts[it] ?: 0) }, loaded = list != null)
     }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MyListSummary(0, emptyList()))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MyListSummary(0, emptyList(), loaded = false))
 
     private var discoveryJob: Job? = null
 
