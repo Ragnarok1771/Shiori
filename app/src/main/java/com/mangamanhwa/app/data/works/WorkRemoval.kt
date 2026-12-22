@@ -166,8 +166,9 @@ class WorkRemoval(
      * Borra de este móvil todos tus datos de la obra: la sale de la Biblioteca, y se borran su progreso, sus
      * capítulos leídos (también en las estadísticas), su historial, tu valoración, tu reseña, sus marcadores y
      * notas, sus descargas (archivos incluidos), su descarga automática y su lugar en tus colecciones (M4). Se conservan su identidad y sus
-     * referencias (para reconocerla si vuelve) y el vínculo con MyAnimeList, sin enviar nada. El tiempo de
-     * lectura por día no se guarda por obra y no cambia. Solo esta obra.
+     * referencias (para reconocerla si vuelve) y el vínculo con MyAnimeList, sin enviar nada. M7: también sus
+     * relecturas, el origen de sus capítulos y su tiempo por obra; el total de cada día baja en ese tiempo (el anterior a
+     * M7 no se guardaba por obra y no cambia). Solo esta obra.
      * Lo que MyAnimeList ya tenía como leído al borrar no se vuelve a marcar en Shiori si la obra vuelve (lo borrado
      * no se recupera sin querer); lo que leas después en MyAnimeList, sí.
      */
@@ -183,6 +184,7 @@ class WorkRemoval(
             }
             db.progressDao().deleteForManga(workId)
             db.statsDao().deleteReadsFor(workId)
+            com.mangamanhwa.app.data.stats.ActivityLog(db).erase(workId)
             db.historyDao().deleteForManga(workId)
             db.ratingDao().delete(workId)
             db.reviewDao().delete(workId)

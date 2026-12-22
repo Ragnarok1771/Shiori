@@ -143,6 +143,9 @@ class MangaRepository(
     /** Identidad propia de las obras y sus referencias en cada proveedor. */
     val works = com.mangamanhwa.app.data.works.WorkStore(db)
 
+    /** M7: la actividad de lectura con su origen (lector, relecturas, a mano, MyAnimeList, copias) y el tiempo por obra. */
+    val activity = com.mangamanhwa.app.data.stats.ActivityLog(db)
+
     /** Marcadores y notas de capítulo (M2 §13-14): locales, sin red. */
     val bookmarks = com.mangamanhwa.app.data.bookmarks.BookmarkStore(db)
     /** M3 §14–18: valoraciones propias (locales; nunca se envían a MyAnimeList). */
@@ -1145,7 +1148,8 @@ class MangaRepository(
      * Pone la obra en la biblioteca con ese estado. [manga].id puede ser una referencia (se crea su
      * obra si no existía) o una identidad. Devuelve la identidad de la obra.
      */
-    suspend fun setStatus(manga: Manga, status: ReadingStatus, notify: Boolean = true): String {
+    /** [byUser] (M7): lo cambias tú (no una importación de MyAnimeList): pasar a «Completado» la apunta como terminada hoy. */
+    suspend fun setStatus(manga: Manga, status: ReadingStatus, notify: Boolean = true, byUser: Boolean = true): String {
         val now = System.currentTimeMillis()
         val workId = works.ensure(manga.id, manga.title, manga.coverUrl, manga.originalLanguage)
         val existing = db.libraryDao().get(workId)
@@ -1194,6 +1198,9 @@ class MangaRepository(
         if (fromActive && manga.people.isNotEmpty()) {
             runCatching { people.save(workId, com.mangamanhwa.app.data.people.WorkPersonEntity.SOURCE_PROVIDER, manga.people) }
         }
+        if (byUser && existing != null && existing.status != status.name) {
+            runCatching { activity.statusChanged(listOf(workId), status == ReadingStatus.COMPLETED, now) }
+        }
         if (notify) onLibraryChanged?.invoke(listOf(workId))
         // Recién añadida: se calcula su calendario sin marcar nada como "nuevo".
         if (existing == null) runCatching { checkUpdates(listOf(workId), via = null) }
@@ -1219,6 +1226,7 @@ class MangaRepository(
         val workIds = ids.mapNotNull { works.workIdOf(it) }
         val before = db.libraryDao().getAll().filter { it.mangaId in workIds && it.status != status.name }
         workIds.chunked(500).forEach { db.libraryDao().setStatus(it, status.name, now) }
+        runCatching { activity.statusChanged(before.map { it.mangaId }, status == ReadingStatus.COMPLETED, now) }
         onLibraryChanged?.invoke(workIds)
         if (before.isNotEmpty()) runCatching { afterStatusChange(before) }
     }
@@ -1372,7 +1380,7 @@ class MangaRepository(
         if (done.isNotEmpty()) {
             val list = runCatching { chapters(to.id) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull().orEmpty()
             val targets = ChapterMatch.sameChapters(done, list, oldVolumes)
-            if (targets.isNotEmpty()) setChaptersRead(targets, read = true, notify = false)
+            if (targets.isNotEmpty()) setChaptersRead(targets, read = true, notify = false, origin = null)
         }
         // Lo leído según MyAnimeList se vuelve a marcar en la nueva fuente (applyProgress).
         db.malLinkDao().get(workId)?.let { db.malLinkDao().upsert(it.copy(appliedRead = 0)) }
@@ -1400,12 +1408,62 @@ class MangaRepository(
         ReadingStats(completed, reads, time.associate { it.day to it.millis })
     }
 
-    /** Suma tiempo de lectura al día de hoy. */
-    suspend fun addReadingTime(millis: Long) {
-        if (millis <= 0) return
-        val day = java.time.LocalDate.now().toEpochDay()
-        db.statsDao().ensureDay(day)
-        db.statsDao().addToDay(day, millis)
+    /** M7: todo lo guardado de la actividad (unas pocas consultas agregadas; se recalcula solo si cambia algo). */
+    @Suppress("UNCHECKED_CAST")
+    fun observeActivity(): Flow<com.mangamanhwa.app.data.stats.ActivityData> {
+        val a = db.activityDao()
+        return combine(
+            listOf(
+                a.observeReads(), a.observeMoments(com.mangamanhwa.app.data.stats.ActivityKind.REREAD.name),
+                a.observeMoments(com.mangamanhwa.app.data.stats.ActivityKind.WORK_DONE.name), a.observeCompleted(), a.observeOrigins(),
+                db.statsDao().observeReadingTime(), a.observeWorkTime(), a.observeReviewed(), a.observeBookmarked(),
+            ),
+        ) { v ->
+            com.mangamanhwa.app.data.stats.ActivityData(
+                reads = v[0] as List<com.mangamanhwa.app.data.stats.ReadMoment>,
+                rereads = v[1] as List<com.mangamanhwa.app.data.stats.ReadMoment>,
+                worksDone = v[2] as List<com.mangamanhwa.app.data.stats.ReadMoment>,
+                completed = v[3] as List<com.mangamanhwa.app.data.stats.CompletedRow>,
+                origins = v[4] as List<com.mangamanhwa.app.data.stats.OriginEvent>,
+                timeByDay = (v[5] as List<com.mangamanhwa.app.data.local.ReadingTimeEntity>).associate { it.day to it.millis },
+                workTime = v[6] as List<com.mangamanhwa.app.data.stats.ReadingTimeWorkEntity>,
+                reviewed = (v[7] as List<String>).toSet(),
+                bookmarked = (v[8] as List<String>).toSet(),
+            )
+        }
+    }
+
+    fun observeGoals(): Flow<List<com.mangamanhwa.app.data.stats.ReadingGoalEntity>> = db.activityDao().observeGoals()
+
+    suspend fun saveGoal(goal: com.mangamanhwa.app.data.stats.ReadingGoalEntity) = db.activityDao().upsertGoal(goal)
+
+    /** Eliminar un objetivo no toca ningún dato de lectura. */
+    suspend fun deleteGoal(id: String) = db.activityDao().deleteGoal(id)
+
+    /** M7 §7: lo de una obra para su ficha (solo al desplegar «Tus estadísticas»). */
+    suspend fun workActivity(workId: String): com.mangamanhwa.app.data.stats.WorkActivity {
+        val reads = db.statsDao().readsFor(workId)
+        val events = db.activityDao().eventsFor(workId)
+        return com.mangamanhwa.app.data.stats.WorkActivity(
+            reads = reads.map { it.readAt },
+            rereads = events.filter { it.kind == com.mangamanhwa.app.data.stats.ActivityKind.REREAD.name }.map { it.at },
+            time = db.activityDao().workTime(workId),
+            completed = db.progressDao().completedFor(workId).map { com.mangamanhwa.app.data.stats.CompletedRow(workId, it.chapterId, it.chapterNumber, false) },
+            lastOpened = db.historyDao().lastReadAt(workId),
+        )
+    }
+
+    /** M7: suma tramos de lectura real (repartidos entre los días que cruzan) al total del día y a su obra. */
+    suspend fun addReadingSpans(spans: List<com.mangamanhwa.app.data.stats.ReadingSpan>) = activity.addSpans(spans)
+
+    /**
+     * M7: un capítulo que ya constaba leído al abrirlo se ha leído hasta el final sin saltos: relectura (o su primera
+     * lectura real, si solo constaba a mano, por MyAnimeList o por una copia).
+     */
+    suspend fun recordFinishedAgain(chapter: Chapter, knownWork: String?) = progressLock.withLock {
+        if (com.mangamanhwa.app.data.works.ChapterClassifier.isExcluded(chapter)) return@withLock
+        val workId = knownWork ?: workFor(chapter)
+        activity.finished(chapter.id, chapter.numberValue, workId, chapter.mangaId, System.currentTimeMillis())
     }
 
     /**
@@ -2223,8 +2281,9 @@ class MangaRepository(
                 }
             }
         }
-        if (reachedEnd && !notStory && db.statsDao().getRead(chapter.id) == null) {
-            db.statsDao().upsertRead(ChapterReadEntity(chapter.id, workId, now, sourceId = chapter.mangaId))
+        // M7: primera vez terminado en esta fuente (si ya se leyó en otra fuente, cuenta como relectura, no como otro capítulo).
+        if (reachedEnd && !notStory && previous?.completed != true && db.statsDao().getRead(chapter.id) == null) {
+            activity.finished(chapter.id, chapter.numberValue, workId, chapter.mangaId, now)
         }
         db.progressDao().upsert(
             ChapterProgressEntity(
@@ -2284,14 +2343,26 @@ class MangaRepository(
     private suspend fun workFor(chapter: Chapter, manga: Manga? = null): String =
         works.ensure(chapter.mangaId, manga?.title.orEmpty(), manga?.coverUrl, manga?.originalLanguage)
 
-    suspend fun setChaptersRead(chapters: List<Chapter>, read: Boolean, notify: Boolean = true) =
-        progressLock.withLock { setChaptersReadNow(chapters, read, notify) }
+    /**
+     * [origin] (M7): de dónde viene lo marcado (a mano, MyAnimeList…); null = no se apunta (un cambio de fuente o la
+     * alternativa de un capítulo: es el mismo capítulo, no uno más).
+     */
+    suspend fun setChaptersRead(
+        chapters: List<Chapter>,
+        read: Boolean,
+        notify: Boolean = true,
+        origin: com.mangamanhwa.app.data.stats.ActivityKind? = com.mangamanhwa.app.data.stats.ActivityKind.MANUAL,
+    ) = progressLock.withLock { setChaptersReadNow(chapters, read, notify, origin) }
 
-    private suspend fun setChaptersReadNow(chapters: List<Chapter>, read: Boolean, notify: Boolean) {
+    private suspend fun setChaptersReadNow(chapters: List<Chapter>, read: Boolean, notify: Boolean, origin: com.mangamanhwa.app.data.stats.ActivityKind?) {
         val workIds = HashMap<String, String>()
         if (read) {
             for (ref in chapters.map { it.mangaId }.distinct()) workIds[ref] = workFor(chapters.first { it.mangaId == ref })
             val now = System.currentTimeMillis()
+            if (origin != null) {
+                val before = chapters.map { it.id }.chunked(500).flatMap { db.progressDao().completedIn(it) }.toSet()
+                activity.marked(chapters.filter { it.id !in before }.map { it.id to workIds.getValue(it.mangaId) }, origin, now)
+            }
             db.progressDao().upsertAll(
                 chapters.map {
                     ChapterProgressEntity(

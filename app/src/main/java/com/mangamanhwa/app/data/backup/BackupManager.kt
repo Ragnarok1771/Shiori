@@ -116,6 +116,13 @@ data class ShioriBackup(
     val collectionWorks: List<com.mangamanhwa.app.data.collections.CollectionWorkEntity> = emptyList(),
     val collectionExclusions: List<com.mangamanhwa.app.data.collections.CollectionExclusionEntity> = emptyList(),
     val manualCovers: List<com.mangamanhwa.app.data.covers.WorkCoverEntity> = emptyList(),
+    /**
+     * M7: tiempo por obra y día, origen de los capítulos (relecturas, a mano, MyAnimeList, copias, obras terminadas) y
+     * objetivos, sin cambiar el número de formato: las versiones anteriores lo ignoran y una copia sin ellos no quita nada.
+     */
+    val readingTimeWork: List<com.mangamanhwa.app.data.stats.ReadingTimeWorkEntity> = emptyList(),
+    val activityEvents: List<com.mangamanhwa.app.data.stats.ActivityEventEntity> = emptyList(),
+    val readingGoals: List<com.mangamanhwa.app.data.stats.ReadingGoalEntity> = emptyList(),
 ) {
     val isFull: Boolean get() = settings != null
 
@@ -219,6 +226,9 @@ class BackupManager(
             collectionWorks = runCatching { db.collectionDao().allWorks() }.getOrDefault(emptyList()),
             collectionExclusions = runCatching { db.collectionDao().allExclusions() }.getOrDefault(emptyList()),
             manualCovers = runCatching { db.coverDao().manual() }.getOrDefault(emptyList()),
+            readingTimeWork = runCatching { db.activityDao().allWorkTime() }.getOrDefault(emptyList()),
+            activityEvents = runCatching { db.activityDao().allEvents() }.getOrDefault(emptyList()),
+            readingGoals = runCatching { db.activityDao().allGoals() }.getOrDefault(emptyList()),
         )
     }
 
@@ -513,8 +523,12 @@ class BackupManager(
                 }
             }
             val progress = db.progressDao()
+            // M7: lo que la copia deja leído sin decir de dónde venía (copias anteriores a M7) se apunta como «de una copia».
+            val withOrigin = backup.chapterReads.mapTo(HashSet()) { it.chapterId }.apply { backup.activityEvents.forEach { add(it.chapterId) } }
+            val restoredRead = ArrayList<Pair<String, String>>()
             backup.progress.map { it.copy(mangaId = work(it.mangaId), sourceId = source(it.mangaId, it.sourceId)) }.forEach { p ->
                 val current = progress.get(p.chapterId)
+                if (p.completed && current?.completed != true && p.chapterId !in withOrigin) restoredRead += p.chapterId to p.mangaId
                 when {
                     current == null -> progress.upsert(p).also { progressTally.added++ }
                     p.updatedAt > current.updatedAt -> {
@@ -543,6 +557,16 @@ class BackupManager(
             backup.readingTime.forEach { t ->
                 if (t.millis > (days[t.day] ?: 0)) stats.upsertDay(t)
             }
+            // M7: como el total del día, el tiempo de cada obra se fusiona con el mayor (restaurar dos veces no suma de más).
+            val activity = db.activityDao()
+            val workDays = activity.allWorkTime().associate { (it.day to it.mangaId) to it.millis }
+            backup.readingTimeWork.map { it.copy(mangaId = work(it.mangaId)) }.forEach { t ->
+                if (t.millis > (workDays[t.day to t.mangaId] ?: 0)) activity.upsertWorkTime(t)
+            }
+            activity.insertEvents(backup.activityEvents.map { it.copy(mangaId = work(it.mangaId)) })
+            com.mangamanhwa.app.data.stats.ActivityLog(db).marked(restoredRead, com.mangamanhwa.app.data.stats.ActivityKind.RESTORE, System.currentTimeMillis())
+            val goals = activity.allGoals().associateBy { it.id }
+            backup.readingGoals.forEach { g -> if ((goals[g.id]?.updatedAt ?: -1) < g.updatedAt) activity.upsertGoal(g) }
             val links = db.malLinkDao()
             val currentLinks = links.all().associateBy { it.mangaId }
             val changed = backup.malLinks.map { it.copy(mangaId = work(it.mangaId)) }

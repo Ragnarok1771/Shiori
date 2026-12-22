@@ -210,6 +210,8 @@ class ReaderViewModel(
 
     // Tiempo de lectura: se cuenta el tiempo entre cambios de página, con un tope por si se deja el móvil.
     private var activeSince: Long? = null
+    /** M7: tramos de lectura aún sin guardar (con su obra, para el tiempo por obra y el reparto a medianoche). */
+    private val pendingSpans = ArrayList<com.mangamanhwa.app.data.stats.ReadingSpan>()
     private var pendingMillis = 0L
     private var loadJob: Job? = null
     private var requestedChapterId: String = initialChapterId
@@ -873,6 +875,10 @@ class ReaderViewModel(
         val m = manga
         readLog.add("Final de ${ReadLog.short(chapter.id)} ${if (natural) "leyendo" else "de un salto"}: ${decision.name.lowercase()}${if (failed > 0) " ($failed sin cargar)" else ""}")
         val work = workOf(chapter)
+        // M7: ya constaba leído al abrirlo y se ha leído hasta el final sin saltos: relectura (una vez por apertura).
+        if (alreadyRead && natural && !finishedHere) {
+            writer.submit("releído ${ReadLog.short(chapter.id)}") { repository.recordFinishedAgain(chapter, work?.invoke()) }
+        }
         if (alreadyRead) finishedHere = true
         when (decision) {
             EndOfChapter.Decision.COMPLETE -> {
@@ -959,7 +965,7 @@ class ReaderViewModel(
         if (original.numberValue == null || original.numberValue != chapter.numberValue) return
         readLog.add("También leído ${ReadLog.short(original.id)} (fuente activa)")
         writer.submit("leído ${ReadLog.short(original.id)} por su alternativa") {
-            if (repository.progress(original.id)?.completed != true) repository.setChaptersRead(listOf(original), true)
+            if (repository.progress(original.id)?.completed != true) repository.setChaptersRead(listOf(original), true, origin = null)
         }
     }
 
@@ -1095,6 +1101,7 @@ class ReaderViewModel(
         val now = System.currentTimeMillis()
         activeSince?.let {
             val spent = (now - it).coerceIn(0, MAX_IDLE_MS)
+            if (spent > 0) pendingSpans += com.mangamanhwa.app.data.stats.ReadingSpan(workId, now - spent, now)
             pendingMillis += spent
         }
         activeSince = now
@@ -1102,11 +1109,12 @@ class ReaderViewModel(
     }
 
     private fun flushReadingTime() {
-        val millis = pendingMillis
-        if (millis <= 0) return
+        if (pendingMillis <= 0) return
         pendingMillis = 0
+        val spans = pendingSpans.toList()
+        pendingSpans.clear()
         // Fuera de viewModelScope: también debe guardarse al cerrar el lector.
-        timeScope.launch { repository.addReadingTime(millis) }
+        timeScope.launch { repository.addReadingSpans(spans) }
     }
 
     override fun onCleared() {

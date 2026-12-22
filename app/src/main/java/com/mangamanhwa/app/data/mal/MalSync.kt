@@ -611,6 +611,9 @@ class MalSync(
         try {
             val account = account()
             val options = optionsOf()
+            // M7 (auditoría de M6.1): pulsar «Sincronizar ahora» autoriza ya lo que esperaba, antes de leer tu lista: si
+            // esa lectura falla (sin conexión), se reintenta como lo demás pendiente. Lo vinculado después sigue esperando.
+            if (userAsked) authorizeWaiting(account)
             val remote = client.myList(account).associateBy { it.id }
             val library = db.libraryDao().getAll()
             var synced = 0
@@ -655,8 +658,6 @@ class MalSync(
             // M6: la sesión se cerró a mitad (permiso retirado): no es un éxito; lo no enviado queda pendiente.
             if (!client.connected) stopped = SESSION_EXPIRED
             if (client.knownAccountId != account && stopped == null) stopped = "La cuenta de MyAnimeList cambió durante la sincronización: lo que faltaba queda pendiente."
-            // Lo autorizado que no salió (p. ej. sin conexión) se reintenta al volver la conexión, como lo demás pendiente.
-            if (failedCount > 0 && options.pushOnReconnect) runCatching { onPending() }
             stopped?.let { throw java.io.IOException(it) }
             // M6.1 §7: si fallaron todas las que se intentaron, no es una sincronización (ni cuenta como la última hecha).
             if (failedCount > 0 && answered == 0) {
@@ -684,7 +685,9 @@ class MalSync(
             throw e
         } finally {
             _state.update { it.copy(running = false, progress = null, message = message) }
-            runCatching { refreshQueue() }
+            // Lo autorizado que no salió (sin conexión, también si falló ya la lectura de tu lista) se reintenta al volver
+            // la conexión, como lo demás pendiente.
+            runCatching { if (refreshQueue() > 0 && optionsOf().pushOnReconnect) onPending() }
         }
     }
 
@@ -797,7 +800,7 @@ class MalSync(
                 }
                 val workId = if (known == null || known !in inLibrary) {
                     added++
-                    repository.setStatus(placeholder, entry.status!!, notify = false)
+                    repository.setStatus(placeholder, entry.status!!, notify = false, byUser = false)
                 } else {
                     known
                 }
@@ -1218,7 +1221,7 @@ class MalSync(
             val n = c.numberValue ?: return@filter false
             n > link.appliedRead && n <= target && c.id !in done
         }
-        if (toMark.isNotEmpty()) repository.setChaptersRead(toMark, read = true, notify = false)
+        if (toMark.isNotEmpty()) repository.setChaptersRead(toMark, read = true, notify = false, origin = com.mangamanhwa.app.data.stats.ActivityKind.MAL)
         val applied = minOf(target, floor(available).toInt())
         if (applied > link.appliedRead) dao.upsert(link.copy(appliedRead = applied))
     }
@@ -2010,6 +2013,22 @@ class MalSync(
     /** Ya llegó: se olvida, salvo que entretanto la hayas vuelto a elegir (otra elección no se pierde). */
     private fun removeManualAdd(add: ManualAdd) = synchronized(this) {
         prefs.edit { putStringSet(KEY_MANUAL_ADD, rawManualAdds() - add.encode()) }
+    }
+
+    /**
+     * «Sincronizar ahora»: lo vinculado a mano de [account] que esperaba queda autorizado (y se reintenta si no sale). Solo
+     * lo que esperaba en ese momento; una decisión posterior (quitarla, «Esta no es mi obra», otro número) lo anula.
+     */
+    private suspend fun authorizeWaiting(account: Int) {
+        // Las guardadas por la v1.0.219 (solo la obra) se completan antes con su vinculación.
+        dao.all().filter { it.account == account && it.malId > 0 }.forEach { manualAddFor(it) }
+        synchronized(this) {
+            val raw = rawManualAdds()
+            val updated = raw.mapTo(HashSet()) { r ->
+                ManualAdd.decode(r)?.takeIf { it.waiting && it.account == account }?.copy(waiting = false)?.encode() ?: r
+            }
+            if (updated != raw) prefs.edit { putStringSet(KEY_MANUAL_ADD, updated) }
+        }
     }
 
     /**
