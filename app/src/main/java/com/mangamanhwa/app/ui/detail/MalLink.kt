@@ -89,7 +89,7 @@ internal fun MalRow(link: MalLinkEntity?, showScore: Boolean = true, onClick: ()
  * título, u otro tipo de obra): no se envía nada hasta que el usuario diga si es esa.
  */
 @Composable
-internal fun MalProposal(link: MalLinkEntity, onConfirm: () -> Unit, onReject: () -> Unit, onChoose: () -> Unit, onLater: () -> Unit) {
+internal fun MalProposal(link: MalLinkEntity, onConfirm: () -> Unit, onReject: () -> Unit, onChoose: () -> Unit, onLater: () -> Unit, error: String? = null) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -107,6 +107,8 @@ internal fun MalProposal(link: MalLinkEntity, onConfirm: () -> Unit, onReject: (
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
+            // Si confirmar o rechazar falla (sin conexión, la propuesta cambió), se dice aquí mismo.
+            error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp)) }
             // M4.4 §7.1: cuatro respuestas, en dos filas (en un móvil estrecho no caben en una).
             Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                 TextButton(onClick = onReject) { Text("No es esta") }

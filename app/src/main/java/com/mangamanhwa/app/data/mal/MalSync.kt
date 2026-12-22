@@ -580,12 +580,12 @@ class MalSync(
             val options = optionsOf()
             val remote = client.myList().associateBy { it.id }
             val library = db.libraryDao().getAll()
-            val links = dao.all().associateBy { it.mangaId }
             var synced = 0
             var foreign = 0
             library.forEachIndexed { index, entry ->
                 _state.update { it.copy(progress = "Sincronizando ${index + 1} de ${library.size}…") }
-                val existing = links[entry.mangaId]
+                // La vigente, no una copia del principio: «Esta no es mi obra» o un cambio durante la sincronización mandan.
+                val existing = dao.get(entry.mangaId)
                 // Seguimiento de otra cuenta (o de antes de guardarse la cuenta): no se envía ni se mezcla.
                 if (existing != null && existing.account != account && existing.malId > 0) {
                     foreign++
@@ -1482,6 +1482,8 @@ class MalSync(
      */
     fun startLinkCheck(): Boolean {
         if (_linkCheck.value.running) return false
+        // Antes de lanzar: dos toques seguidos no arrancan dos comprobaciones.
+        _linkCheck.update { it.copy(running = true) }
         linkCheckJob = scope.launch {
             try {
                 runLinkCheck()

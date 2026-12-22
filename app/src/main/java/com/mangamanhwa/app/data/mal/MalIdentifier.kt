@@ -139,6 +139,8 @@ class MalIdentifier(
             }
         }
         db.externalMetaDao().of(workId).forEach { meta ->
+            // Lo que un catálogo encontró con una vinculación ya retirada no es prueba de nada (se volverá a buscar).
+            if (meta.matchNote == STALE_NOTE) return@forEach
             val from = serviceLabel(meta.service)
             val ref = "catalog:${meta.service.lowercase()}"
             titles.addTitle(meta.title, from, ref)
@@ -239,15 +241,18 @@ class MalIdentifier(
      * otra obra). Quita la referencia y lo que solo venía de ella: sus nombres (pasan a [WorkTitleEntity.FORMER]: no se usan
      * pero se pueden recuperar), los autores de MyAnimeList, la portada automática que salió de ella y lo que los catálogos
      * encontraron con esos datos (se vuelve a buscar). No toca alias, títulos de las fuentes, lectura ni la portada elegida a
-     * mano. Llamarla antes de guardar lo de la vinculación nueva.
+     * mano. Llamarla antes de guardar lo de la vinculación nueva. [keepLinked]: queda otro número vigente cuyos autores y
+     * catálogos son los guardados ([repair] de datos heredados): esos no se tocan.
      */
-    suspend fun forget(workId: String, malId: Int) {
+    suspend fun forget(workId: String, malId: Int, keepLinked: Boolean = false) {
         val ref = MalIds.of(malId)
         works.detachTrack(workId, ref)
         retireTitles(workId, setOf(malId))
-        runCatching { db.workPeopleDao().clear(workId, WorkPersonEntity.SOURCE_MAL) }
-        db.externalMetaDao().of(workId).filter { it.fetchedAt > 0 }.forEach { meta ->
-            db.externalMetaDao().upsert(meta.copy(identity = Confidence.NONE.name, fetchedAt = 0, matchNote = STALE_NOTE))
+        if (!keepLinked) {
+            runCatching { db.workPeopleDao().clear(workId, WorkPersonEntity.SOURCE_MAL) }
+            db.externalMetaDao().of(workId).filter { it.fetchedAt > 0 }.forEach { meta ->
+                db.externalMetaDao().upsert(meta.copy(identity = Confidence.NONE.name, fetchedAt = 0, matchNote = STALE_NOTE))
+            }
         }
         val cover = db.coverDao().get(workId)
         if (cover != null && !cover.manual && cover.originRef == ref) {
@@ -263,16 +268,22 @@ class MalIdentifier(
      */
     suspend fun repair(workId: String): Int {
         val current = works.malRef(workId)
+        // Primero la ficha del vigente: sin ella, un nombre que comparte con el antiguo se retiraría.
+        val meta = current?.let { repository.malMeta.cached(it) ?: runCatching { repository.malMeta.get(it) }.onFailure { e -> if (e is CancellationException) throw e }.getOrNull() }
         var changed = 0
         for (old in works.malRefs(workId).filter { it != current }) {
             // La ficha del número antiguo (si no se tenía) dice qué nombres eran suyos.
             runCatching { repository.malMeta.get(old) }.onFailure { if (it is CancellationException) throw it }
-            forget(workId, old)
+            // Sin ficha ni procedencia no se sabría qué nombres eran suyos: se deja para otra vez (sin conexión, p. ej.).
+            if (repository.malMeta.cached(old) == null && db.workTitleRefDao().of(workId).none { it.ref == MalIds.of(old) }) {
+                repairPending = true
+                continue
+            }
+            forget(workId, old, keepLinked = current != null)
             changed++
         }
         changed += retireTitles(workId, dao.get(workId)?.rejectedIds.orEmpty() - setOfNotNull(current))
         if (current != null) {
-            val meta = repository.malMeta.cached(current) ?: runCatching { repository.malMeta.get(current) }.getOrNull()
             val norms = meta?.let { m -> (listOf(m.title) + m.altTitleList).map(TitleQueries::norm).toSet() }.orEmpty()
             val backed = db.workTitleRefDao().of(workId).mapTo(HashSet()) { it.norm }
             val own = db.workTitleDao().of(workId).filter { it.kind == WorkTitleEntity.MAL && it.norm !in backed && it.norm in norms }
@@ -282,8 +293,12 @@ class MalIdentifier(
         return changed
     }
 
-    /** [repair] de todas las obras de la Biblioteca (una vez al actualizar y al restaurar una copia). */
-    suspend fun repairAll(): Int = db.libraryDao().getAll().sumOf { entry ->
+    /** Algún [repair] dejó un número antiguo para otra vez (no se pudo leer su ficha). */
+    @Volatile var repairPending = false
+        private set
+
+    /** [repair] de todas las obras de la Biblioteca (al actualizar, hasta que no quede nada pendiente, y al restaurar una copia). */
+    suspend fun repairAll(): Int = db.libraryDao().getAll().also { repairPending = false }.sumOf { entry ->
         runCatching { repair(entry.mangaId) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(0)
     }
 

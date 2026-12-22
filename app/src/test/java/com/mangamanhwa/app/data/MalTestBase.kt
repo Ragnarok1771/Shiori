@@ -59,6 +59,8 @@ abstract class MalTestBase {
     protected val pagesAsked = Collections.synchronizedList(mutableListOf<String>())
     protected val byId = HashMap<Int, String>()
     protected var onSearch: (() -> Unit)? = null
+    /** Después de apuntar cada cambio enviado a la lista de MyAnimeList (método y ruta). */
+    protected var onPatch: ((String) -> Unit)? = null
     protected var searchCode = 200
     protected val mdByTitle = HashMap<String, String>()
     protected val mdById = HashMap<String, String>()
@@ -92,6 +94,7 @@ abstract class MalTestBase {
         val body = when {
             request.method != "GET" -> {
                 patches += "${request.method} $path"
+                onPatch?.invoke("${request.method} $path")
                 "{}"
             }
             path.endsWith("/users/@me/mangalist") -> """{"data":[]}"""

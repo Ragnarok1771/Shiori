@@ -519,6 +519,11 @@ concretos, identificadores fijos ni de la biblioteca del usuario; las pruebas us
 - Privacidad: los títulos reales de la biblioteca del usuario que quedaban en pruebas y documentos se sustituyeron
   por obras inventadas (sin reescribir el historial de git).
 - Tutoriales (143 temas: 2 nuevos y 5 actualizados) y documentación al día.
+- Revisión independiente del código (Agent Skills): 4 hallazgos importantes y 8 menores. Corregidos los 4
+  importantes (una sincronización completa en curso deshacía «Esta no es mi obra»; restaurar una copia antigua
+  devolvía una vinculación rechazada; datos de catálogos obsoletos seguían usándose para buscar; la reparación
+  borraba los autores de la vinculación vigente) y 6 menores, cada uno con su prueba (`MalReviewFixesM44Test`);
+  2 menores documentados en `limitaciones.md`.
 
 ## M10 — Bienvenida y centro de tutoriales (adelantado en la revisión de la v1.0.89)
 

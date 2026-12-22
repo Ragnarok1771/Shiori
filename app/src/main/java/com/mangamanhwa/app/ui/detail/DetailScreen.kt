@@ -405,6 +405,7 @@ fun DetailScreen(
                                 onReject = { viewModel.rejectMalProposal(shown) },
                                 onChoose = { malDialog = true; viewModel.malOpen() },
                                 onLater = { later = shown },
+                                error = state.malError.takeIf { !malDialog },
                             )
                         } else {
                             MalRow(link, showScore = state.showMalScore) {

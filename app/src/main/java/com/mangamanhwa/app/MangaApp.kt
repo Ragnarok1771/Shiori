@@ -188,7 +188,7 @@ class MangaApp : Application(), SingletonImageLoader.Factory {
             // M4.4 §3.3: nombres y números de MyAnimeList que dejaron las vinculaciones cambiadas en versiones anteriores.
             if (!repairs.getBoolean(REPAIR_MAL_TITLES, false)) {
                 runCatching { container.malSync.identifier.repairAll() }
-                    .onSuccess { repairs.edit { putBoolean(REPAIR_MAL_TITLES, true) } }
+                    .onSuccess { if (!container.malSync.identifier.repairPending) repairs.edit { putBoolean(REPAIR_MAL_TITLES, true) } }
             }
             if (!repairs.getBoolean(REPAIR_ADULT_SIGNALS, false)) {
                 runCatching { container.repository.extMeta.reviseAdultRatingsV1074() }
