@@ -36,11 +36,13 @@ data class WorkData(
     /** M4 §26: en cuántas colecciones manuales está y de cuántas inteligentes se excluyó a mano. */
     val collections: Int = 0,
     val collectionExclusions: Int = 0,
+    /** M7: tiempo de lectura apuntado para esta obra (baja también del total de esos días al borrarla). */
+    val readingMillis: Long = 0,
 ) {
     /** Hay algo tuyo de esta obra además de estar en la Biblioteca. */
     val hasPersonalData: Boolean
         get() = progress > 0 || history > 0 || reads > 0 || rating || review || bookmarks > 0 || notes > 0 ||
-            downloads > 0 || queued > 0 || autoDownload || collections > 0 || collectionExclusions > 0
+            downloads > 0 || queued > 0 || autoDownload || collections > 0 || collectionExclusions > 0 || readingMillis > 0
 
     /** Las líneas de lo que tienes de la obra («12 capítulos con progreso (10 terminados)»…), sin las vacías. */
     fun personalLines(): List<String> = listOfNotNull(
@@ -50,6 +52,7 @@ data class WorkData(
         },
         history.takeIf { it > 0 }?.let { if (it == 1) "1 entrada del historial" else "$it entradas del historial" },
         reads.takeIf { it > 0 }?.let { if (it == 1) "1 capítulo leído en tus estadísticas" else "$it capítulos leídos en tus estadísticas" },
+        readingMillis.takeIf { it > 0 }?.let { "${com.mangamanhwa.app.data.stats.formatMinutes(((it + 59_999) / 60_000).toInt())} de lectura (también se descuentan del tiempo de esos días)" },
         "Tu valoración".takeIf { rating },
         "Tu reseña".takeIf { review },
         bookmarks.takeIf { it > 0 }?.let { if (it == 1) "1 marcador" else "$it marcadores" },
@@ -105,6 +108,7 @@ class WorkRemoval(
             completed = progress.count { it.completed },
             history = db.historyDao().countForManga(workId),
             reads = db.statsDao().countReadsFor(workId),
+            readingMillis = db.activityDao().workTime(workId).sumOf { it.millis },
             rating = db.ratingDao().get(workId) != null,
             review = db.reviewDao().get(workId) != null,
             bookmarks = db.bookmarkDao().forWork(workId).size,

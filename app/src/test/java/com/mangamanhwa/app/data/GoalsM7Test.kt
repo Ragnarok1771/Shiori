@@ -73,15 +73,32 @@ class GoalsM7Test {
     @Test fun historyListsClosedPeriodsAndSkipsFullyPausedOnes() {
         val created = today.minusDays(4) // sábado 12
         var g = goal(GoalType.CHAPTERS, GoalPeriod.DAY, 5, start = created)
-        // Se pausa el domingo 13 y se reanuda el martes 15: el lunes 14 estuvo en pausa entero.
+        // Se pausa el domingo 13 por la noche y se reanuda el martes 15: solo el lunes 14 estuvo en pausa entero (el
+        // domingo, hasta la pausa, sí contaba).
         g = Goals.pause(g, LocalDate.of(2026, 12, 13), 1)
         assertEquals(GoalState.PAUSED.name, g.state)
         g = Goals.resume(g, LocalDate.of(2026, 12, 15), 2)
         val h = Goals.history(g, today, activity, zone)
-        assertEquals(listOf(LocalDate.of(2026, 12, 15), LocalDate.of(2026, 12, 12)), h.map { it.from })
+        assertEquals(listOf(LocalDate.of(2026, 12, 15), LocalDate.of(2026, 12, 13), LocalDate.of(2026, 12, 12)), h.map { it.from })
         assertEquals(7, h[0].value)
         assertTrue(h[0].met)
-        assertFalse(h[1].met)
+        assertFalse(h[2].met)
+    }
+
+    @Test fun daysInPauseDoNotCount() {
+        // Semanal desde el lunes 14; pausado el lunes (cuenta ese día) y reanudado el miércoles 16 (cuenta desde ese día):
+        // lo del martes 15 no cuenta.
+        var g = goal(GoalType.CHAPTERS, GoalPeriod.WEEK, 50, start = LocalDate.of(2026, 12, 14))
+        val all = Goals.progress(g, LocalDate.of(2026, 12, 20), activity)!!.value
+        g = Goals.resume(Goals.pause(g, LocalDate.of(2026, 12, 14), 1), LocalDate.of(2026, 12, 16), 2)
+        val tuesday = Goals.valueIn(GoalType.CHAPTERS, LocalDate.of(2026, 12, 15), LocalDate.of(2026, 12, 15), activity)
+        assertEquals(all - tuesday, Goals.progress(g, LocalDate.of(2026, 12, 20), activity)!!.value)
+    }
+
+    @Test fun customIntervalPausedBeforeItStartsLeavesNoResult() {
+        var g = goal(GoalType.CHAPTERS, GoalPeriod.CUSTOM, 1, start = LocalDate.of(2026, 12, 10), end = LocalDate.of(2026, 12, 15))
+        g = Goals.pause(g, LocalDate.of(2026, 12, 8), 1)
+        assertEquals(emptyList<Any>(), Goals.history(g, today, activity, zone))
     }
 
     @Test fun finishingEarlyKeepsAPartialResult() {

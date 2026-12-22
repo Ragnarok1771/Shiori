@@ -105,14 +105,15 @@ object Goals {
         GoalPeriod.CUSTOM -> LocalDate.ofEpochDay(goal.startDay) to LocalDate.ofEpochDay(goal.endDay ?: goal.startDay)
     }
 
-    /** Lo hecho entre [from] y [to] (ambos incluidos). Minutos enteros en los de tiempo. */
-    fun valueIn(type: GoalType, from: LocalDate, to: LocalDate, activity: DailyActivity): Int {
+    /** Lo hecho entre [from] y [to] (ambos incluidos), sin los días [paused]. Minutos enteros en los de tiempo. */
+    fun valueIn(type: GoalType, from: LocalDate, to: LocalDate, activity: DailyActivity, paused: (LocalDate) -> Boolean = { false }): Int {
         var chapters = 0
         var millis = 0L
         var days = 0
         val works = HashSet<String>()
         var d = from
         while (!d.isAfter(to)) {
+            if (paused(d)) { d = d.plusDays(1); continue }
             chapters += activity.chapters[d] ?: 0
             millis += activity.millis[d] ?: 0
             if (activity.active(d)) days++
@@ -132,6 +133,12 @@ object Goals {
         s.toLong() to e.toLongOrNull()
     }
 
+    /** Mientras está en pausa no cuenta: desde el día siguiente a pausarlo hasta el día antes de reanudarlo. */
+    private fun pausedOn(goal: ReadingGoalEntity): (LocalDate) -> Boolean {
+        val ranges = pauseRanges(goal).takeIf { it.isNotEmpty() } ?: return { false }
+        return { d -> d.toEpochDay().let { e -> ranges.any { (s, end) -> s <= e && (end == null || e < end) } } }
+    }
+
     /** Estuvo en pausa todo el periodo (pausada antes de empezar y sin reanudar hasta después de acabar). */
     private fun pausedThroughout(goal: ReadingGoalEntity, from: LocalDate, to: LocalDate): Boolean =
         pauseRanges(goal).any { (s, e) -> s <= from.toEpochDay() && (e == null || e > to.toEpochDay()) }
@@ -145,7 +152,7 @@ object Goals {
         if (goal.state == GoalState.FINISHED.name || expired(goal, today)) return null
         val (from, to) = periodOf(goal, today)
         if (today.isBefore(from)) return GoalProgress(from, to, 0, goal.target, (to.toEpochDay() - from.toEpochDay() + 1).toInt())
-        val value = valueIn(GoalType.valueOf(goal.type), from, minOf(to, today), activity)
+        val value = valueIn(GoalType.valueOf(goal.type), from, minOf(to, today), activity, pausedOn(goal))
         return GoalProgress(from, to, value, goal.target, (to.toEpochDay() - today.toEpochDay() + 1).toInt())
     }
 
@@ -159,10 +166,11 @@ object Goals {
         if (goal.period == GoalPeriod.CUSTOM.name) {
             val (from, to) = periodOf(goal, today)
             val end = finishedDay?.let { minOf(it, to) } ?: to.takeIf { today.isAfter(it) } ?: return emptyList()
-            if (end.isBefore(from)) return emptyList()
-            return listOf(GoalResult(from, to, valueIn(type, from, end, activity), goal.target, partial = end.isBefore(to)))
+            if (end.isBefore(from) || pausedThroughout(goal, from, to)) return emptyList()
+            return listOf(GoalResult(from, to, valueIn(type, from, end, activity, pausedOn(goal)), goal.target, partial = end.isBefore(to)))
         }
         val out = ArrayList<GoalResult>()
+        val paused = pausedOn(goal)
         var (from, to) = periodOf(goal, LocalDate.ofEpochDay(goal.startDay))
         val last = finishedDay ?: today.minusDays(1)
         while (!from.isAfter(last)) {
@@ -170,7 +178,7 @@ object Goals {
             if (!closedEarly && !to.isBefore(today) && finishedDay == null) break
             if (!pausedThroughout(goal, from, to)) {
                 val end = if (closedEarly) finishedDay!! else to
-                out += GoalResult(from, to, valueIn(type, from, end, activity), goal.target, partial = closedEarly)
+                out += GoalResult(from, to, valueIn(type, from, end, activity, paused), goal.target, partial = closedEarly)
             }
             val next = periodOf(goal, to.plusDays(1))
             from = next.first
@@ -181,7 +189,8 @@ object Goals {
 
     fun pause(goal: ReadingGoalEntity, today: LocalDate, now: Long): ReadingGoalEntity =
         if (goal.state != GoalState.ACTIVE.name) goal
-        else goal.copy(state = GoalState.PAUSED.name, pauses = (goal.pauses.split(',').filter { it.isNotBlank() } + "${today.toEpochDay()}:").joinToString(","), updatedAt = now)
+        // La pausa empieza mañana: lo leído hoy sigue contando y el día de hoy no sale del historial.
+        else goal.copy(state = GoalState.PAUSED.name, pauses = (goal.pauses.split(',').filter { it.isNotBlank() } + "${today.toEpochDay() + 1}:").joinToString(","), updatedAt = now)
 
     fun resume(goal: ReadingGoalEntity, today: LocalDate, now: Long): ReadingGoalEntity {
         if (goal.state != GoalState.PAUSED.name) return goal

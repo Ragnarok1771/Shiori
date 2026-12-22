@@ -10,8 +10,8 @@ publicaciones y notificaciones). M2 se autorizó después («Cierre funcional de
 complemento y la autorización de cierre). M3 se autorizó con «Aprobación funcional de M2 e inicio de M3» y su cierre con «Aprobación de M3-5 y autorización
 del cierre M3-6». M4 se autorizó con su especificación, los complementos C1–C9 y «Auditoría previa al cierre de M4». M5 (con
 el cierre de M4.4 en el mismo ciclo) se autorizó completo, con su publicación final. M6 se autorizó con «Cierre de
-M5.1 e inicio de M6» y su cierre con «Cierre de M6» (alternativa A: AniList descartado por sus condiciones; ver M6). **M7 y los siguientes no se
-empiezan hasta recibir la autorización expresa**, después de la revisión en el teléfono y de la auditoría externa. Los
+M5.1 e inicio de M6» y su cierre con «Cierre de M6» (alternativa A: AniList descartado por sus condiciones; ver M6). M7 se autorizó completo, con su publicación final,
+en la auditoría que aprueba M6.1. **M8 y los siguientes no se empiezan hasta recibir la autorización expresa**, después de la revisión en el teléfono y de la auditoría externa. Los
 requisitos no se reducen por los límites de uso; si algo queda pendiente o bloqueado, se documenta.
 
 ## Orden de los bloques
@@ -27,7 +27,7 @@ requisitos no se reducen por los límites de uso; si algo queda pendiente o bloq
 | M5 | Inicio, Explorar y Descubrir (con el cierre de M4.4) | **Implementado** (pendiente de comprobar en el móvil; matriz en `docs/m5-matriz-cumplimiento.md`, rendimiento en `docs/m5-rendimiento.md`). Descubrir, retirado en M5.1 |
 | M5.1 | Corrección de M5: retirar Descubrir, cinco pestañas, iconos en la Biblioteca, panel MyAnimeList con tres operaciones y apertura de fichas | **Implementado** (pendiente de comprobar en el móvil; matriz en `docs/m5.1-matriz-cumplimiento.md`, rendimiento en `docs/m5.1-rendimiento.md`) |
 | M6 | AniList (y corrección de la búsqueda manual de MyAnimeList) | **Evaluación de viabilidad completada; integración de AniList descartada** por las condiciones actuales del proveedor (`docs/m6-viabilidad-anilist.md`). Correcciones de MyAnimeList publicadas; cierre administrativo tras verificarlas en el teléfono |
-| M7 | Estadísticas y objetivos | Sin autorizar |
+| M7 | Estadísticas y objetivos de lectura (con el cierre de M6.1) | **Implementado** (pendiente de comprobar en el móvil; especificación y matriz en `docs/m7-especificacion.md`, rendimiento en `docs/m7-rendimiento.md`, revisión en `docs/m7-informe-plugins.md`) |
 | M8 | Calendario y notificaciones avanzadas (lo que no entra en M1.1) | Sin autorizar |
 | M9 | Personalización | Sin autorizar |
 | M10 | Bienvenida y centro de tutoriales | Adelantado en la revisión de la v1.0.89 (hecho para las funciones actuales); en adelante, al día según la regla permanente de mantenimiento (abajo) |
@@ -664,6 +664,32 @@ plugins: `docs/m5.1-informe-plugins.md`.
   - Prueba de interfaz real (Compose) del recorrido manual completo, con «Cancelar» y «Vincular» pulsados de verdad.
   - Detalle y pruebas: `docs/m6-matriz-cumplimiento.md` (sección M6.1) y `docs/myanimelist.md`.
 - **Aclaración de M5.1:** «Descubrimiento inteligente» de Inicio se mantiene; solo se retiró la pestaña Descubrir.
+
+## M7 — Estadísticas y objetivos de lectura (con el cierre de M6.1)
+
+- **Cierre de M6.1:** la lista de MyAnimeList se lee después de autorizar los envíos manuales (antes, si esa primera
+  lectura fallaba, lo autorizado se quedaba esperando); pruebas de la lectura inicial fallida y de «Sincronizar ahora»
+  pulsado durante otra sincronización. Uso prolongado y servicio real: pendientes, documentados.
+- **Dónde:** Biblioteca › Resumen, con un selector Resumen / Actividad / Objetivos. Se mantienen las cinco pestañas de
+  abajo, los cinco iconos de la Biblioteca, la navegación y «Descubrimiento inteligente» de Inicio.
+- **Resumen:** obras, terminadas, al día, pendientes, sin dato, descargas, valoradas y sin valorar, con reseña, con
+  marcadores; capítulos leídos (cada uno una vez), tiempo con media diaria y semanal, días y rachas; origen de los
+  capítulos; estados de lectura y de publicación, formatos, géneros y distribución de notas. Cada grupo abre la
+  Biblioteca solo con esas obras y al volver se recuperan los filtros anteriores.
+- **Actividad:** ocho periodos (también fechas elegidas) comparados con el periodo anterior equivalente, sin
+  porcentajes engañosos; barras de capítulos o tiempo por día, semana o mes con su valor exacto (accesible); mapa de
+  actividad; rachas; clasificaciones con las reglas de M3 (sin valorar fuera, nota principal, tamaño de la muestra).
+- **Ficha:** «Tus estadísticas», plegada; se calcula al desplegarla, fuera del hilo principal.
+- **Objetivos:** capítulos, minutos, días u obras; diario, semanal, mensual, anual o personalizado; crear, editar,
+  pausar, reanudar, finalizar y eliminar (con confirmación, sin tocar datos de lectura); historial. Ninguno por
+  defecto, sin notificaciones (M8).
+- **Precisión:** cada capítulo leído sabe su origen (lector, a mano, MyAnimeList, copia, relectura, sin conexión);
+  solo el lector cuenta como actividad de un día; el tiempo se reparte a medianoche con la zona del teléfono (cambio
+  de horario de Chile y año nuevo incluidos); nada se duplica. Lo anterior a M7 se conserva sin inventar el reparto.
+- **Base de datos v29:** columna `offline` en `chapter_reads` y tablas `reading_time_work`, `activity_events` y
+  `reading_goals`; migración desde la v28 que solo añade. Las copias incluyen todo; las antiguas se restauran;
+  restaurar dos veces no duplica.
+- Todo local: sin cuentas, servidores, analíticas, AniList ni envío de estadísticas a MyAnimeList.
 
 ## M10 — Bienvenida y centro de tutoriales (adelantado en la revisión de la v1.0.89)
 

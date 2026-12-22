@@ -16,6 +16,15 @@
   tarjeta de fin, marcadores y notas) está probado automáticamente, no todavía en el teléfono.
 - La biblioteca avanzada (M3: pestañas, filtros, orden, Historial, Resumen, valoraciones, reseñas y quitar obras)
   está probada automáticamente, no todavía en el teléfono.
+- Estadísticas y objetivos (M7): están probados automáticamente y en simulación, no todavía en el teléfono. Lo
+  anterior a M7 se conserva tal cual, pero no se reconstruye lo que no se guardaba: el tiempo de lectura anterior
+  cuenta en el total de cada día sin repartirse entre obras, y los capítulos marcados a mano antes de M7 cuentan como
+  leídos de «origen anterior». Solo cuenta como actividad de un día lo leído en el lector de este teléfono (lo de
+  otros móviles llega con las copias, como leído «desde una copia»). Las relecturas solo se cuentan cuando son
+  seguras (se registran desde M7), y las obras terminadas no se comparan con periodos anteriores a M7 (antes no se
+  apuntaban). No hay avisos de objetivos: quedan para M8, que no está autorizado.
+- MyAnimeList (M6.1): siguen pendientes de comprobar en el teléfono el uso prolongado con «Sincronizar sola» apagada
+  y las comprobaciones contra el servicio real descritas en la entrega de M6.1.
 - Las valoraciones y reseñas de Shiori son privadas y locales: no se envían a MyAnimeList ni a ningún sitio, y
   no se sincronizan entre móviles más que con las copias de seguridad. La puntuación de la comunidad de
   MyAnimeList no se muestra ni se usa.

@@ -93,25 +93,28 @@ Una importación de 200 capítulos de MyAnimeList **no** crea actividad.
 
 ## 7. Matriz de aceptación
 
-| # | Requisito (autorización M7) | Prueba automatizada | Resultado |
+| # | Requisito (autorización M7) | Prueba o comprobación | Resultado |
 |---|---|---|---|
-| 0.1 | Primera consulta fallida a MyAnimeList: lo autorizado se reintenta, una vez, solo esta cuenta | `MalPendingM61Test.anAuthorizedSyncWhoseFirstListReadFailsIsRetriedAfterRestart` | |
-| 0.2 | «Sincronizar ahora» pulsado durante otra sincronización | `MalPendingM61Test.syncNowPressedDuringAnotherSyncRunsAfterIt` | |
-| 3 | Indicadores del Resumen (vacía, una obra, conocida) | `StatsM7Test.summary*` | |
-| 3 | Pulsar un grupo y volver conserva filtros y posición | `StatsM7UiTest.groupAndBack*` | |
-| 4 | Periodos y comparaciones equivalentes, sin % engañosos | `PeriodsM7Test.*` | |
-| 5 | Gráficos con valores exactos y accesibles | `StatsM7UiTest.charts*` | |
-| 6 | Clasificaciones (reglas M3, muestra) | `StatsM7Test.rankings*` | |
-| 7 | Estadísticas por obra sin consultas al abrir la ficha | `WorkStatsM7Test.*` | |
-| 8 | Objetivos: crear/editar/pausar/reanudar/finalizar/eliminar, historial, simultáneos | `GoalsM7Test.*` | |
-| 9 | Sesión de 10 min desde las 23:55 → 5 + 5 min | `ReadingTimeM7Test.sessionAcrossMidnightIsSplit` | |
-| 9 | Cambio de hora de Chile (abril y septiembre) y fin de año | `ReadingTimeM7Test.chile*`, `ReadingTimeM7Test.newYear*` | |
-| 9 | Importar 200 capítulos de MyAnimeList no crea actividad | `ActivityM7Test.malImportIsNotActivity` | |
-| 9 | Origen: lector, a mano, MyAnimeList, copia, relectura, sin conexión | `ActivityM7Test.*` | |
-| 9 | Reabrir, cambiar de fuente o restaurar no duplica | `ActivityM7Test.noDuplicates*` | |
-| 9 | Cierre inesperado: no cuenta de más | `ReadingTimeM7Test.crashLosesAtMostTheLastMinute` | |
-| 10 | Migración 28 → 29 conserva todo | `MigrationM7Test.*` | |
-| 10 | Copias nuevas, antiguas y restauración repetida | `BackupM7Test.*` | |
-| 10 | Borrar los datos de una obra | `BackupM7Test.eraseWork*` | |
-| 11 | 200, 2.000 y 10.000 obras; miles de capítulos | `StatsM7PerfTest.*` | |
-| 11 | Sin regresiones frente a la v1.0.221 (Biblioteca, Inicio, ficha, lector) | `docs/m7-rendimiento.md` | |
+| 0.1 | Primera consulta fallida a MyAnimeList: lo autorizado se reintenta, una vez, solo esta cuenta | `MalPendingM61Test.anAuthorizedSyncWhoseFirstListReadFailsIsRetriedAfterRestart` (fallaba antes del arreglo) | Pasa (automática) |
+| 0.2 | «Sincronizar ahora» pulsado durante otra sincronización | `MalPendingM61Test.syncNowPressedDuringAnotherSyncRunsAfterIt` (fallaba antes del arreglo) | Pasa (automática) |
+| 2 | Selector Resumen / Actividad / Objetivos en Biblioteca › Resumen; cinco pestañas e iconos intactos | `StatsM7UiTest.*`, `LibraryScreenM3Test`, `NavM5Test` | Pasa (automática) |
+| 3 | Indicadores del Resumen (vacía, conocida), rachas, origen de los capítulos | `StatsM7Test.summaryNumbersAndStreaks`, `StatsM7Test.emptyLibraryAndNoActivity`, `StatsM7UiTest.summaryGroupsOpenTheLibraryAndComeBackWithThePreviousFilters` | Pasa (automática) |
+| 3 | Pulsar un grupo y volver recupera los filtros anteriores | `StatsM7UiTest.summaryGroupsOpenTheLibraryAndComeBackWithThePreviousFilters`, `StatsM7Test.groupFilterShowsOnlyThoseWorks` | Pasa (automática). La posición de desplazamiento del Resumen se conserva porque su pantalla no se destruye al cambiar de apartado (no medido en el teléfono) |
+| 4 | Periodos y comparaciones equivalentes, sin % engañosos | `PeriodsM7Test.*` (incluye `worksDoneAreNotComparedWithDaysBeforeTheyWereRecorded`), `StatsM7Test.comparisonNeedsDataBefore` | Pasa (automática) |
+| 5 | Gráficos con valores exactos y accesibles, sin animaciones | `PeriodsM7Test.bucketsHaveExactValues`, `StatsM7UiTest.activityChartHasExactValuesAndRankingsOpenTheFicha` (descripción de cada barra) | Pasa (automática). Contraste: colores del tema; sin medir con herramienta |
+| 6 | Clasificaciones (reglas M3, muestra) que abren la ficha | `StatsM7Test.rankingsOpenWorksAndShowSamples`, `StatsM7UiTest.activityChartHasExactValuesAndRankingsOpenTheFicha` | Pasa (automática) |
+| 7 | Estadísticas por obra: resultados conocidos y sin consultas al abrir la ficha | `WorkStatsM7Test.*`, `StatsM7UiTest.workStatsLoadOnlyWhenExpanded` | Pasa (automática) |
+| 8 | Objetivos: tipos y periodos, simultáneos, pausados, historial, final anticipado, intervalo personalizado, sin actividad = 0 | `GoalsM7Test.*` (incluye `daysInPauseDoNotCount`) | Pasa (automática) |
+| 8 | Objetivos en la interfaz: crear (con validación), pausar, reanudar, finalizar y eliminar con confirmación; ninguno por defecto; los datos de lectura no cambian | `GoalsM7UiTest.createPauseResumeFinishAndDelete`, `ActivityM7Test.deletingAGoalKeepsReadingData` | Pasa (automática) |
+| 9 | Sesión de 10 min desde las 23:55 → 5 + 5 min | `ReadingTimeM7Test.sessionAcrossMidnightIsSplit` | Pasa (automática) |
+| 9 | Cambio de hora de Chile (abril y septiembre) y fin de año | `ReadingTimeM7Test.chileSpringForwardMidnightDoesNotExist`, `ReadingTimeM7Test.chileFallBackRepeatedHourCountsRealTime`, `ReadingTimeM7Test.newYearSessionGoesToBothYears`, `ReadingTimeM7Test.multiDaySpanIsSplitPerDay` | Pasa (automática) |
+| 9 | Importar capítulos de MyAnimeList no crea actividad | `ActivityM7Test.malImportIsNotActivity` | Pasa (automática) |
+| 9 | Origen: lector, a mano, MyAnimeList, copia, relectura, sin conexión | `ActivityM7Test.readerReadsAreActivityAndCountOnce`, `manualMarksAreNotActivityAndReaderWinsLater`, `rereadsAreCountedApart`, `markingReadAfterAJumpIsByHandNotActivity`, `downloadedChaptersAreMarkedOffline`, `oldBackupProgressIsMarkedAsRestoredNotActivity` | Pasa (automática) |
+| 9 | Reabrir, cambiar de fuente o restaurar no duplica | `ActivityM7Test.readerReadsAreActivityAndCountOnce`, `noDuplicatesAfterSourceChange`, `backupRoundTripRestoresTwiceWithoutDuplicates` | Pasa (automática) |
+| 9 | Obra terminada solo por decisión tuya, deshecha el mismo día | `ActivityM7Test.workDoneOnlyByYouAndUndoneTheSameDay` | Pasa (automática) |
+| 9 | Cierre inesperado o inactividad: no cuenta de más | Revisión de código (`ReaderViewModel.markActive`: cada pausa entre interacciones cuenta como mucho 3 min; lo guardado se vacía antes de guardarse, así que nunca se suma dos veces; se guarda cada minuto, así que un cierre pierde como mucho el último minuto) | Sin prueba automática: el lector usa el reloj real. Pendiente en el teléfono (D) |
+| 10 | Migración 28 → 29 conserva todo y solo añade | `MigrationM7Test.migration28To29OnlyAdds` y las pruebas de migración anteriores (v18 → 29) | Pasa (automática) |
+| 10 | Copias nuevas, antiguas y restauración repetida | `ActivityM7Test.backupRoundTripRestoresTwiceWithoutDuplicates`, `ActivityM7Test.oldBackupProgressIsMarkedAsRestoredNotActivity`, `BackupM4Test` | Pasa (automática) |
+| 10 | Borrar los datos de una obra | `ActivityM7Test.eraseWorkRemovesItsActivityButKeepsOlderDailyTime`, `ActivityM7Test.eraseNeverTakesTimeFromOtherWorks` | Pasa (automática) |
+| 11 | Biblioteca vacía, 1, 200, 2.000 y 10.000 obras (200.000 capítulos) | `StatsM7SizesTest.everySizeGivesExactTotals` (tiempos en `docs/m7-rendimiento.md`) | Pasa (automática) |
+| 11 | Sin regresiones frente a la v1.0.221 (Biblioteca, Inicio, ficha, lector) | Mediciones simuladas en `docs/m7-rendimiento.md` | Ver `docs/m7-rendimiento.md`; en el teléfono, pendiente |

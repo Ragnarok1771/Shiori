@@ -58,6 +58,11 @@ class ActivityIndex(data: ActivityData, private val zone: ZoneId) {
     /** Desde cuándo hay tiempo por obra y relecturas (M7); null = aún nada. */
     val workTimeSince: LocalDate?
     val rereadSince: LocalDate?
+    /**
+     * Primer día con algo que solo se registra desde M7 (tiempo por obra, relecturas, obras terminadas, orígenes): antes
+     * no se apuntaban las obras terminadas, así que un periodo anterior no se puede comparar en eso.
+     */
+    val trackedSince: LocalDate?
     /** Lecturas en el lector (primeras y relecturas) de capítulos descargados (desde M7; antes no se sabía). */
     val offlineReads: Int
 
@@ -137,6 +142,11 @@ class ActivityIndex(data: ActivityData, private val zone: ZoneId) {
         firstDay = (chapters.keys + millis.keys).minOrNull()
         workTimeSince = data.workTime.minOfOrNull { it.day }?.let(LocalDate::ofEpochDay)
         rereadSince = data.rereads.minOfOrNull { it.at }?.let { dayOf(it, zone) }
+        trackedSince = listOfNotNull(
+            workTimeSince, rereadSince,
+            data.worksDone.minOfOrNull { it.at }?.let { dayOf(it, zone) },
+            data.origins.minOfOrNull { it.at }?.let { dayOf(it, zone) },
+        ).minOrNull()
         offlineReads = data.reads.count { it.offline } + data.rereads.count { it.offline }
     }
 
@@ -225,12 +235,13 @@ object Periods {
     /** «+3 (+25 %)», «−2», «igual»; sin porcentaje si el anterior es 0 o es «ayer entero». */
     fun delta(now: Long, before: Long, withPercent: Boolean, format: (Long) -> String = { it.toString() }): String {
         val diff = now - before
-        if (diff == 0L) return "igual"
+        // Una diferencia que no se ve con el formato (menos de un minuto) es «igual».
+        if (diff == 0L || format(kotlin.math.abs(diff)) == format(0)) return "igual"
         val sign = if (diff > 0) "+" else "−"
         val base = sign + format(kotlin.math.abs(diff))
         if (!withPercent || before <= 0) return base
-        val pct = kotlin.math.round(diff * 100.0 / before).toLong()
-        return "$base (${if (pct > 0) "+" else "−"}${kotlin.math.abs(pct)} %)"
+        val pct = kotlin.math.abs(kotlin.math.round(diff * 100.0 / before).toLong())
+        return if (pct == 0L) base else "$base ($sign$pct %)"
     }
 }
 

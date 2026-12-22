@@ -106,6 +106,9 @@ interface ActivityDao {
     suspend fun deleteEventsFor(mangaId: String)
 
     /** Quitar una obra terminada por error: solo lo apuntado desde [since] (hoy). */
+    @Query("SELECT DISTINCT mangaId FROM activity_events WHERE kind = 'WORK_DONE' AND at >= :since")
+    suspend fun workDoneSince(since: Long): List<String>
+
     @Query("DELETE FROM activity_events WHERE kind = 'WORK_DONE' AND mangaId IN (:ids) AND at >= :since")
     suspend fun undoWorkDone(ids: List<String>, since: Long)
 

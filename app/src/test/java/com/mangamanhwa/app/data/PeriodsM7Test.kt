@@ -50,6 +50,9 @@ class PeriodsM7Test {
         assertEquals("−3 (−30 %)", Periods.delta(7, 10, withPercent = true))
         assertEquals("igual", Periods.delta(4, 4, withPercent = true))
         assertEquals("+2", Periods.delta(6, 4, withPercent = false))
+        // Un porcentaje que se redondea a 0 no se muestra (nunca «−0 %»), y menos de un minuto de tiempo es «igual».
+        assertEquals("+1", Periods.delta(1001, 1000, withPercent = true))
+        assertEquals("igual", Periods.delta(70_000, 60_000, withPercent = true) { "${it / 60_000} min" })
         // Sin datos guardados del periodo anterior no se compara (no es «0»).
         assertFalse(Periods.hasData(DayRange(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 22)), LocalDate.of(2026, 12, 1)))
         assertTrue(Periods.hasData(DayRange(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 22)), LocalDate.of(2026, 11, 20)))
@@ -104,6 +107,20 @@ class PeriodsM7Test {
         assertEquals(12, months.size)
         assertEquals(1, months[10].chapters)
         assertEquals(120_000L, months[10].millis)
+    }
+
+    @Test fun worksDoneAreNotComparedWithDaysBeforeTheyWereRecorded() {
+        // Lecturas de hace 40 días (antes de M7) y una obra terminada hoy: el periodo anterior tiene capítulos que
+        // comparar, pero no obras terminadas (antes no se apuntaban; un 0 ahí no sería real).
+        val d = ActivityData(
+            reads = listOf(ReadMoment("w1", ms(today.minusDays(40))), ReadMoment("w1", ms(today))),
+            worksDone = listOf(ReadMoment("w1", ms(today))),
+        )
+        val v = com.mangamanhwa.app.ui.library.buildActivityView(d, emptyList(), com.mangamanhwa.app.ui.library.PeriodChoice(StatsPeriod.LAST30), today, zone)
+        assertTrue(v.before != null)
+        assertFalse(v.compareWorksDone)
+        val later = d.copy(worksDone = d.worksDone + ReadMoment("w2", ms(today.minusDays(50))))
+        assertTrue(com.mangamanhwa.app.ui.library.buildActivityView(later, emptyList(), com.mangamanhwa.app.ui.library.PeriodChoice(StatsPeriod.LAST30), today, zone).compareWorksDone)
     }
 
     @Test fun emptyLibraryHasNoData() {

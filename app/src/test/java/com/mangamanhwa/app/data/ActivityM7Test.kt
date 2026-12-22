@@ -115,6 +115,18 @@ class ActivityM7Test {
         assertEquals(0, i.rereadsByDay.values.sum())
     }
 
+    @Test fun markingReadAfterAJumpIsByHandNotActivity() = runBlocking {
+        // «Marcar como leído» tras saltar al final con la barra: leído a mano, no lectura de hoy.
+        repository.saveProgress(chapter("ex9", 1), 9, 10, manga("ex9"), 0, byHand = true)
+        val i = index()
+        assertEquals(1, i.origins.manual)
+        assertEquals(0, i.origins.reader)
+        assertNull(i.daily.chapters[LocalDate.now(zone)])
+        // Si después se lee de verdad hasta el final, esa es su primera lectura real.
+        repository.recordFinishedAgain(chapter("ex9", 1), null)
+        assertEquals(1, index().daily.chapters[LocalDate.now(zone)])
+    }
+
     @Test fun rereadsAreCountedApart() {
         finish("ex4", 1)
         runBlocking { repository.recordFinishedAgain(chapter("ex4", 1), null) }
@@ -227,6 +239,18 @@ class ActivityM7Test {
         assertTrue(db.activityDao().eventsFor(w).isEmpty())
         assertTrue(db.activityDao().workTime(w).isEmpty())
         assertFalse(db.statsDao().getAllReads().any { it.mangaId == w })
+    }
+
+    @Test fun eraseNeverTakesTimeFromOtherWorks() = runBlocking {
+        val day = LocalDate.of(2026, 12, 21)
+        val start = day.atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
+        repository.addReadingSpans(listOf(ReadingSpan("w-a", start, start + 600_000), ReadingSpan("w-b", start + 700_000, start + 1_300_000)))
+        // Tras fundir una copia, el total del día puede quedar por debajo de la suma de las obras.
+        db.statsDao().upsertDay(ReadingTimeEntity(day.toEpochDay(), 1_000_000))
+        val removal = WorkRemoval(db, null, null)
+        assertTrue(removal.data("w-a").personalLines().any { it.startsWith("10 min de lectura") })
+        removal.eraseAll("w-a")
+        assertEquals("lo de la otra obra se queda", 600_000L, db.statsDao().getAllReadingTime().single { it.day == day.toEpochDay() }.millis)
     }
 
     @Test fun deletingAGoalKeepsReadingData() = runBlocking {

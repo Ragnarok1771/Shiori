@@ -38,6 +38,8 @@ data class ActivityView(
     /** El periodo anterior equivalente; [before] es null si no hay datos guardados de entonces (no se compara con 0). */
     val comparison: Comparison?,
     val before: PeriodStats?,
+    /** Las obras terminadas se apuntan desde M7: sin datos del periodo anterior no se comparan. */
+    val compareWorksDone: Boolean,
     val granularity: Granularity,
     val buckets: List<Bucket>,
     val currentStreak: Int,
@@ -62,7 +64,7 @@ data class ActivityView(
     val byPub: List<Pair<com.mangamanhwa.app.data.calendar.PubStatus, Int>>,
 )
 
-private const val TOP = 5
+internal const val TOP = 5
 
 /** Mínimo de obras valoradas para clasificar un género por su nota (con una sola, la «media» sería esa obra). */
 const val MIN_GENRE_SAMPLE = 2
@@ -153,6 +155,7 @@ fun buildActivityView(
         now = now,
         comparison = comparison,
         before = before,
+        compareWorksDone = comparison != null && Periods.hasData(comparison.range, index.trackedSince),
         granularity = granularity,
         buckets = Charts.buckets(index, range, granularity),
         currentStreak = current,

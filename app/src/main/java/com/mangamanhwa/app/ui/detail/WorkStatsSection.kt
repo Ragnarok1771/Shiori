@@ -45,7 +45,7 @@ private fun date(d: java.time.LocalDate) = DATE.format(d).replace(".", "")
  * retrasa la apertura ni su animación). Lo que no se sabe se dice; nada se estima.
  */
 @Composable
-internal fun WorkStatsSection(pending: Int?, load: suspend () -> WorkStats?) {
+internal fun WorkStatsSection(pending: () -> Int?, load: suspend () -> WorkStats?) {
     var open by rememberSaveable { mutableStateOf(false) }
     var stats by remember { mutableStateOf<WorkStats?>(null) }
     var loaded by remember { mutableStateOf(false) }
@@ -75,7 +75,7 @@ internal fun WorkStatsSection(pending: Int?, load: suspend () -> WorkStats?) {
                     when {
                         !loaded -> Text("Cargando…", style = MaterialTheme.typography.bodySmall)
                         s == null -> Text("No se pudieron leer los datos.", style = MaterialTheme.typography.bodySmall)
-                        else -> WorkStatsLines(s, pending)
+                        else -> WorkStatsLines(s, pending())
                     }
                 }
             }

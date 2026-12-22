@@ -29,6 +29,7 @@ import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -153,7 +154,7 @@ internal fun ActivitySection(viewModel: LibraryViewModel, onOpenManga: (String) 
                 "Obras terminadas", a.now.worksDone.toString(), Modifier.weight(1f),
                 footnote = listOfNotNull(
                     plural(a.now.worksRead, "obra leída", "obras leídas"),
-                    delta(a.now.worksDone.toLong(), before?.worksDone?.toLong()),
+                    delta(a.now.worksDone.toLong(), before?.takeIf { a.compareWorksDone }?.worksDone?.toLong()),
                 ).joinToString(" · "),
             )
         }
@@ -262,7 +263,7 @@ internal fun ActivitySection(viewModel: LibraryViewModel, onOpenManga: (String) 
  */
 @Composable
 private fun BarChart(buckets: List<Bucket>, g: Granularity, showTime: Boolean) {
-    var selected by remember(buckets, showTime) { mutableStateOf(buckets.lastIndex) }
+    var selected by remember(buckets, showTime) { mutableIntStateOf(buckets.lastIndex) }
     fun value(b: Bucket) = if (showTime) b.millis.toFloat() else b.chapters.toFloat()
     fun text(b: Bucket) = if (showTime) formatDuration(b.millis) else plural(b.chapters, "capítulo", "capítulos")
     val max = buckets.maxOfOrNull { value(it) }?.takeIf { it > 0 } ?: 1f

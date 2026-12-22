@@ -77,11 +77,12 @@ class ActivityLog(private val db: AppDatabase, private val zone: () -> ZoneId = 
      */
     suspend fun statusChanged(workIds: Collection<String>, completed: Boolean, at: Long) {
         if (workIds.isEmpty()) return
+        val since = dayOf(at, zone()).atStartOfDay(zone()).toInstant().toEpochMilli()
         if (completed) {
-            val already = workIds.filter { id -> dao.eventsFor(id).any { it.kind == ActivityKind.WORK_DONE.name && dayOf(it.at, zone()) == dayOf(at, zone()) } }
-            dao.insertEvents((workIds - already.toSet()).map { ActivityEventEntity(ActivityKind.WORK_DONE.name, it, "", at) })
+            // Una sola consulta para todas: ya apuntadas como terminadas hoy.
+            val already = dao.workDoneSince(since).toSet()
+            dao.insertEvents((workIds - already).map { ActivityEventEntity(ActivityKind.WORK_DONE.name, it, "", at) })
         } else {
-            val since = dayOf(at, zone()).atStartOfDay(zone()).toInstant().toEpochMilli()
             workIds.chunked(500).forEach { dao.undoWorkDone(it, since) }
         }
     }
@@ -92,8 +93,11 @@ class ActivityLog(private val db: AppDatabase, private val zone: () -> ZoneId = 
      */
     suspend fun erase(workId: String) = db.withTransaction {
         val days = db.statsDao().getAllReadingTime().associate { it.day to it.millis }
+        // Lo de las otras obras ese día se queda siempre (tras fundir copias, el total puede no ser la suma exacta).
+        val others = HashMap<Long, Long>()
+        dao.allWorkTime().filter { it.mangaId != workId }.forEach { others.merge(it.day, it.millis, Long::plus) }
         dao.workTime(workId).forEach { t ->
-            val left = ((days[t.day] ?: 0) - t.millis).coerceAtLeast(0)
+            val left = maxOf((days[t.day] ?: 0) - t.millis, others[t.day] ?: 0, 0)
             db.statsDao().upsertDay(com.mangamanhwa.app.data.local.ReadingTimeEntity(t.day, left))
         }
         dao.deleteWorkTime(workId)

@@ -118,7 +118,7 @@ internal fun GoalsSection(viewModel: LibraryViewModel) {
         }
         current.forEach { g ->
             val type = GoalType.valueOf(g.type)
-            val p = Goals.progress(g, today, daily)
+            val p = remember(g, today, daily) { Goals.progress(g, today, daily) }
             Card(g.name) {
                 Column(Modifier.testTag(goalTag(g.id))) {
                     Text(
@@ -154,7 +154,7 @@ internal fun GoalsSection(viewModel: LibraryViewModel) {
                         OutlinedButton(onClick = { finishing = g }) { Text("Finalizar") }
                         TextButton(onClick = { deleting = g }) { Text("Eliminar") }
                     }
-                    val past = Goals.history(g, today, daily, day.zone)
+                    val past = remember(g, today, daily) { Goals.history(g, today, daily, day.zone) }
                     if (past.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
                         Text("Periodos anteriores", style = MaterialTheme.typography.labelLarge)
@@ -171,7 +171,7 @@ internal fun GoalsSection(viewModel: LibraryViewModel) {
             Card("Historial de objetivos") {
                 ended.forEach { g ->
                     val type = GoalType.valueOf(g.type)
-                    val past = Goals.history(g, today, daily, day.zone)
+                    val past = remember(g, today, daily) { Goals.history(g, today, daily, day.zone) }
                     Column(Modifier.padding(vertical = 6.dp).testTag(goalTag(g.id))) {
                         Text(g.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(

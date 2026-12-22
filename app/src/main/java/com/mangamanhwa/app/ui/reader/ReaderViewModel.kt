@@ -212,6 +212,9 @@ class ReaderViewModel(
     private var activeSince: Long? = null
     /** M7: tramos de lectura aún sin guardar (con su obra, para el tiempo por obra y el reparto a medianoche). */
     private val pendingSpans = ArrayList<com.mangamanhwa.app.data.stats.ReadingSpan>()
+
+    /** M7: capítulo cuyo final se alcanzó leyendo, sin saltos; marcarlo leído cuenta como lectura real. */
+    private var readToEnd: String? = null
     private var pendingMillis = 0L
     private var loadJob: Job? = null
     private var requestedChapterId: String = initialChapterId
@@ -869,6 +872,7 @@ class ReaderViewModel(
      */
     private fun reachEnd(chapter: Chapter, page: Int, offset: Int, total: Int, arrival: ChapterReadTracker.Arrival) {
         val natural = arrival == ChapterReadTracker.Arrival.NATURAL
+        readToEnd = if (natural) chapter.id else readToEnd.takeIf { it == chapter.id }
         val failed = failedPages()
         var decision = EndOfChapter.decide(completionMode, natural, alreadyRead)
         if (decision == EndOfChapter.Decision.COMPLETE && failed > 0) decision = EndOfChapter.Decision.OFFER
@@ -984,9 +988,10 @@ class ReaderViewModel(
         finishedHere = true
         val m = manga
         val work = workOf(chapter)
+        val byHand = readToEnd != chapter.id
         readLog.add("Marcado a mano ${ReadLog.short(chapter.id)}")
         writer.submit("leído a mano ${ReadLog.short(chapter.id)}") {
-            repository.saveProgress(chapter, s.pages.lastIndex, s.pages.size, m, offsetNow, workId = work?.invoke())
+            repository.saveProgress(chapter, s.pages.lastIndex, s.pages.size, m, offsetNow, workId = work?.invoke(), byHand = byHand)
         }
         completeOriginal(chapter)
     }
@@ -1007,9 +1012,10 @@ class ReaderViewModel(
         finishedHere = true
         val m = manga
         val work = workOf(chapter)
+        val byHand = readToEnd != chapter.id
         readLog.add("Marcado a mano desde el final ${ReadLog.short(chapter.id)}")
         writer.submit("leído a mano ${ReadLog.short(chapter.id)}") {
-            repository.saveProgress(chapter, s.pages.lastIndex, s.pages.size, m, offsetNow, workId = work?.invoke())
+            repository.saveProgress(chapter, s.pages.lastIndex, s.pages.size, m, offsetNow, workId = work?.invoke(), byHand = byHand)
         }
         completeOriginal(chapter)
     }
@@ -1113,8 +1119,9 @@ class ReaderViewModel(
         pendingMillis = 0
         val spans = pendingSpans.toList()
         pendingSpans.clear()
-        // Fuera de viewModelScope: también debe guardarse al cerrar el lector.
-        timeScope.launch { repository.addReadingSpans(spans) }
+        // Fuera de viewModelScope: también debe guardarse al cerrar el lector. Si la escritura falla se pierde ese
+        // tramo (como mucho un minuto) sin cerrar la app.
+        timeScope.launch { runCatching { repository.addReadingSpans(spans) } }
     }
 
     override fun onCleared() {

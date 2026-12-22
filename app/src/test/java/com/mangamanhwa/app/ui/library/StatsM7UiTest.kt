@@ -3,6 +3,7 @@ package com.mangamanhwa.app.ui.library
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.room.Room
 import com.mangamanhwa.app.data.MangaRepository
 import com.mangamanhwa.app.data.ReadingStatus
@@ -158,6 +160,8 @@ class StatsM7UiTest {
         until { vm.state.value.filters.status == ReadingStatus.PAUSED && vm.state.value.filters.only == null }
         until { rule.onAllNodesWithTag(STATS_SCROLL_TAG).fetchSemanticsNodes().isNotEmpty() }
         assertNull(vm.openGroup.value)
+        // Vuelve a la misma altura del Resumen: el grupo que tocaste sigue a la vista.
+        rule.onNodeWithTag(STATS_REVIEWED_TAG).assertIsDisplayed()
     }
 
     @Test fun activityChartHasExactValuesAndRankingsOpenTheFicha() {
@@ -177,7 +181,7 @@ class StatsM7UiTest {
         rule.onNodeWithTag(barTag(3)).performClick()
         until { rule.onAllNodes(hasText(": 1 capítulo · 0 min", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         shot("actividad")
-        rule.onNodeWithTag(ACTIVITY_SCROLL_TAG).performScrollToNode(hasText("Más capítulos en el periodo"))
+        rule.onNodeWithTag(ACTIVITY_SCROLL_TAG).performScrollToNode(hasText("Géneros más leídos en el periodo"))
         shot("clasificaciones")
         rule.onNodeWithTag(ACTIVITY_SCROLL_TAG).performScrollToNode(hasText("La Espada de la Luna"))
         rule.onAllNodesWithText("La Espada de la Luna")[0].performClick()
@@ -199,7 +203,9 @@ class StatsM7UiTest {
     @Test fun workStatsLoadOnlyWhenExpanded() {
         var loads = 0
         val stats = WorkStats(today, null, 12, 10, 2, 3_600_000, today, 4, 3, 600_000)
-        rule.setContent { MangaTheme { com.mangamanhwa.app.ui.detail.WorkStatsSection(pending = 7) { loads++; stats } } }
+        rule.setContent {
+            MangaTheme { androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize()) { com.mangamanhwa.app.ui.detail.WorkStatsSection(pending = { 7 }) { loads++; stats } } }
+        }
         rule.waitForIdle()
         assertEquals("abrir la ficha no consulta nada", 0, loads)
         rule.onNodeWithText("Tus estadísticas").performClick()
@@ -207,5 +213,6 @@ class StatsM7UiTest {
         rule.onNodeWithText("Sin leer en esta fuente").assertExists()
         rule.onNodeWithText("7").assertExists()
         rule.onNodeWithText("12").assertExists()
+        shot("obra")
     }
 }

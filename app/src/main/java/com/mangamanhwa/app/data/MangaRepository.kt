@@ -2244,7 +2244,9 @@ class MangaRepository(
         pageOffset: Int = 0,
         canComplete: Boolean = true,
         workId: String? = null,
-    ) = progressLock.withLock { saveProgressNow(chapter, page, totalPages, manga, pageOffset, canComplete, workId) }
+        /** M7: lo das por leído tú sin haberlo leído hasta el final (tras un salto): leído, pero no lectura de hoy. */
+        byHand: Boolean = false,
+    ) = progressLock.withLock { saveProgressNow(chapter, page, totalPages, manga, pageOffset, canComplete, workId, byHand) }
 
     /**
      * Un guardado del progreso cada vez (Anexo I §7): cada uno lee lo guardado y lo actualiza; si dos se
@@ -2260,6 +2262,7 @@ class MangaRepository(
         pageOffset: Int,
         canComplete: Boolean,
         knownWork: String?,
+        byHand: Boolean,
     ) {
         val previous = db.progressDao().get(chapter.id)
         val reachedEnd = canComplete && totalPages > 0 && page >= totalPages - 1
@@ -2283,7 +2286,8 @@ class MangaRepository(
         }
         // M7: primera vez terminado en esta fuente (si ya se leyó en otra fuente, cuenta como relectura, no como otro capítulo).
         if (reachedEnd && !notStory && previous?.completed != true && db.statsDao().getRead(chapter.id) == null) {
-            activity.finished(chapter.id, chapter.numberValue, workId, chapter.mangaId, now)
+            if (byHand) activity.marked(listOf(chapter.id to workId), com.mangamanhwa.app.data.stats.ActivityKind.MANUAL, now)
+            else activity.finished(chapter.id, chapter.numberValue, workId, chapter.mangaId, now)
         }
         db.progressDao().upsert(
             ChapterProgressEntity(
