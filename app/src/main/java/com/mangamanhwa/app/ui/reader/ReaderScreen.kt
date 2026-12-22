@@ -65,6 +65,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import com.mangamanhwa.app.data.PageFit
@@ -336,7 +338,15 @@ fun ReaderScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(Color.Black)
+            // Tiempo de lectura (M7.1 §1.2): cualquier toque cuenta como interacción, una vez por gesto y sin consumirlo
+            // (mover una imagen ampliada o deslizar dentro de una misma página también es leer).
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    viewModel.onUserActivity()
+                }
+            },
     ) {
         val chapter = state.chapter
         when {

@@ -538,7 +538,7 @@ object Tutorials {
                 "Marcarlo a mano cuenta como leído, pero no como actividad de ese día; también «Marcar como leído» en el lector si llegaste al final de un salto. Si después lo lees en el lector, ese día sí cuenta.",
                 "Lo que trae MyAnimeList (por ejemplo, importar 200 capítulos) cuenta como leído pero nunca como actividad de un día: no llena tu gráfico ni tus rachas.",
                 "Volver a leer un capítulo ya leído en el lector es una relectura: va aparte.",
-                "El tiempo se cuenta solo mientras lees y la pantalla está en uso (si la dejas quieta, deja de contar); una sesión que pasa de medianoche se reparte entre los dos días.",
+                "El tiempo se cuenta solo mientras el lector se ve: pasar página, deslizar o tocar es leer; si lo dejas quieto, cuenta como mucho 3 minutos desde el último toque y luego se detiene. Al bloquear la pantalla o salir deja de contar. Una sesión que pasa de medianoche se reparte entre los dos días.",
             )
             p("Los datos de antes de esta versión se conservan tal cual: había un tiempo por día y los capítulos leídos con su hora. Lo que no se guardaba (de qué obra era el tiempo, qué capítulos marcaste a mano, qué obras terminaste) no se reconstruye ni se estima; por eso las obras terminadas no se comparan con periodos de antes de esta versión.")
             tip("Nada de esto sale del teléfono: no se envía a MyAnimeList ni a ningún servidor.")

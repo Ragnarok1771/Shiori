@@ -13,10 +13,15 @@ relaciona cada requisito con su prueba; la columna «Resultado» se rellena al c
 | `history` | Última vez que se abrió cada capítulo. | Las aperturas anteriores. |
 | Biblioteca | Estado de lectura, sin fecha de cambio. | Cuándo terminaste una obra. |
 
-Detección de inactividad del lector (se conserva): solo cuenta mientras el lector se ve; entre dos
-cambios de página cuenta como mucho 3 minutos; al salir, apagar la pantalla o pasar a segundo plano,
-deja de contar. Si el sistema cierra Shiori de golpe se pierde como mucho el último minuto (nunca se
-cuenta de más).
+Detección de inactividad del lector (se conserva, corregida en M7.1): solo cuenta mientras el lector se ve;
+cualquier interacción (pasar página, deslizar dentro de una misma imagen, mover una imagen ampliada, tocar) es
+leer, y una pausa sin tocar nada cuenta como mucho 3 minutos **desde la última interacción** (antes se contaban
+hacia el final de la pausa: una pausa de 23:58 a 00:10 caía entera en el día siguiente). La duración se mide con
+el reloj monotónico del sistema (no salta al cambiar la hora, la zona o el horario de verano) y el reparto entre
+días con la fecha local. Al salir, bloquear la pantalla o pasar a segundo plano deja de contar. Mientras el lector
+se ve se guarda lo contado cada minuto aunque no se toque nada (sin contar la espera como interacción), así que en
+el uso normal un cierre de golpe pierde aproximadamente el último minuto; si falla la escritura en el
+almacenamiento, ese tramo se pierde (nunca se cuenta de más). El lector no tiene desplazamiento automático.
 
 ## 2. Qué no se inventa
 
@@ -112,7 +117,7 @@ Una importación de 200 capítulos de MyAnimeList **no** crea actividad.
 | 9 | Origen: lector, a mano, MyAnimeList, copia, relectura, sin conexión | `ActivityM7Test.readerReadsAreActivityAndCountOnce`, `manualMarksAreNotActivityAndReaderWinsLater`, `rereadsAreCountedApart`, `markingReadAfterAJumpIsByHandNotActivity`, `downloadedChaptersAreMarkedOffline`, `oldBackupProgressIsMarkedAsRestoredNotActivity` | Pasa (automática) |
 | 9 | Reabrir, cambiar de fuente o restaurar no duplica | `ActivityM7Test.readerReadsAreActivityAndCountOnce`, `noDuplicatesAfterSourceChange`, `backupRoundTripRestoresTwiceWithoutDuplicates` | Pasa (automática) |
 | 9 | Obra terminada solo por decisión tuya, deshecha el mismo día | `ActivityM7Test.workDoneOnlyByYouAndUndoneTheSameDay` | Pasa (automática) |
-| 9 | Cierre inesperado o inactividad: no cuenta de más | Revisión de código (`ReaderViewModel.markActive`: cada pausa entre interacciones cuenta como mucho 3 min; lo guardado se vacía antes de guardarse, así que nunca se suma dos veces; se guarda cada minuto, así que un cierre pierde como mucho el último minuto) | Sin prueba automática: el lector usa el reloj real. Pendiente en el teléfono (D) |
+| 9 | Cierre inesperado o inactividad: no cuenta de más | `ReadingTimerM71Test` (reloj controlable, M7.1): pausa 23:58→00:10 = 2 + 1 min, margen desde la última interacción, desplazamiento dentro de una imagen, guardado cada minuto sin repetir ni pasar del margen, pantalla bloqueada, cambio de obra, cambios del reloj del teléfono y de hora de Chile | OK (JVM). Cierre de golpe real: pendiente en el teléfono |
 | 10 | Migración 28 → 29 conserva todo y solo añade | `MigrationM7Test.migration28To29OnlyAdds` y las pruebas de migración anteriores (v18 → 29) | Pasa (automática) |
 | 10 | Copias nuevas, antiguas y restauración repetida | `ActivityM7Test.backupRoundTripRestoresTwiceWithoutDuplicates`, `ActivityM7Test.oldBackupProgressIsMarkedAsRestoredNotActivity`, `BackupM4Test` | Pasa (automática) |
 | 10 | Borrar los datos de una obra | `ActivityM7Test.eraseWorkRemovesItsActivityButKeepsOlderDailyTime`, `ActivityM7Test.eraseNeverTakesTimeFromOtherWorks` | Pasa (automática) |
