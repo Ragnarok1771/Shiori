@@ -885,13 +885,20 @@ object Tutorials {
             p("Cuando una obra tiene número de MyAnimeList, Shiori consulta sus datos públicos (tipo, títulos, autores, géneros, capítulos y estado) con o sin cuenta. Se guardan 30 días y se ven en la ficha con su fecha.")
             p("Su tipo decide el formato y sus géneros, el +18.")
         }
-        topic("conectar", "Conectar y desconectar la cuenta", "Opcional") {
+        topic(
+            "conectar", "Conectar y desconectar la cuenta", "Opcional",
+            revision = 2,
+            changes = "Explica qué pasa cuando la sesión caduca o la cuenta retira el permiso, y al conectar otra cuenta.",
+        ) {
             steps(
                 "Ajustes › MyAnimeList › «Conectar con MyAnimeList».",
                 "Se abre el navegador: inicia sesión en MyAnimeList y acepta. Shiori nunca ve tu contraseña.",
                 "Para desconectar: «Desconectar» (se conservan los vínculos y el progreso importado).",
             )
             p("La sesión se guarda cifrada en el móvil y nunca entra en las copias de seguridad.")
+            p("La sesión caduca cada cierto tiempo y Shiori la renueva sola, sin pedirte nada. Si no hay internet o MyAnimeList falla o pide esperar, la sesión se conserva y se vuelve a intentar más tarde.")
+            p("Solo si MyAnimeList rechaza la renovación (la sesión es demasiado antigua o retiraste el permiso a Shiori desde tu cuenta), se desconecta y te pide «Vuelve a conectar la cuenta en Ajustes». No se pierde nada: tu Biblioteca, tu progreso, las vinculaciones y los cambios pendientes de enviar siguen en el móvil y se envían al volver a conectar la misma cuenta. Una sincronización que se corta así lo dice; no se da por hecha.")
+            p("Si conectas otra cuenta, lo pendiente de la anterior no se envía a la nueva: se queda guardado para cuando vuelvas a conectar aquella.")
             go(SETTINGS_MAL)
         }
         topic(
@@ -954,15 +961,15 @@ object Tutorials {
         }
         topic(
             "revisar-vinculaciones", "Revisar vinculaciones con MyAnimeList", "El botón «MAL» de la Biblioteca: tres operaciones",
-            revision = 7,
-            changes = "El panel tiene tres operaciones: vuelve «Vincular automáticamente», llega «Buscar coincidencias» (revisar a mano las pendientes) y sigue «Comprobar vinculaciones». Cada una con su número, «Más detalles» plegado y su botón debajo.",
+            revision = 8,
+            changes = "«Comprobar vinculaciones» explica la diferencia entre la limpieza interna de restos antiguos (la hace sola) y los cambios de vinculación (siempre los decides tú).",
         ) {
             p("Con tu cuenta de MyAnimeList conectada, el botón «MAL» está arriba a la derecha, en la barra del título «Biblioteca» (sin cuenta no sale). Un número encima indica cuántas obras esperan a que elijas la coincidencia.")
             p("Al tocarlo se abre el panel «MyAnimeList» con una línea de cifras de toda la Biblioteca (obras · vinculadas · pendientes) y tres operaciones. Cada una tiene su número al momento, «▸ Más detalles» (cerrado: tócalo para leer qué hace) y su botón debajo:")
             steps(
                 "«Vincular automáticamente (N)» › [Vincular automáticamente]: busca y vincula las obras pendientes que pueda identificar con seguridad. Prueba todos sus títulos con autores, formato y país; las dudosas quedan por elegir en «Ver resultados». Todas, sin mirar los filtros, de una en una, con su progreso y «Detener».",
                 "«Buscar coincidencias (N)» › [Revisar pendientes]: revisa y vincula a mano las obras pendientes, desde una sola lista (ver «Buscar coincidencias a mano»).",
-                "«Comprobar vinculaciones (N)» › [Comprobar vinculaciones]: detecta posibles errores en las obras que ya están vinculadas. No cambia ninguna vinculación, no quita obras ni envía nada a tu lista.",
+                "«Comprobar vinculaciones (N)» › [Comprobar vinculaciones]: detecta posibles errores en las obras que ya están vinculadas. Nunca cambia ni quita la vinculación vigente, no quita obras ni envía nada a tu lista; solo limpia por dentro restos de vinculaciones anteriores.",
             )
             p("Son independientes: cada una tiene su propio avance y su resultado, y tocar dos veces seguidas no arranca dos a la vez. Al terminar, cada una dice qué grupo revisó, cuántas obras procesó y cuántas necesitan que intervengas.")
             p("La vinculación automática no toca los vínculos hechos a mano ni las coincidencias que rechazaste, ni tu fuente, tu progreso, tus descargas o tus colecciones.")
@@ -975,7 +982,9 @@ object Tutorials {
             image("mal-revision", "Resumen de la revisión con el apartado «Por confirmar» abierto (obras de ejemplo).")
             image("mal-panel", "Panel de MyAnimeList con sus tres operaciones (cifras de ejemplo).")
             p("Al final del panel, «▸ Sincronización y diagnóstico» despliega lo demás: por confirmar, cambios pendientes de sincronizar (y los que fallaron al enviarse), la última sincronización, cuántas vinculadas están en tu lista de MyAnimeList (según la última sincronización; si tiene más de un día, lo dice), cuántas vinculaciones hay para revisar y «Diagnóstico para copiar».")
-            p("«Comprobar vinculaciones» repasa las obras que ya están vinculadas buscando señales de que alguna sea otra obra: formato o país distintos, autores que no coinciden, ningún título en común, que sea una secuela o el mismo número en dos obras. Primero con lo guardado en el móvil; solo consulta MyAnimeList, de una en una, las que no tienen su ficha guardada. Se puede detener. No cambia ninguna vinculación: las señaladas aparecen en «Para revisar» (las que elegiste tú lo indican) para que las abras y decidas con «Gestionar una vinculación». Los restos de vinculaciones anteriores que encuentre sí se retiran, porque no cambian qué obra es.")
+            p("«Comprobar vinculaciones» repasa las obras que ya están vinculadas buscando señales de que alguna sea otra obra: formato o país distintos, autores que no coinciden, ningún título en común, que sea una secuela o el mismo número en dos obras. Primero con lo guardado en el móvil; solo consulta MyAnimeList, de una en una, las que no tienen su ficha guardada. Se puede detener. Nunca cambia la vinculación vigente: las señaladas aparecen en «Para revisar» (las que elegiste tú lo indican) para que las abras y decidas con «Gestionar una vinculación».")
+            p("Hay dos cosas distintas. La limpieza interna sí la hace sola, porque no cambia qué obra es: retira números de MyAnimeList antiguos que quedaron junto al vigente (de versiones anteriores) y los títulos o datos que se demuestra que venían solo de ellos o de vinculaciones que rechazaste. Si no se puede saber de dónde viene un dato, se conserva y se deja para otra vez. Lo que nunca hace sola: cambiar o sustituir la vinculación vigente, desvincular una obra, juntar dos obras, borrar tus datos (alias, notas, lectura, valoraciones, portada elegida a mano) ni tocar tu lista de MyAnimeList; eso lo decides tú desde la ficha.")
+            p("Si cambias la vinculación de una obra mientras la comprobación trabaja, la comprobación lo nota justo antes de retirar nada, no toca la nueva y deja esa obra para la próxima vez. Repetirla no cambia nada más.")
             image("mal-comprobacion", "Resultado de «Comprobar vinculaciones» (obras de ejemplo).")
             p("«Diagnóstico para copiar» da un texto con lo que se buscó y por qué no se vinculó cada obra, sin tu usuario, correo ni claves; en la ficha, «Vincular con MyAnimeList» › «Ver diagnóstico de la búsqueda» da el de esa obra. Dice la versión del motor de identificación, si la búsqueda fue automática o pedida por ti, el idioma de cada título («español (seguro)», «otro idioma (probable)», «idioma desconocido»…), cuántos caracteres y nombres tenía la ficha leída, cuántas páginas de resultados se miraron y por qué se descartó cada obra (sin ningún título igual, novela u otro formato, rechazada por ti…). Tras una búsqueda a mano, añade su propio apartado.")
             p("El diagnóstico de una obra termina con su historial técnico (solo en este móvil, los últimos 12 pasos): identificaciones automáticas con las candidatas evaluadas y la regla que decidió, búsquedas, vinculaciones, correcciones y rechazos, con su fecha. No guarda tu cuenta ni nada privado.")

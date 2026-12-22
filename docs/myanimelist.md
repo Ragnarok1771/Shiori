@@ -70,7 +70,14 @@ capítulo N», nunca como «+1».
 
 - Un fallo con una obra no detiene las demás.
 - Sin internet o con MyAnimeList caído: la obra queda pendiente (ver arriba).
-- Sesión caducada: se renueva sola; si no se puede, hay que volver a conectar la cuenta.
+- Sesión caducada: se renueva sola, una sola vez aunque haya varias peticiones a la vez. Sin internet, con
+  un error del servidor o si MyAnimeList pide esperar, la sesión se conserva y se reintenta más tarde.
+- Solo si MyAnimeList rechaza la renovación (sesión demasiado antigua o permiso retirado desde tu cuenta)
+  hay que volver a conectar la cuenta. La Biblioteca, el progreso, las vinculaciones y los cambios
+  pendientes se conservan y se envían al reconectar la misma cuenta.
+- Una sincronización que falla (toda o en parte) lo dice: no se muestra como hecha, no cuenta como
+  «última sincronización» y lo no enviado sigue pendiente.
+- Los mensajes, errores y diagnósticos nunca incluyen las llaves de la sesión.
 - Ningún error borra datos de Shiori ni de MyAnimeList.
 
 ## Conflictos

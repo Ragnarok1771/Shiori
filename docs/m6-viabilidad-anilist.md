@@ -17,7 +17,10 @@ nombre del usuario.
   - la corrección de la búsqueda manual de MyAnimeList (M6-1);
   - la aclaración de «Descubrimiento inteligente»;
   - la tabla de estados de este documento.
-- Decisión pendiente del usuario (alternativas al final).
+- **Decisión del usuario («Cierre de M6»): alternativa A, sin AniList.** M6 — Evaluación de viabilidad completada.
+  Integración de AniList descartada por las condiciones actuales del proveedor. No se envía el borrador, no se usa
+  ningún intermediario ni otro proveedor, y solo se reconsidera con una nueva petición expresa si las condiciones
+  cambian.
 
 ## Las condiciones, tal como están (texto literal)
 
@@ -120,9 +123,9 @@ Reglas que ya cumple la sincronización con MyAnimeList y que valdrían igual pa
 - No se borra nada remoto sin confirmación.
 - Las valoraciones externas no se tocan solas.
 
-## Alternativas (decide tú)
+## Alternativas (decidido: la 1)
 
-1. **Sin AniList (recomendada).**
+1. **Sin AniList (recomendada y elegida).**
    - Shiori sigue con MyAnimeList, MangaDex y MangaUpdates, que ya funcionan sin AniList.
    - Las pantallas no muestran ningún botón de AniList.
    - Este documento queda como constancia por si AniList cambia sus condiciones.
@@ -137,7 +140,7 @@ Reglas que ya cumple la sincronización con MyAnimeList y que valdrían igual pa
 Otro servicio de seguimiento sería una fase distinta. Necesitaría su propia revisión de condiciones y no serviría
 para esquivar las de AniList.
 
-### Borrador opcional (en inglés), solo si decides enviarlo tú
+### Borrador opcional (en inglés), descartado con la alternativa A (se conserva solo como constancia)
 
 > **Subject:** Question about API terms for a non-commercial reader app
 >

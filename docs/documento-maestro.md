@@ -10,7 +10,7 @@ publicaciones y notificaciones). M2 se autorizó después («Cierre funcional de
 complemento y la autorización de cierre). M3 se autorizó con «Aprobación funcional de M2 e inicio de M3» y su cierre con «Aprobación de M3-5 y autorización
 del cierre M3-6». M4 se autorizó con su especificación, los complementos C1–C9 y «Auditoría previa al cierre de M4». M5 (con
 el cierre de M4.4 en el mismo ciclo) se autorizó completo, con su publicación final. M6 se autorizó con «Cierre de
-M5.1 e inicio de M6» (AniList queda bloqueado por sus condiciones: ver M6). **M7 y los siguientes no se
+M5.1 e inicio de M6» y su cierre con «Cierre de M6» (alternativa A: AniList descartado por sus condiciones; ver M6). **M7 y los siguientes no se
 empiezan hasta recibir la autorización expresa**, después de la revisión en el teléfono y de la auditoría externa. Los
 requisitos no se reducen por los límites de uso; si algo queda pendiente o bloqueado, se documenta.
 
@@ -26,7 +26,7 @@ requisitos no se reducen por los límites de uso; si algo queda pendiente o bloq
 | M4 | Colecciones manuales e inteligentes, portadas, estado de publicación, autores (complementos C1–C9 y auditoría previa al cierre) | **Implementado** (pendiente de comprobar en el móvil; `docs/m4-colecciones-portadas-y-publicacion.md`, matriz en `docs/m4-matriz-cumplimiento.md`, guía en `docs/m4-checklist-telefono.md`) |
 | M5 | Inicio, Explorar y Descubrir (con el cierre de M4.4) | **Implementado** (pendiente de comprobar en el móvil; matriz en `docs/m5-matriz-cumplimiento.md`, rendimiento en `docs/m5-rendimiento.md`). Descubrir, retirado en M5.1 |
 | M5.1 | Corrección de M5: retirar Descubrir, cinco pestañas, iconos en la Biblioteca, panel MyAnimeList con tres operaciones y apertura de fichas | **Implementado** (pendiente de comprobar en el móvil; matriz en `docs/m5.1-matriz-cumplimiento.md`, rendimiento en `docs/m5.1-rendimiento.md`) |
-| M6 | AniList (y corrección de la búsqueda manual de MyAnimeList) | **Autorizado; AniList bloqueado por sus condiciones de uso** (M6-0 en `docs/m6-viabilidad-anilist.md`; la corrección de MyAnimeList, M6-1, está hecha) |
+| M6 | AniList (y corrección de la búsqueda manual de MyAnimeList) | **Evaluación de viabilidad completada; integración de AniList descartada** por las condiciones actuales del proveedor (`docs/m6-viabilidad-anilist.md`). Correcciones de MyAnimeList publicadas; cierre administrativo tras verificarlas en el teléfono |
 | M7 | Estadísticas y objetivos | Sin autorizar |
 | M8 | Calendario y notificaciones avanzadas (lo que no entra en M1.1) | Sin autorizar |
 | M9 | Personalización | Sin autorizar |
@@ -604,8 +604,15 @@ plugins: `docs/m5.1-informe-plugins.md`.
 
 ## M6 — AniList y corrección de la búsqueda manual de MyAnimeList
 
-**Estado:** M6-0 y M6-1 hechos y probados automáticamente; **AniList no se integra** porque sus condiciones de uso no
-lo permiten. Ver `docs/m6-viabilidad-anilist.md`.
+**Estado:** M6 — Evaluación de viabilidad completada. Integración de AniList descartada por las condiciones actuales del proveedor.
+
+- Decisión del usuario (alternativa A, «Cierre de M6»): no se desarrolla, no se registra ninguna aplicación ni cuenta,
+  no se pide autorización, no se usan intermediarios ni otros proveedores, y no hay credenciales, dependencias,
+  consultas ni opciones de conexión de AniList. Se conservan las abstracciones internas útiles.
+- M6 **no** figura como integración implementada ni como bloqueo indefinido. Se cierra administrativamente cuando las
+  correcciones de MyAnimeList estén publicadas y verificadas en el teléfono.
+- AniList solo se reconsidera con una nueva petición expresa si cambian sus condiciones. Por ahora no hay proveedor
+  sustituto.
 
 - **M6-0, viabilidad:**
   - La cláusula 5 de las condiciones de AniList prohíbe usar su API, con datos de cuentas y también de obras, en
@@ -622,8 +629,19 @@ lo permiten. Ver `docs/m6-viabilidad-anilist.md`.
   - Al confirmar, se respeta «Sincronizar sola». Antes, una vinculación hecha a mano se enviaba aunque estuviera
     desactivada.
   - «Vincular automáticamente» sigue vinculando lo seguro.
-  - «Comprobar vinculaciones» no retira una vinculación cambiada mientras trabaja (prueba nueva de concurrencia).
-  - Base de datos sin cambios (v28).
+  - «Comprobar vinculaciones» no retira una vinculación cambiada mientras trabaja: la comprobación y la retirada de
+    restos antiguos van en un solo paso, que no se cruza con vincular o sustituir (prueba de concurrencia). Repetirla
+    no cambia nada más. Nunca cambia la vinculación vigente; los textos distinguen la limpieza interna de los cambios
+    de vinculación, que siempre decides tú.
+- **Sesión de MyAnimeList (cierre de M6):**
+  - Varias peticiones rechazadas a la vez comparten una sola renovación de la sesión.
+  - Un «espera» (429) o un tiempo agotado (408) al renovar ya no cierran la sesión; solo la cierra una renovación
+    rechazada de verdad.
+  - Una sincronización cortada por una sesión revocada se muestra como fallo, no como hecha, y no cuenta como «última
+    sincronización».
+  - Las sincronizaciones con obras que no se pudieron enviar lo dicen y esas obras siguen pendientes.
+  - 10 situaciones probadas con MyAnimeList simulado (`MalSessionM6Test`).
+- Base de datos sin cambios (v28).
 - **Aclaración de M5.1:** «Descubrimiento inteligente» de Inicio se mantiene; solo se retiró la pestaña Descubrir.
 
 ## M10 — Bienvenida y centro de tutoriales (adelantado en la revisión de la v1.0.89)

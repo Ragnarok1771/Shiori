@@ -237,8 +237,10 @@ private fun MalReviewPanel(
                     title = "Comprobar vinculaciones (${counts.linked})",
                     details = "Detecta posibles errores en las obras que ya están vinculadas.\n\n" +
                         "Compara formato, autores, país, títulos, novelas frente a adaptaciones, secuelas y precuelas, números repetidos " +
-                        "y datos que quedaron de vinculaciones anteriores. Nunca cambia una vinculación, no quita obras y no envía nada " +
-                        "a tu lista de MyAnimeList: cualquier corrección la decides tú desde la ficha.",
+                        "y datos que quedaron de vinculaciones anteriores. Nunca cambia ni quita la vinculación vigente, no quita obras y " +
+                        "no envía nada a tu lista de MyAnimeList: cualquier corrección la decides tú desde la ficha.\n\n" +
+                        "Por dentro sí limpia restos de vinculaciones anteriores (números antiguos y los títulos que se sabe que venían " +
+                        "solo de ellos); si no se sabe de dónde viene un dato, lo conserva.",
                 ) {
                     if (check.running) {
                         Text(checkSummaryText(check) + (check.current?.let { " · $it" } ?: ""), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)

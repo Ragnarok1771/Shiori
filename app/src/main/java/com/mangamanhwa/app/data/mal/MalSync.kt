@@ -202,20 +202,24 @@ class MalSync(
     suspend fun link(id: String, entry: MalEntry, alias: String? = null) {
         val account = account()
         val workId = works.ensure(id, entry.title)
-        val replaced = works.malRefs(workId).filter { it != entry.id }
-        // Elegida a mano: pasa a ser su número de MyAnimeList preferido. M4.1: antes se ignoraba si ese número ya era
-        // de otra obra (quedaba un vínculo sin identidad). Si la otra ya no está en la Biblioteca, lo eliges tú: pasa
-        // a esta; si está, no se cambia nada y se explica el conflicto.
-        if (!works.attach(workId, MalIds.of(entry.id), prefer = true)) {
-            val other = works.workIdOf(MalIds.of(entry.id))
-            if (other != null && db.libraryDao().get(other) != null) throw IllegalStateException(identifier.conflictMessage(entry))
-            works.reassign(workId, MalIds.of(entry.id))
-            other?.let { identifier.forget(it, entry.id) }
+        // M6 §4: el cambio de números no se cruza con la reparación de «Comprobar vinculaciones».
+        val replaced = identifier.refsLock.withLock {
+            val old = works.malRefs(workId).filter { it != entry.id }
+            // Elegida a mano: pasa a ser su número de MyAnimeList preferido. M4.1: antes se ignoraba si ese número ya era
+            // de otra obra (quedaba un vínculo sin identidad). Si la otra ya no está en la Biblioteca, lo eliges tú: pasa
+            // a esta; si está, no se cambia nada y se explica el conflicto.
+            if (!works.attach(workId, MalIds.of(entry.id), prefer = true)) {
+                val other = works.workIdOf(MalIds.of(entry.id))
+                if (other != null && db.libraryDao().get(other) != null) throw IllegalStateException(identifier.conflictMessage(entry))
+                works.reassign(workId, MalIds.of(entry.id))
+                other?.let { identifier.forget(it, entry.id) }
+            }
+            // M4.4 §3.2: la vinculación anterior se retira con lo que solo venía de ella (antes se quedaban sus nombres).
+            old.forEach { identifier.forget(workId, it) }
+            // El vínculo anterior (si lo había) se sustituye; lo leído en Shiori se envía a la cuenta (dirty).
+            dao.upsert(MalLinkEntity(workId, entry.id, entry.title, entry.chaptersRead, System.currentTimeMillis(), dirty = true, account = account))
+            old
         }
-        // M4.4 §3.2: la vinculación anterior se retira con lo que solo venía de ella (antes se quedaban sus nombres).
-        replaced.forEach { identifier.forget(workId, it) }
-        // El vínculo anterior (si lo había) se sustituye; lo leído en Shiori se envía a la cuenta (dirty).
-        dao.upsert(MalLinkEntity(workId, entry.id, entry.title, entry.chaptersRead, System.currentTimeMillis(), dirty = true, account = account))
         identifier.rememberTitles(workId, listOf(entry.title) + entry.altTitles, WorkTitleEntity.MAL, MalIds.of(entry.id))
         alias?.trim()?.takeIf { isAliasCandidate(it) }?.let { saveAlias(workId, it) }
         // M4: queda como identificación confirmada por ti (la revisión no la vuelve a buscar ni la cambia).
@@ -584,6 +588,8 @@ class MalSync(
             val library = db.libraryDao().getAll()
             var synced = 0
             var foreign = 0
+            var failedCount = 0
+            var lastError: Throwable? = null
             library.forEachIndexed { index, entry ->
                 _state.update { it.copy(progress = "Sincronizando ${index + 1} de ${library.size}…") }
                 // La vigente, no una copia del principio: «Esta no es mi obra» o un cambio durante la sincronización mandan.
@@ -604,17 +610,28 @@ class MalSync(
                 }
                 // Una obra que falla (p. ej. MyAnimeList la quitó) no detiene las demás.
                 runCatching { if (syncOne(entry, link, remote[link.malId], options)) synced++ }
-                    .onFailure { if (it is CancellationException) throw it else dao.setDirty(entry.mangaId, true) }
+                    .onFailure {
+                        if (it is CancellationException) throw it
+                        dao.setDirty(entry.mangaId, true)
+                        failedCount++
+                        lastError = it
+                    }
             }
+            // M6: la sesión se cerró a mitad (permiso retirado): no es un éxito; lo no enviado queda pendiente.
+            if (!client.connected) throw java.io.IOException(lastError?.message ?: "La sesión de MyAnimeList caducó. Vuelve a conectar la cuenta en Ajustes.")
             val now = System.currentTimeMillis()
             // M4.4 §8: lo que esperaba en la cola ya se sincronizó con todo lo demás.
             prefs.edit().putLong(KEY_LAST_SYNC, now).remove(KEY_LINK_QUEUE).apply()
             _state.update { it.copy(lastSync = now) }
             message = when (synced) {
-                0 -> "Todo estaba al día."
+                0 -> if (failedCount > 0) "Ninguna obra sincronizada." else "Todo estaba al día."
                 1 -> "1 obra sincronizada."
                 else -> "$synced obras sincronizadas."
-            } + foreignNote(foreign)
+            } + foreignNote(foreign) + when (failedCount) {
+                0 -> ""
+                1 -> " 1 obra no se pudo enviar y queda pendiente (${lastError?.message?.take(120)})."
+                else -> " $failedCount obras no se pudieron enviar y quedan pendientes (${lastError?.message?.take(120)})."
+            }
             synced
         } catch (e: Exception) {
             if (e !is CancellationException) message = "No se pudo sincronizar: ${e.message}"

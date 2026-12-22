@@ -73,6 +73,13 @@ class MalIdentifier(
     private val dao get() = db.malIdentifyDao()
     private val works get() = repository.works
     private val gate = Mutex()
+
+    /**
+     * M6 §4: cambiar los números de MyAnimeList de una obra (vincular, sustituir) y retirar uno antiguo en la reparación
+     * no se cruzan: la reparación comprueba que la vinculación vigente sigue igual y retira el antiguo sin que nadie la
+     * cambie entre medias. Nunca se pide [gate] dentro de este (el orden es siempre gate → refsLock).
+     */
+    internal val refsLock = Mutex()
     private val queryCache = LinkedHashMap<String, Pair<Long, List<MalEntry>>>()
 
     fun observe(workId: String) = dao.observe(workId)
@@ -280,8 +287,11 @@ class MalIdentifier(
                 continue
             }
             // La vinculación pudo cambiar mientras se pedía la ficha (desde la ficha de la obra): se deja para otra vez.
-            if (works.malRef(workId) != current) { repairPending = true; break }
-            forget(workId, old, keepLinked = current != null)
+            // M6 §4: se comprueba y se retira en un solo paso, sin que un cambio de vinculación se cuele entre los dos.
+            val unchanged = refsLock.withLock {
+                (works.malRef(workId) == current).also { if (it) forget(workId, old, keepLinked = current != null) }
+            }
+            if (!unchanged) { repairPending = true; break }
             changed++
         }
         changed += retireTitles(workId, dao.get(workId)?.rejectedIds.orEmpty() - setOfNotNull(current))
@@ -899,7 +909,7 @@ class MalIdentifier(
      * guarda nada: ni títulos ni autores de la candidata).
      */
     private suspend fun link(workId: String, entry: MalEntry, prefer: Boolean): String? {
-        if (!works.attach(workId, MalIds.of(entry.id), prefer = prefer)) return conflictMessage(entry)
+        if (!refsLock.withLock { works.attach(workId, MalIds.of(entry.id), prefer = prefer) }) return conflictMessage(entry)
         rememberTitles(workId, listOf(entry.title) + entry.altTitles, WorkTitleEntity.MAL, MalIds.of(entry.id))
         rememberPeople(workId, entry)
         runCatching { repository.malMeta.get(entry.id) }.onFailure { if (it is CancellationException) throw it }

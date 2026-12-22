@@ -185,12 +185,17 @@ implementa hasta que lo autorice el usuario.** Este documento no sustituye al do
     `docs/documento-maestro.md` (M5.1), `docs/m5.1-matriz-cumplimiento.md` y `docs/m5.1-rendimiento.md`.
     - **Pendiente de verificar en el teléfono:** todo M5.1, sobre todo la nueva «Medición de apertura».
 21. **M6: AniList y corrección de la búsqueda manual de MyAnimeList** (autorizado con el cierre de M5.1):
-    - **AniList bloqueado por sus condiciones de uso**: la cláusula 5 prohíbe su API en apps de seguimiento y ya no
-      prevé autorizaciones. No se integra; ver `docs/m6-viabilidad-anilist.md`.
+    - **M6 — Evaluación de viabilidad completada. Integración de AniList descartada por las condiciones actuales del proveedor.** La cláusula 5 prohíbe su API en apps de seguimiento y ya no prevé
+      autorizaciones (`docs/m6-viabilidad-anilist.md`). Solo se reconsidera con una nueva petición expresa si cambian
+      sus condiciones. No hay proveedor sustituto.
     - Búsqueda manual de MyAnimeList sin vinculaciones solas, con el ajuste «Sincronizar sola» respetado al
       confirmar.
     - «Descubrimiento inteligente» de Inicio aclarado: se mantiene.
-    - **Pendiente:** tu decisión sobre las alternativas a AniList. M7 sigue sin autorizar.
+    - Sesión de MyAnimeList: renovación única con peticiones simultáneas, errores temporales que no cierran la
+      sesión y sincronizaciones fallidas que no se muestran como hechas.
+    - «Comprobar vinculaciones»: limpieza interna protegida frente a cambios simultáneos y textos más claros.
+    - M6 se cierra administrativamente tras verificar en el teléfono las correcciones de MyAnimeList. M7 sigue sin
+      autorizar.
 
 ### Comprobaciones pendientes de la etapa C (no se borran)
 

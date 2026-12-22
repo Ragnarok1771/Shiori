@@ -75,7 +75,9 @@ class MalPanelM5Test {
         compose.onNodeWithText("Revisa y vincula manualmente las obras pendientes.", substring = true).assertExists()
         compose.onAllNodesWithText("▸ Más detalles")[0].performScrollTo().performClick()
         compose.onNodeWithText("Detecta posibles errores en las obras que ya están vinculadas.", substring = true).assertExists()
-        compose.onNodeWithText("Nunca cambia una vinculación", substring = true).assertExists()
+        // M6 §4: distingue la vinculación vigente (nunca se toca) de la limpieza interna de restos antiguos.
+        compose.onNodeWithText("Nunca cambia ni quita la vinculación vigente", substring = true).assertExists()
+        compose.onNodeWithText("Por dentro sí limpia restos de vinculaciones anteriores", substring = true).assertExists()
 
         // Los números salen de los recuentos actuales.
         fake.counts.value = MalLinkCounts(total = 158, linked = 150, unlinked = 8)
