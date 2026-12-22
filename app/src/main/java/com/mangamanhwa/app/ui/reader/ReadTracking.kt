@@ -102,7 +102,10 @@ class ChapterReadTracker(private val total: Int) {
     /** Lectura por páginas: se intentó pasar más allá de la última (el gesto de «he terminado»). */
     fun onPastEnd(): Arrival? {
         if (total <= 0) return null
-        val bySeek = landedAt == lastIndex
+        // La misma regla que [onView]: tras un salto hay que avanzar leyendo unas páginas. Antes solo se miraba
+        // `landedAt == lastIndex` y en doble página el salto aterriza en la primera del último par (M7.1 §1.4): saltar
+        // al final y pasar a la tarjeta contaba como leído.
+        val bySeek = landedAt?.let { lastIndex - it < minAfterJump(total) } ?: false
         if (reachedNaturally) return null
         return if (!bySeek) {
             reachedNaturally = true

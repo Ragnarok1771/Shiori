@@ -357,6 +357,7 @@ class ReaderViewModel(
                 alreadyRead = progress?.completed == true
                 finishedHere = false
                 tracker = ChapterReadTracker(pages.size)
+                readToEnd = null // cada apertura empieza de cero (M7.1 §1.4): lo leído en otra apertura no cuenta aquí
                 offsetNow = offset
                 remember(chapter.id, start, offset)
                 // Se guarda antes de mostrarlo: así no puede pisar una página que se pase justo después.
