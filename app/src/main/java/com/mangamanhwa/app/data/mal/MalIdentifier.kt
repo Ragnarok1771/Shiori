@@ -279,6 +279,8 @@ class MalIdentifier(
                 repairPending = true
                 continue
             }
+            // La vinculación pudo cambiar mientras se pedía la ficha (desde la ficha de la obra): se deja para otra vez.
+            if (works.malRef(workId) != current) { repairPending = true; break }
             forget(workId, old, keepLinked = current != null)
             changed++
         }

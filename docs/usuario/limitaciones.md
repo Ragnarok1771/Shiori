@@ -82,15 +82,18 @@
   descartaron» sin precisar que fuiste tú: el diagnóstico lo detalla. Un autor solo confirma una coincidencia
   dudosa si el nombre completo es igual (un apellido compartido no basta), así que una romanización distinta
   del nombre deja la obra para que la confirmes tú.
-- **M5 sin comprobar en el teléfono.** Inicio, Explorar, Descubrir, la presentación y la apertura de la primera obra
-  tienen pruebas automáticas con obras inventadas y una fuente simulada, y mediciones en la JVM (no en un emulador ni
-  en un móvil: aquí no hay emulador). Comparan la v1.0.208 con M5 en las mismas condiciones, pero no dicen cuánto
-  tarda en tu móvil.
-- **Descubrir (M5).** Las recomendaciones salen de MangaDex (las extensiones no se consultan para no lanzar cientos de
-  búsquedas) y la primera vez necesitan conexión; después se guardan una hora. Una obra tuya leída desde una
-  extensión se reconoce por su número de MangaDex o por su título; con otro título podría salir recomendada.
-- **Columnas fijas en Explorar y Descubrir (M5).** Se elige 2, 3 o 4 columnas, como en la Biblioteca: en una tableta o
-  en horizontal las portadas salen más grandes que antes (Explorar ajustaba las columnas solo).
+- **M5.1 sin comprobar en el teléfono.** Las cinco pestañas, los iconos de la Biblioteca, el panel de MyAnimeList
+  y la apertura de las fichas tienen pruebas automáticas con obras inventadas y fuentes simuladas, y mediciones en la
+  JVM (no en un emulador ni en un móvil). Comparan la v1.0.214 con M5.1 en las mismas condiciones, pero no dicen
+  cuánto tarda en tu móvil: eso lo dirá «Medición de apertura» (Información técnica de la ficha) en tu teléfono.
+- **Primera fila de capítulos por debajo de la pantalla.** Si la cabecera de la ficha (portada, datos, sinopsis,
+  botones) ocupa toda la pantalla, la primera fila de capítulos no se dibuja hasta desplazar: la medición lo dice
+  («por debajo de la pantalla») en vez de dar un tiempo. Es lo que más probablemente explica los «capítulos en
+  pantalla» tardíos de la v1.0.214.
+- **Portada en la medición.** De dónde salió la portada (memoria, disco o red) solo se puede medir en un móvil: en las
+  pruebas automáticas no se cargan imágenes.
+- **Columnas fijas en Explorar (M5).** Se elige 2, 3 o 4 columnas, como en la Biblioteca: en una tableta o en
+  horizontal las portadas salen más grandes que antes (Explorar ajustaba las columnas solo).
 - **Nombres sacados de la sinopsis (M4.4/M5).** Un fragmento de la sinopsis que parece un nombre alternativo solo
   cuenta si coincide entero con otro catálogo; aun así, puede quedar como título por confirmar.
 - **Prueba del 404 de MyAnimeList (M5).** El aviso de error al confirmar una propuesta cuya ficha ya no existe se

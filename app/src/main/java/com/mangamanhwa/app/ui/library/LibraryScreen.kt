@@ -1,7 +1,19 @@
 package com.mangamanhwa.app.ui.library
 
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material3.PlainTooltip
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -93,7 +105,17 @@ import com.mangamanhwa.app.ui.components.newLabelCount
 import com.mangamanhwa.app.ui.components.statusColor
 import kotlinx.coroutines.launch
 
-private val TABS = listOf("Biblioteca", "Colecciones", "Historial", "Descargas", "Resumen")
+/** M5.1 §3: las cinco pestañas con icono (el nombre sale al mantener pulsado y lo lee TalkBack). */
+private val TABS = listOf(
+    "Biblioteca" to androidx.compose.material.icons.Icons.AutoMirrored.Outlined.MenuBook,
+    "Colecciones" to androidx.compose.material.icons.Icons.Outlined.Folder,
+    "Historial" to androidx.compose.material.icons.Icons.Outlined.History,
+    "Descargas" to androidx.compose.material.icons.Icons.Outlined.Download,
+    "Resumen" to androidx.compose.material.icons.Icons.Outlined.SignalCellularAlt,
+)
+
+/** Etiqueta de prueba de cada pestaña de la Biblioteca. */
+internal fun libraryTabTag(label: String) = "library-tab:$label"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,14 +132,36 @@ fun LibraryScreen(
     val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize()) {
-        // M4 §12: cinco pestañas; con pantalla estrecha o letra grande se desplazan en vez de cortarse.
-        androidx.compose.material3.PrimaryScrollableTabRow(selectedTabIndex = pagerState.currentPage, edgePadding = 8.dp) {
-            TABS.forEachIndexed { index, label ->
-                Tab(
-                    selected = pagerState.currentPage == index,
-                    onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                    text = { Text(label, maxLines = 1) },
-                )
+        // M5.1 §3: cinco iconos en espacios iguales (la tercera justo en el centro), sin desplazamiento.
+        androidx.compose.material3.PrimaryTabRow(selectedTabIndex = pagerState.currentPage) {
+            TABS.forEachIndexed { index, (label, icon) ->
+                val selected = pagerState.currentPage == index
+                val tip = androidx.compose.material3.rememberTooltipState()
+                val open: () -> Unit = { scope.launch { pagerState.animateScrollToPage(index) } }
+                androidx.compose.material3.TooltipBox(
+                    positionProvider = androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider(
+                        androidx.compose.material3.TooltipAnchorPosition.Below,
+                    ),
+                    tooltip = { PlainTooltip { Text(label) } },
+                    state = tip,
+                    // Un solo elemento para TalkBack con nombre, rol, estado, tocar y mantener pulsado (el del nombre
+                    // emergente, si no, sería otro elemento sin nombre).
+                    modifier = Modifier.clearAndSetSemantics {
+                        contentDescription = label
+                        role = androidx.compose.ui.semantics.Role.Tab
+                        this.selected = selected
+                        testTag = libraryTabTag(label)
+                        onClick { open(); true }
+                        onLongClick { scope.launch { tip.show() }; true }
+                    },
+                ) {
+                    Tab(
+                        selected = selected,
+                        onClick = open,
+                        icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
             }
         }
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->

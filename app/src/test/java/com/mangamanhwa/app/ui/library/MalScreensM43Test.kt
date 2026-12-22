@@ -60,7 +60,7 @@ class MalScreensM43Test {
         )
         compose.setContent { MangaTheme { MalReviewButton(Fake(done)) {} } }
         compose.onNodeWithTag(MAL_REVIEW_BUTTON_TAG).performClick()
-        compose.onNodeWithText("Ver resultados de la búsqueda").performScrollTo().performClick()
+        compose.onNodeWithText("Ver resultados").performScrollTo().performClick()
         compose.onNodeWithText("▸ Por confirmar (elige tú) (2)", substring = true).performClick()
         shot("mal-revision", compose.onAllNodes(isDialog()).onLast())
     }

@@ -40,7 +40,6 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CollectionsBookmark
@@ -110,7 +109,6 @@ fun TutorialIcon.vector(): ImageVector = when (this) {
     TutorialIcon.START -> Icons.Outlined.RocketLaunch
     TutorialIcon.EXTENSIONS -> Icons.Outlined.Extension
     TutorialIcon.EXPLORE -> Icons.Outlined.Explore
-    TutorialIcon.DISCOVER -> Icons.Outlined.AutoAwesome
     TutorialIcon.LIBRARY -> Icons.Outlined.CollectionsBookmark
     TutorialIcon.SOURCES -> Icons.Outlined.SwapHoriz
     TutorialIcon.READER -> Icons.AutoMirrored.Outlined.MenuBook

@@ -76,13 +76,12 @@ class TutorialsTest {
         "primeros-pasos" to listOf("que-es", "tipos", "instalar", "configuracion", "permisos", "navegacion"),
         "extensiones" to listOf("conceptos", "anadir-repositorio", "compatibilidad", "instalar", "idiomas", "activar", "prioridades", "seguridad", "favoritos", "exportar", "eliminar", "falla", "buscar-repositorio"),
         "explorar" to listOf("rapida", "ampliada", "exhaustiva", "limites", "generos", "adultos", "modos", "desconocidos", "presentacion", "agrupacion"),
-        "descubrir" to listOf("descubrir", "recomendaciones", "gestionar", "presentacion"),
-        "biblioteca" to listOf("anadir", "estados", "visualizacion", "filtros", "orden", "historial", "progreso", "actualizar"),
+        "biblioteca" to listOf("anadir", "pestanas", "estados", "visualizacion", "filtros", "orden", "historial", "progreso", "actualizar"),
         "fuentes" to listOf("sin-fuente", "buscar", "comparar", "recomendada", "novelas", "confirmar", "cambiar", "identidad", "clasificar"),
         "lector" to listOf("modos", "gestos", "zoom", "doble-pagina", "ajustes", "controles", "final", "marcadores", "notas", "ordenar", "selector", "finalizacion", "posicion", "precarga", "cache", "errores", "alternativa", "ampliar"),
         "descargas" to listOf("individual", "varios", "automatica", "modalidades", "red", "cola", "avisos", "pausar", "simultaneas", "offline", "borrar", "precarga",
             "vista-previa", "borrar-obra", "recuperar", "borrar-todo", "errores", "reintentos"),
-        "myanimelist" to listOf("publico", "conectar", "importar", "vincular", "sincronizar", "offline", "mangaupdates", "discrepancias", "limitaciones"),
+        "myanimelist" to listOf("publico", "conectar", "importar", "vincular", "revisar-vinculaciones", "buscar-a-mano", "sincronizar", "offline", "mangaupdates", "discrepancias", "limitaciones"),
         "calendario" to listOf("estados", "original", "marcas", "sin-dia", "manual", "frecuencia", "preferencias", "nuevo", "diagnostico"),
         "copias" to listOf("manual", "automaticas", "retencion", "protegidas", "restaurar", "recuperar", "dispositivo", "contenido"),
         "personalizacion" to listOf("tema", "colores", "cuadriculas", "lector", "almacenamiento", "red"),
@@ -114,7 +113,9 @@ class TutorialsTest {
             val text = t.blocks.joinToString(" ") { it.text }
             if ("AniList" in text) assertTrue(t.id, "no se consulta" in text && "pendiente" in text.lowercase())
             assertFalse(t.id, "Oficial" in text) // la marca «Oficial» aún no se usa
-            // Las colecciones (M4) y Descubrir (M5) ya existen; los bloques futuros (M6 en adelante) aún no salen en ningún tema.
+            // Las colecciones (M4) ya existen; los bloques futuros (M6 en adelante) aún no salen en ningún tema.
+            // M5.1: Descubrir se retiró; ningún tema lo presenta como disponible.
+            assertFalse("${t.id} habla de Descubrir", "pestaña Descubrir" in text || "Tus gustos" in text || "No me interesa" in text)
         }
     }
 

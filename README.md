@@ -39,16 +39,13 @@ Lector y biblioteca de manga, manhwa y manhua para Android
 <td width="50%" valign="top">
 
 **📚 Biblioteca personal**<br>
-Cinco pestañas (Biblioteca, Colecciones, Historial, Descargas y Resumen). Cinco estados con su recuento, búsqueda también por títulos alternativos y alias, filtros combinables (estado, formato, publicación, pendientes, descargas, géneros y tu valoración), orden en los dos sentidos y vista en cuadrícula o lista con el estado de publicación, los capítulos por leer y los descargados.
+Cinco apartados arriba, cada uno con su icono (Biblioteca, Colecciones, Historial, Descargas y Resumen; mantén pulsado para ver su nombre). Cinco estados con su recuento, búsqueda también por títulos alternativos y alias, filtros combinables (estado, formato, publicación, pendientes, descargas, géneros y tu valoración), orden en los dos sentidos y vista en cuadrícula o lista con el estado de publicación, los capítulos por leer y los descargados.
 
 </td>
 <td width="50%" valign="top">
 
 **🧩 Múltiples fuentes de lectura**<br>
 MangaDex y las extensiones compatibles con Mihon de los repositorios que tú añadas. Solo capítulos en español.
-
-**✨ Descubrir**<br>
-Recomendaciones calculadas en tu móvil a partir de tu Biblioteca, cada grupo con su motivo («Porque te gustó…», «Basado en tus géneros favoritos»…). «No me interesa» con «Deshacer». Sin cuentas ni servidores.
 
 </td>
 </tr>
@@ -90,7 +87,7 @@ Qué se publicó cada día y cuándo se espera lo siguiente, con el origen de ca
 <td valign="top">
 
 **🔗 MyAnimeList**<br>
-Opcional: importa tu lista y sincroniza estados y capítulos leídos. Encuentra cada obra por todos sus títulos (también en español), confirma con autores, formato y país, y las dudosas esperan tu confirmación. Puedes comprobar, cambiar o retirar cada vinculación. La sesión se guarda cifrada.
+Opcional: importa tu lista y sincroniza estados y capítulos leídos. Encuentra cada obra por todos sus títulos (también en español), confirma con autores, formato y país, y las dudosas esperan tu confirmación. El botón «MAL» de la Biblioteca reúne tres operaciones: vincular automáticamente, revisar a mano las pendientes (con confirmación antes de vincular) y comprobar las vinculadas sin cambiar nada. La sesión se guarda cifrada.
 
 </td>
 </tr>
@@ -140,7 +137,7 @@ Las portadas no se pierden entre pantallas y puedes elegir otra sin cambiar de f
 <td valign="top">
 
 **🎓 Tutoriales completos**<br>
-148 temas en 13 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
+146 temas en 12 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
 
 </td>
 <td valign="top">
@@ -168,12 +165,11 @@ Se instala y se usa. Shiori no trae ni recomienda repositorios de extensiones: d
 <div align="center">
 
 <img src="docs/img/capturas/explorar.webp" width="160" alt="Explorar">
-<img src="docs/img/capturas/descubrir.webp" width="160" alt="Descubrir">
 <img src="docs/img/capturas/ficha.webp" width="160" alt="Ficha de una obra">
 <img src="docs/img/capturas/descargas.webp" width="160" alt="Descargas con una obra automática">
 <img src="docs/img/capturas/tutoriales.webp" width="160" alt="Centro de tutoriales">
 
-<sub>Explorar · Descubrir · Ficha de una obra · Descargas (con descarga automática) · Centro de tutoriales</sub>
+<sub>Explorar · Ficha de una obra · Descargas (con descarga automática) · Centro de tutoriales</sub>
 
 <img src="docs/img/capturas/lector-zoom.webp" width="160" alt="Lector vertical ampliado">
 <img src="docs/img/capturas/lector-doble.webp" width="160" alt="Doble página">
@@ -197,11 +193,13 @@ Se instala y se usa. Shiori no trae ni recomienda repositorios de extensiones: d
 
 <sub>Colecciones · Colección inteligente · Editor de condiciones · Elegir la portada · Más filtros</sub>
 
+<img src="docs/img/capturas/mal-panel.webp" width="200" alt="Panel de MyAnimeList con sus tres operaciones">
+<img src="docs/img/capturas/mal-pendientes.webp" width="200" alt="Lista de obras pendientes de vincular con su motivo">
 <img src="docs/img/capturas/mal-revision.webp" width="200" alt="Resumen de la revisión de vinculaciones con MyAnimeList">
 <img src="docs/img/capturas/mal-gestionar.webp" width="200" alt="Gestionar la vinculación de una obra con MyAnimeList">
 <img src="docs/img/capturas/mal-comprobacion.webp" width="200" alt="Comprobación de las obras vinculadas">
 
-<sub>Revisión de vinculaciones con MyAnimeList (por grupos) · Gestionar una vinculación · Comprobar las vinculadas</sub>
+<sub>Panel de MyAnimeList · Obras pendientes · Revisión de vinculaciones (por grupos) · Gestionar una vinculación · Comprobar las vinculadas</sub>
 
 </div>
 

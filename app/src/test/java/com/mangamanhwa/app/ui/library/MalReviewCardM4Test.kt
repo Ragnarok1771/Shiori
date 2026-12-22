@@ -66,21 +66,21 @@ class MalReviewCardM4Test {
         compose.setContent { MangaTheme { MalReviewButton(fake) { opened = it } } }
         compose.onNodeWithTag(MAL_REVIEW_BUTTON_TAG).performClick()
         compose.onNodeWithTag(MAL_REVIEW_CARD_TAG).assertExists()
-        compose.onNodeWithText("10 obras en la Biblioteca · 6 vinculadas · 4 sin vincular · 1 por elegir").assertExists()
+        compose.onNodeWithText("10 obras · 6 vinculadas · 4 pendientes · 1 por elegir").assertExists()
         compose.onNodeWithTag(MAL_REVIEW_START_TAG).performClick()
         assertEquals(1, fake.started)
         fake.review.value = LinkReviewState(running = true, total = 4, done = 1, current = "Obra de prueba")
         compose.onNodeWithTag(MAL_REVIEW_PROGRESS_TAG).assertExists()
         // M5 §3.1 (cambio de texto pedido): el avance dice qué grupo se procesa.
         compose.onNodeWithText("Buscando coincidencias en las obras sin vincular: 1 de 4 · Obra de prueba").assertExists()
-        compose.onNodeWithText("Detener la búsqueda").performScrollTo().performClick()
+        compose.onNodeWithText("Detener").performScrollTo().performClick() // M5.1 §4.4: botones cortos
         assertEquals(1, fake.cancelled)
         fake.review.value = LinkReviewState(
             total = 4, done = 2, finished = true, stopped = "Revisión cancelada. Se conservan los resultados obtenidos.",
             linked = listOf(ReviewItem("w:1", "Obra A", "Coincide un título")),
             toConfirm = listOf(ReviewItem("w:2", "Obra B", "Hay 2 obras con el mismo título")),
         )
-        compose.onNodeWithText("Ver resultados de la búsqueda").performScrollTo().performClick()
+        compose.onNodeWithText("Ver resultados").performScrollTo().performClick()
         compose.onNodeWithTag(MAL_REVIEW_SUMMARY_TAG).assertExists()
         // El resumen ocupa varias líneas: en la pantalla pequeña de la prueba hay que desplazarse hasta la lista.
         // M4.3 §13 (cambio de expectativa): cada grupo se abre al tocarlo (antes todas las obras salían desplegadas).
@@ -95,7 +95,8 @@ class MalReviewCardM4Test {
         val fake = Fake()
         compose.setContent { MangaTheme { MalReviewButton(fake) {} } }
         compose.onNodeWithTag(MAL_REVIEW_BUTTON_TAG).performClick()
-        compose.onNodeWithText("Diagnóstico para copiar").performScrollTo().performClick() // el panel se desplaza (M4.4)
+        compose.onNodeWithText("▸ Sincronización y diagnóstico").performScrollTo().performClick() // M5.1 §4.4: plegado al final
+        compose.onNodeWithText("Diagnóstico para copiar").performScrollTo().performClick()
         compose.onNodeWithText("Diagnóstico de vinculaciones con MyAnimeList (toda la Biblioteca)").assertExists()
     }
 

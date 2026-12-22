@@ -228,7 +228,7 @@ class DemoTour {
         settle(800)
 
         // M4: Colecciones (pestaña de la Biblioteca), y una inteligente por dentro.
-        rule.onAllNodesWithText("Colecciones").onFirst().performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Colecciones")).performClick()
         settle(1500)
         shot("colecciones")
         rule.onNodeWithText("Para ponerse al día").performClick()
@@ -385,10 +385,10 @@ class DemoTour {
         // M3: Historial (lo leído arriba) y Resumen, dentro de la Biblioteca.
         tab("Biblioteca")
         settle(1200)
-        rule.onAllNodesWithText("Historial").onFirst().performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Historial")).performClick()
         settle(1500)
         shot("historial")
-        rule.onAllNodesWithText("Resumen").onFirst().performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Resumen")).performClick()
         settle(1500)
         shot("resumen")
         rule.onAllNodesWithText("Biblioteca").onFirst().performClick()
@@ -420,15 +420,12 @@ class DemoTour {
         scenario.close()
     }
 
-    /** M5: alguien que acaba de instalar Shiori: «Empieza aquí» en Inicio y Descubrir con sus primeros grupos. */
+    /** M5: alguien que acaba de instalar Shiori: «Empieza aquí» en Inicio. */
     @Test fun newUserTour() {
         runBlocking { container.settings.setWelcomeSeen() }
         scenario = ActivityScenario.launch(MainActivity::class.java)
         settle(4000)
         shot("inicio-empezar")
-        tab("Descubrir")
-        settle(4000)
-        shot("descubrir")
         scenario.close()
     }
 

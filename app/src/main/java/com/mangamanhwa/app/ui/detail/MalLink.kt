@@ -132,20 +132,49 @@ internal const val MAL_MOVE_CONFIRM_TAG = "mal-move-confirm"
 internal const val MAL_RELINK_TAG = "mal-relink"
 internal const val MAL_CHIPS_TAG = "mal-chips"
 
-/** Cambiar una vinculación que ya existe: siempre se pregunta antes. */
+/**
+ * Vincular o cambiar una vinculación: siempre se pregunta antes (M5.1 §4.2: también la primera vez), con la obra elegida
+ * a la vista y la opción de abrirla en MyAnimeList. [current]: la vinculación que hay ahora, o null si no hay ninguna.
+ */
 @Composable
-internal fun MalRelinkDialog(current: String, next: MalEntry, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun MalRelinkDialog(current: String?, next: MalEntry, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag(MAL_RELINK_TAG),
-        title = { Text("¿Cambiar la vinculación?") },
+        title = { Text(if (current == null) "¿Vincular con esta obra?" else "¿Cambiar la vinculación?") },
         text = {
-            Text(
-                "Ahora está vinculada con «$current». Pasará a estar vinculada con «${next.title}» (nº ${next.id}) y se usarán sus datos. " +
-                    "No cambia tu fuente de lectura, tu progreso ni tus descargas. La nueva se añade a tu lista de MyAnimeList con tu estado de Shiori; la anterior sigue en tu lista.",
-            )
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AsyncImage(
+                        model = next.coverUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(48.dp, 68.dp).clip(RoundedCornerShape(6.dp)),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(next.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            listOfNotNull(next.altTitles.firstOrNull(), next.numChapters.takeIf { it > 0 }?.let { "$it caps." }, "nº ${next.id}").joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                TextButton(onClick = { runCatching { uri.openUri("https://myanimelist.net/manga/${next.id}") } }) { Text("Abrir en MyAnimeList") }
+                Text(
+                    (if (current == null) "Quedará vinculada y se usarán sus datos. "
+                    else "Ahora está vinculada con «$current». Pasará a estar vinculada con esta y se usarán sus datos. ") +
+                        "No cambia tu fuente de lectura, tu progreso ni tus descargas. Se añade a tu lista de MyAnimeList con tu estado de Shiori" +
+                        (if (current == null) "." else "; la anterior sigue en tu lista."),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Cambiar") } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(if (current == null) "Vincular" else "Cambiar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
 }
@@ -320,7 +349,7 @@ internal fun MalLinkDialog(
                         },
                     )
                     results != null && results.isNotEmpty() && !searching -> Text(
-                        "Al elegir una, queda vinculada y se añade a tu lista de MyAnimeList con tu estado de Shiori.",
+                        "Toca la correcta: antes de vincularla la verás y podrás confirmarla.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

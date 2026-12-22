@@ -506,10 +506,9 @@ private fun LibraryPage(settings: Settings, repo: SettingsRepository) {
     )
     Section("Visualización")
     // También se puede cambiar desde la propia biblioteca; se recuerda y va en las copias de seguridad.
-    // M5 §4.4: Explorar y Descubrir tienen la suya (también con el botón de su pantalla).
+    // M5 §4.4: Explorar tiene la suya (también con el botón de su pantalla).
     LayoutChoice("Biblioteca", settings.libraryLayout) { scope.launch { repo.setLibraryLayout(it) } }
     LayoutChoice("Explorar", settings.exploreLayout) { scope.launch { repo.setExploreLayout(it) } }
-    LayoutChoice("Descubrir", settings.discoverLayout) { scope.launch { repo.setDiscoverLayout(it) } }
     Section("Valoraciones")
     // M3 §17: pesos de la valoración avanzada. Las valoraciones ya guardadas conservan los suyos.
     val weights = com.mangamanhwa.app.data.ratings.RatingWeights.decode(settings.ratingWeights)
@@ -627,7 +626,7 @@ private fun ExplorePage(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
     )
 
-    Section("Calidad de resultados (Explorar y Descubrir)")
+    Section("Calidad de resultados (Explorar e Inicio)")
     val q = settings.quality
     SwitchRow(
         title = "Ocultar obras sin capítulos",
@@ -1506,7 +1505,7 @@ private fun formatBytes(bytes: Long): String = when {
     else -> "$bytes B"
 }
 
-/** Prioridad de cada fuente: principal, secundaria, normal o excluida (de Explorar y Descubrir). */
+/** Prioridad de cada fuente: principal, secundaria, normal o excluida (de Explorar e Inicio). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun SourceTiersDialog(
@@ -1530,7 +1529,7 @@ private fun SourceTiersDialog(
             Column {
                 Text(
                     "Rápida: solo las principales. Ampliada: principales y secundarias. Las excluidas no se consultan " +
-                        "en Explorar ni en Descubrir (siguen instaladas y tu biblioteca no cambia). Formato incompatible: " +
+                        "en Explorar ni en Inicio (siguen instaladas y tu biblioteca no cambia). Formato incompatible: " +
                         "la fuente solo publica cómics occidentales o novelas y no se consulta. Mixta: mezcla formatos; " +
                         "se consulta y sus obras se filtran una a una.",
                     style = MaterialTheme.typography.bodySmall,

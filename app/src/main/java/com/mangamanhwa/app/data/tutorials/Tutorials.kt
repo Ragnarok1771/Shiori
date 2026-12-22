@@ -1,7 +1,6 @@
 package com.mangamanhwa.app.data.tutorials
 
 import com.mangamanhwa.app.data.tutorials.TutorialTarget.CALENDAR
-import com.mangamanhwa.app.data.tutorials.TutorialTarget.DISCOVER
 import com.mangamanhwa.app.data.tutorials.TutorialTarget.DOWNLOADS
 import com.mangamanhwa.app.data.tutorials.TutorialTarget.EXPLORE
 import com.mangamanhwa.app.data.tutorials.TutorialTarget.EXTENSIONS
@@ -26,7 +25,7 @@ import com.mangamanhwa.app.data.tutorials.TutorialTarget.WELCOME
  */
 object Tutorials {
     val categories: List<TutorialCategory> by lazy {
-        listOf(start(), extensions(), explore(), discover(), library(), sources(), reader(), downloads(), mal(), calendar(), backups(), customize(), trouble())
+        listOf(start(), extensions(), explore(), library(), sources(), reader(), downloads(), mal(), calendar(), backups(), customize(), trouble())
     }
 
     val topics: List<TutorialTopic> get() = categories.flatMap { it.topics }
@@ -80,25 +79,22 @@ object Tutorials {
             )
             p("Las extensiones no se instalan como apps ni reciben permisos propios: se guardan dentro de Shiori.")
         }
-        topic("navegacion", "Navegación principal", "Las seis pestañas y los accesos rápidos", revision = 2, changes = "Nueva pestaña Descubrir, entre Explorar y Calendario.") {
-            p("La barra inferior tiene seis pestañas:")
+        topic("navegacion", "Navegación principal", "Las cinco pestañas y los accesos rápidos", revision = 3, changes = "Vuelven las cinco pestañas: Descubrir se ha retirado.") {
+            p("La barra inferior tiene cinco pestañas:")
             steps(
                 "Inicio: destacados, Continuar leyendo, tus novedades y descubrimientos. Arriba están los botones de Tutoriales (birrete), Personalizar inicio y Extensiones (+).",
                 "Biblioteca: tus obras por estado, Historial, Resumen y Descargas.",
                 "Explorar: busca y filtra obras en MangaDex y en tus extensiones.",
-                "Descubrir: recomendaciones a partir de tu Biblioteca, cada grupo con su motivo.",
                 "Calendario: qué día sale cada obra que sigues.",
                 "Ajustes: todas las preferencias, también estos tutoriales.",
             )
-            p("En pantallas estrechas solo la pestaña elegida muestra su nombre; las demás se reconocen por el icono (y el lector de pantalla las nombra).")
             p("Tocar una obra abre su ficha: capítulos, estado, fuentes, descargas y publicación.")
             go(WELCOME)
         }
-        topic("inicio", "Inicio y su personalización", "Secciones de Inicio y cómo ordenarlas", revision = 2, changes = "«Empieza aquí» con la Biblioteca vacía y «Ver más» en Descubrimiento inteligente.") {
+        topic("inicio", "Inicio y su personalización", "Secciones de Inicio y cómo ordenarlas", revision = 3, changes = "«Empieza aquí» lleva a Explorar, Extensiones y Tutoriales.") {
             p("Inicio reúne: Destacados (con «Leer ahora» y «Mi lista»), Continuar leyendo, Mi lista, Descubrimiento inteligente, Top 10 de hoy, Nuevos capítulos de tu biblioteca, Últimas actualizaciones y Explorar por género.")
-            p("Mientras tu Biblioteca está vacía, arriba aparece «Empieza aquí» con accesos a Explorar, Descubrir, Extensiones y Tutoriales; desaparece en cuanto añades la primera obra. «Continuar leyendo» abre el capítulo por donde ibas.")
+            p("Mientras tu Biblioteca está vacía, arriba aparece «Empieza aquí» con accesos a Explorar, Extensiones y Tutoriales; desaparece en cuanto añades la primera obra. «Continuar leyendo» abre el capítulo por donde ibas.")
             image("inicio-empezar", "Inicio con la Biblioteca vacía: «Empieza aquí».")
-            p("«Ver más» en Descubrimiento inteligente lleva a la pestaña Descubrir, con recomendaciones basadas en tu Biblioteca.")
             steps(
                 "Pulsa el botón de Personalizar inicio (arriba a la derecha).",
                 "Sube, baja u oculta cada sección.",
@@ -272,42 +268,13 @@ object Tutorials {
         }
         topic("presentacion", "Cuadrícula o lista", "Cómo se ven los resultados de Explorar") {
             p("El botón de visualización, a la derecha del buscador, cambia los resultados entre cuadrícula de 2, 3 (de serie) o 4 columnas y lista. La lista muestra una portada pequeña con el título y los datos de cada obra.")
-            p("Explorar recuerda su visualización aunque cierres la app, sin cambiar la de la Biblioteca ni la de Descubrir. También se cambia en Ajustes › Biblioteca › Visualización y va en las copias de seguridad.")
+            p("Explorar recuerda su visualización aunque cierres la app, sin cambiar la de la Biblioteca. También se cambia en Ajustes › Biblioteca › Visualización y va en las copias de seguridad.")
             image("explorar-lista", "Explorar en lista (datos de ejemplo).")
             go(EXPLORE)
         }
         topic("agrupacion", "Agrupación de obras", "La misma obra en varias fuentes") {
             p("Cuando hay pruebas (identidad de Shiori, MyAnimeList, título exacto con un autor en común), la misma obra en varias fuentes sale en una sola tarjeta «en N fuentes».")
             p("Nunca se agrupa solo por parecido del título: una obra y su spin-off con el mismo comienzo quedan aparte.")
-        }
-    }
-
-    private fun discover() = category("descubrir", "Descubrir", "Recomendaciones a partir de tu Biblioteca", TutorialIcon.DISCOVER) {
-        topic("descubrir", "Qué es Descubrir", "Obras nuevas para ti, con su motivo") {
-            p("Descubrir es la pestaña entre Explorar y Calendario. Propone obras de MangaDex que todavía no tienes, en grupos con el motivo a la vista: «Porque te gustó «…»», «Similar a tus lecturas recientes», «Basado en tus géneros favoritos» y «Descubre nuevos manhwas» (o mangas o manhuas, según lo que más leas).")
-            p("Toca una obra para abrir su ficha y guardarla como cualquier otra. El botón de actualizar (flecha circular) trae otra tanda.")
-            image("descubrir", "Descubrir con recomendaciones de ejemplo, agrupadas por su motivo.")
-            p("Nunca enseña obras que ya están en tu Biblioteca, ni las que ocultaste, ni contenido +18, ni cómics occidentales o novelas. Solo salen obras con capítulos que se pueden leer.")
-            go(DISCOVER)
-        }
-        topic("recomendaciones", "Cómo se eligen las recomendaciones", "Todo se calcula en tu móvil") {
-            p("Shiori mira tu Biblioteca: los géneros que más se repiten, las obras que valoraste con 7,5 o más (o terminaste), lo último que leíste y los formatos que más lees. Las abandonadas cuentan en contra y las que valoraste bajo no suman.")
-            p("Con eso hace como mucho cuatro búsquedas en MangaDex por tanda y las guarda una hora, para no repetir consultas al cambiar de pestaña. No usa servidores propios, cuentas ni inteligencia artificial externa: tus gustos no salen del móvil.")
-            p("Si no hay conexión, Descubrir lo dice y ofrece «Reintentar»; lo que ya habías visto sigue mientras la app esté abierta, y tu Biblioteca y tus descargas funcionan igual.")
-            tip("Con la Biblioteca vacía empieza por las obras mejor valoradas; elige tus gustos para afinarlo desde el primer día.")
-        }
-        topic("gestionar", "Gestionar recomendaciones", "«No me interesa», obras ocultas y «Tus gustos»") {
-            steps(
-                "«No me interesa» (o el pulgar hacia abajo en cuadrículas de 3 y 4 columnas) quita la obra y no vuelve a salir. Justo después, «Deshacer» la recupera.",
-                "El botón de ajustes de Descubrir abre «Tus gustos»: elige formatos (Manga, Manhwa, Manhua) y géneros que cuentan más que lo que Shiori deduce. «Guardar» recalcula las recomendaciones.",
-                "En «Tus gustos», «Obras ocultas (N)» lista lo que ocultaste; «Mostrar» devuelve cada una.",
-            )
-            p("Las obras ocultas y tus gustos se guardan en el móvil y van en las copias de seguridad.")
-            go(DISCOVER)
-        }
-        topic("presentacion", "Cuadrícula o lista en Descubrir", "Su propia visualización") {
-            p("El botón de visualización de Descubrir (arriba) cambia entre cuadrícula de 2, 3 (de serie) o 4 columnas y lista, con el motivo de cada grupo encima de sus obras.")
-            p("Descubrir recuerda la suya sin cambiar la de Explorar ni la de la Biblioteca. También se cambia en Ajustes › Biblioteca › Visualización.")
         }
     }
 
@@ -325,6 +292,19 @@ object Tutorials {
             p("Quitar una obra de la Biblioteca no borra nada tuyo: progreso, historial, valoración, reseña, marcadores, notas y descargas se quedan, y vuelven si la añades otra vez.")
             p("Al leer un capítulo, la obra entra sola en «Leyendo» (si estaba en Plan para leer, Pausado o Abandonado, se mueve; Completado se respeta).")
             image("biblioteca", "Biblioteca en cuadrícula (obras de ejemplo).")
+        }
+        topic("pestanas", "Las pestañas de la Biblioteca", "Cinco iconos arriba, en el mismo orden") {
+            p("Arriba, la Biblioteca tiene cinco apartados, cada uno con su icono y en este orden, de izquierda a derecha:")
+            steps(
+                "Libro abierto: Biblioteca, tus obras por estado.",
+                "Carpeta: Colecciones.",
+                "Reloj: Historial, lo leído por días.",
+                "Flecha hacia abajo con una línea: Descargas.",
+                "Barras de menor a mayor: Resumen, tus estadísticas.",
+            )
+            image("biblioteca", "Los cinco iconos de arriba de la Biblioteca; el abierto, en el color de acento (obras de ejemplo).")
+            p("Mantén pulsado un icono para ver su nombre; el lector de pantalla también lo dice. El apartado abierto se marca con el color de acento y la línea de debajo. También puedes deslizar a izquierda o derecha para cambiar de apartado.")
+            go(LIBRARY)
         }
         topic("colecciones", "Colecciones", "Agrupar tus obras: manuales e inteligentes") {
             p("En Biblioteca › «Colecciones» agrupas tus obras como quieras. Una obra puede estar en varias colecciones a la vez y nunca se duplica en la Biblioteca.")
@@ -924,8 +904,8 @@ object Tutorials {
         }
         topic(
             "vincular", "Vincular obras", "Unir una obra con su ficha de MyAnimeList",
-            revision = 5,
-            changes = "Sabe de dónde viene cada título, no da una coincidencia por buena solo por un nombre y pide que confirmes si los autores, el formato o el país no cuadran.",
+            revision = 6,
+            changes = "Al vincular a mano, Shiori te enseña la obra elegida y pide que lo confirmes; las pendientes se pueden revisar todas desde el panel «MAL».",
         ) {
             p("Shiori busca la obra en MyAnimeList con todos sus títulos conocidos: el de la tarjeta, el original, los de español, inglés, japonés, coreano y chino, los romanizados y los alternativos de las fuentes confirmadas. Por ejemplo, una obra guardada como «El Invocador Sin Rival» se encuentra también por «Peerless Bone Summoner».")
             p("Para dar una coincidencia por buena mira además números de otros catálogos, autores, formato, año y país. Nada se vincula por parecido: no se confunde con la novela, una secuela, un spin-off u otra obra del mismo nombre. Si hay dudas, queda «por confirmar» para que elijas tú. Un vínculo que hiciste a mano nunca se cambia solo.")
@@ -934,7 +914,7 @@ object Tutorials {
             p("Las listas de nombres pueden ser largas (decenas de nombres en varios idiomas separados por comas o barras): se leen enteras, sin confundirlas con la sinopsis. Si la ficha de la fuente no se había podido leer bien (sin descripción ni nombres), se vuelve a pedir antes de buscar.")
             p("Si MyAnimeList devuelve muchas obras con el mismo nombre, se mira también la página siguiente de resultados (como mucho 2 en la búsqueda automática y 4 cuando la pides tú).")
             p("Si una obra solo tiene títulos en español y ningún catálogo da su nombre original, pedir tú «Volver a buscar coincidencias» prueba además tus otras extensiones instaladas (como mucho 3): si alguna tiene la obra con el mismo título, sus nombres sirven de pista, pero lo que se encuentre así queda siempre «por confirmar». Una obra cuyos autores (nombre completo) coinciden y ningún título queda también por confirmar, nunca se vincula sola.")
-            p("Si no se encuentra, en la ficha puedes vincular a mano por Título, por Número o por Enlace. Buscar a mano o «Volver a buscar coincidencias» pregunta de nuevo, aunque hace poco no se encontrara.")
+            p("Si no se encuentra, en la ficha puedes vincular a mano por Título, por Número o por Enlace (o desde el panel «MAL», ver «Buscar coincidencias a mano»). Al tocar un resultado se abre «¿Vincular con esta obra?» con la obra elegida y «Abrir en MyAnimeList»: solo «Vincular» la vincula. Buscar a mano o «Volver a buscar coincidencias» pregunta de nuevo, aunque hace poco no se encontrara.")
             p("Shiori apunta de dónde viene cada título de la obra (tu Biblioteca, cada fuente o una ficha de MyAnimeList). Los que trajo una vinculación que luego cambias o rechazas se retiran, salvo que otra fuente también los tenga o sean tuyos, y nunca sirven para confirmar esa misma vinculación.")
             p("Un único título igual no basta si falta todo lo demás: hace falta algo más que lo apoye (otro título, los autores, el formato, el país o el año). Si los autores, el formato o el país no cuadran, la coincidencia queda por confirmar aunque el título sea idéntico. Dos autores distintos con las mismas letras o con un apellido en común no cuentan como los mismos.")
         }
@@ -972,31 +952,48 @@ object Tutorials {
             image("mal-gestionar", "Ventana «Vinculación con MyAnimeList» (obra de ejemplo).")
         }
         topic(
-            "revisar-vinculaciones", "Revisar vinculaciones con MyAnimeList", "El botón «MAL» de la Biblioteca",
-            revision = 6,
-            changes = "El panel separa «Buscar coincidencias» (obras sin vincular) de «Comprobar vinculaciones existentes» (las vinculadas), cada una con su número y su botón, y explica qué pasa con tu lista según la sincronización automática.",
+            "revisar-vinculaciones", "Revisar vinculaciones con MyAnimeList", "El botón «MAL» de la Biblioteca: tres operaciones",
+            revision = 7,
+            changes = "El panel tiene tres operaciones: vuelve «Vincular automáticamente», llega «Buscar coincidencias» (revisar a mano las pendientes) y sigue «Comprobar vinculaciones». Cada una con su número, «Más detalles» plegado y su botón debajo.",
         ) {
             p("Con tu cuenta de MyAnimeList conectada, el botón «MAL» está arriba a la derecha, en la barra del título «Biblioteca» (sin cuenta no sale). Un número encima indica cuántas obras esperan a que elijas la coincidencia.")
-            p("Al tocarlo se abre un panel con las cifras de toda la Biblioteca (obras, vinculadas, sin vincular, por elegir) y dos operaciones distintas, cada una con su número al momento:")
+            p("Al tocarlo se abre el panel «MyAnimeList» con una línea de cifras de toda la Biblioteca (obras · vinculadas · pendientes) y tres operaciones. Cada una tiene su número al momento, «▸ Más detalles» (cerrado: tócalo para leer qué hace) y su botón debajo:")
             steps(
-                "«Buscar coincidencias (N pendientes)»: busca las obras de la Biblioteca que todavía no tienen una vinculación con MyAnimeList. Todas, sin mirar los filtros, de una en una para no saturar MyAnimeList, con su progreso y «Detener la búsqueda».",
-                "«Comprobar vinculaciones existentes (N vinculadas)»: analiza posibles vinculaciones incorrectas entre las obras que ya tienen un número de MyAnimeList (todas, sin mirar los filtros). No cambia ninguna vinculación ni envía nada a tu lista.",
+                "«Vincular automáticamente (N)» › [Vincular automáticamente]: busca y vincula las obras pendientes que pueda identificar con seguridad. Prueba todos sus títulos con autores, formato y país; las dudosas quedan por elegir en «Ver resultados». Todas, sin mirar los filtros, de una en una, con su progreso y «Detener».",
+                "«Buscar coincidencias (N)» › [Revisar pendientes]: revisa y vincula a mano las obras pendientes, desde una sola lista (ver «Buscar coincidencias a mano»).",
+                "«Comprobar vinculaciones (N)» › [Comprobar vinculaciones]: detecta posibles errores en las obras que ya están vinculadas. No cambia ninguna vinculación, no quita obras ni envía nada a tu lista.",
             )
-            p("Mientras corren y al terminar, cada una dice qué grupo revisa, cuántas obras lleva y cuántas necesitan que intervengas. Tocar dos veces seguidas no arranca dos a la vez.")
-            p("La búsqueda vincula solas las coincidencias seguras; las dudosas quedan por confirmar (en «Ver resultados de la búsqueda», toca la obra para elegir). No toca los vínculos hechos a mano ni las coincidencias que rechazaste, ni tu fuente, tu progreso, tus descargas o tus colecciones.")
-            p("Lo que pasa con tu lista de MyAnimeList depende de la sincronización automática (Ajustes › MyAnimeList): activada, las obras que se vinculen se sincronizan con tu lista según tus preferencias («Añadir obras nuevas», las obras que quitaste de tu lista, los conflictos y las vinculaciones que rechazaste se respetan); desactivada, las vinculaciones nuevas se quedan en Shiori hasta que sincronices a mano. El panel lo indica debajo del botón.")
+            p("Son independientes: cada una tiene su propio avance y su resultado, y tocar dos veces seguidas no arranca dos a la vez. Al terminar, cada una dice qué grupo revisó, cuántas obras procesó y cuántas necesitan que intervengas.")
+            p("La vinculación automática no toca los vínculos hechos a mano ni las coincidencias que rechazaste, ni tu fuente, tu progreso, tus descargas o tus colecciones.")
+            p("Lo que pasa con tu lista de MyAnimeList depende de la sincronización automática (Ajustes › MyAnimeList): activada, las obras que se vinculen se sincronizan con tu lista según tus preferencias («Añadir obras nuevas», las obras que quitaste de tu lista, los conflictos y las vinculaciones que rechazaste se respetan); desactivada, las vinculaciones nuevas se quedan en Shiori hasta que sincronices a mano. Lo explica «Más detalles» de «Vincular automáticamente».")
             p("Una obra cuenta como vinculada con el mismo criterio en todas partes (el panel, la revisión, el diagnóstico y la ficha). Si tu cuenta ya relacionaba una obra con un número de MyAnimeList que ninguna otra obra usa, la revisión lo repara sin buscar y lo dice.")
-            p("El resumen da cifras que cuadran: obras en la Biblioteca, las que ya estaban vinculadas y, de las revisadas, cuántas se vincularon, cuántas quedan por elegir, sin coincidencias, incompletas, con información insuficiente, en conflicto con otra obra o con errores de consulta. Si cambias de cuenta, te desconectas o se va internet, se detiene y conserva lo hecho.")
+            p("El resumen («Ver resultados») da cifras que cuadran: obras en la Biblioteca, las que ya estaban vinculadas y, de las revisadas, cuántas se vincularon, cuántas quedan por elegir, sin coincidencias, incompletas, con información insuficiente, en conflicto con otra obra o con errores de consulta. Si cambias de cuenta, te desconectas o se va internet, se detiene y conserva lo hecho.")
             p("Si MyAnimeList pide esperar (demasiadas consultas), la revisión lo dice, espera un minuto y sigue, sin dar esa obra por revisada. Al terminar, vuelve a mirar (hasta dos veces más) solo las que quedaron incompletas.")
             p("Si detienes la búsqueda o se corta, «Reanudar (faltan N)» sigue por donde iba sin repetir lo hecho; «Empezar de nuevo» la repite entera.")
             p("El resumen se muestra una sola vez, en apartados que se abren y cierran al tocarlos: Por confirmar (elige tú), Vinculadas ahora, Reparadas, Sin coincidencias, Información insuficiente, Incompletas, En conflicto y Errores.")
             image("mal-revision", "Resumen de la revisión con el apartado «Por confirmar» abierto (obras de ejemplo).")
-            p("«▸ Más detalles» despliega en el panel lo que no cabe en el resumen: por confirmar, cambios pendientes de sincronizar (y los que fallaron al enviarse), la última sincronización, cuántas vinculadas están en tu lista de MyAnimeList (según la última sincronización; si tiene más de un día, lo dice) y cuántas vinculaciones hay para revisar.")
-            image("mal-panel", "Panel de MyAnimeList con «Más detalles» abierto (cifras de ejemplo).")
-            p("«Comprobar vinculaciones existentes» repasa las obras que ya están vinculadas buscando señales de que alguna sea otra obra: formato o país distintos, autores que no coinciden, ningún título en común, que sea una secuela o el mismo número en dos obras. Primero con lo guardado en el móvil; solo consulta MyAnimeList, de una en una, las que no tienen su ficha guardada. Se puede detener. No cambia ninguna vinculación: las señaladas aparecen en «Para revisar» (las que elegiste tú lo indican) para que las abras y decidas con «Gestionar una vinculación». Los restos de vinculaciones anteriores que encuentre sí se retiran, porque no cambian qué obra es.")
-            image("mal-comprobacion", "Resultado de «Comprobar vinculaciones existentes» (obras de ejemplo).")
+            image("mal-panel", "Panel de MyAnimeList con sus tres operaciones (cifras de ejemplo).")
+            p("Al final del panel, «▸ Sincronización y diagnóstico» despliega lo demás: por confirmar, cambios pendientes de sincronizar (y los que fallaron al enviarse), la última sincronización, cuántas vinculadas están en tu lista de MyAnimeList (según la última sincronización; si tiene más de un día, lo dice), cuántas vinculaciones hay para revisar y «Diagnóstico para copiar».")
+            p("«Comprobar vinculaciones» repasa las obras que ya están vinculadas buscando señales de que alguna sea otra obra: formato o país distintos, autores que no coinciden, ningún título en común, que sea una secuela o el mismo número en dos obras. Primero con lo guardado en el móvil; solo consulta MyAnimeList, de una en una, las que no tienen su ficha guardada. Se puede detener. No cambia ninguna vinculación: las señaladas aparecen en «Para revisar» (las que elegiste tú lo indican) para que las abras y decidas con «Gestionar una vinculación». Los restos de vinculaciones anteriores que encuentre sí se retiran, porque no cambian qué obra es.")
+            image("mal-comprobacion", "Resultado de «Comprobar vinculaciones» (obras de ejemplo).")
             p("«Diagnóstico para copiar» da un texto con lo que se buscó y por qué no se vinculó cada obra, sin tu usuario, correo ni claves; en la ficha, «Vincular con MyAnimeList» › «Ver diagnóstico de la búsqueda» da el de esa obra. Dice la versión del motor de identificación, si la búsqueda fue automática o pedida por ti, el idioma de cada título («español (seguro)», «otro idioma (probable)», «idioma desconocido»…), cuántos caracteres y nombres tenía la ficha leída, cuántas páginas de resultados se miraron y por qué se descartó cada obra (sin ningún título igual, novela u otro formato, rechazada por ti…). Tras una búsqueda a mano, añade su propio apartado.")
             p("El diagnóstico de una obra termina con su historial técnico (solo en este móvil, los últimos 12 pasos): identificaciones automáticas con las candidatas evaluadas y la regla que decidió, búsquedas, vinculaciones, correcciones y rechazos, con su fecha. No guarda tu cuenta ni nada privado.")
+            go(LIBRARY)
+        }
+        topic("buscar-a-mano", "Buscar coincidencias a mano", "Revisar y vincular las obras pendientes desde una lista") {
+            p("En el panel de MyAnimeList (botón «MAL» de la Biblioteca), «Buscar coincidencias» › «Revisar pendientes» abre la lista de todas las obras de tu Biblioteca que siguen sin vincular. Cada fila tiene la portada, el título y por qué sigue pendiente:")
+            steps(
+                "Coincidencia probable: hay candidatas y falta que elijas (salen primero).",
+                "Sin coincidencias: la búsqueda terminó y MyAnimeList no tiene ninguna obra que encaje.",
+                "Información insuficiente: no hay títulos con los que buscar con garantías (por ejemplo, solo en español).",
+                "Búsqueda incompleta: no pudo terminar (sin conexión o MyAnimeList pidió esperar).",
+                "Conflicto de vinculación: su número ya es de otra obra.",
+                "Pendiente de revisión: todavía no se ha buscado.",
+            )
+            image("mal-pendientes", "Obras pendientes, cada una con su motivo (obras de ejemplo).")
+            p("Toca una obra: se abre su ficha con «Vincular con MyAnimeList» ya abierto. Busca por sus títulos conocidos (internacional, original, en español o alternativos: tócalos), escribe otro texto, o elige «Número» o «Enlace» para pegar el número o el enlace de su página de MyAnimeList.")
+            p("Al tocar un resultado, nada se vincula todavía: se abre «¿Vincular con esta obra?» con su portada, títulos, capítulos y número, y «Abrir en MyAnimeList» para comprobarla. Solo «Vincular» la vincula. Entonces sale de la lista y las cifras del panel se actualizan.")
+            p("La lista usa lo que guardó la última búsqueda de cada obra: mirarla no consulta MyAnimeList. Una obra que no esté en MyAnimeList puede quedarse sin vincular para siempre: no se te vuelve a avisar ni se busca una y otra vez.")
             go(LIBRARY)
         }
         topic("conflictos", "Número de MyAnimeList ya usado por otra obra", "Conflictos, también con obras que quitaste") {
@@ -1200,10 +1197,10 @@ object Tutorials {
         topic("colores", "Colores disponibles", "La rueda de color") {
             p("Con la rueda de color cambias el color principal, el secundario, el fondo, la etiqueta «NUEVO» y el color de cada estado de lectura. «Restablecer todos los colores» vuelve a los de Shiori.")
         }
-        topic("cuadriculas", "Cuadrículas", "Biblioteca, Explorar, Descubrir y Descargas", revision = 2, changes = "Explorar y Descubrir tienen ahora su propia visualización.") {
-            p("La Biblioteca, Explorar, Descubrir y Descargas tienen cada una su visualización: cuadrícula de 2, 3 o 4 columnas, o lista.")
+        topic("cuadriculas", "Cuadrículas", "Biblioteca, Explorar y Descargas", revision = 3, changes = "Explorar tiene su propia visualización (Descubrir se ha retirado).") {
+            p("La Biblioteca, Explorar y Descargas tienen cada una su visualización: cuadrícula de 2, 3 o 4 columnas, o lista.")
             steps(
-                "Biblioteca, Explorar y Descubrir: el botón de visualización de cada pantalla, o Ajustes › Biblioteca › Visualización (3 columnas de serie en las tres).",
+                "Biblioteca y Explorar: el botón de visualización de cada pantalla, o Ajustes › Biblioteca › Visualización (3 columnas de serie en las dos).",
                 "Descargas: su propio botón de visualización (lista de serie), independiente de la Biblioteca.",
             )
             p("Cambiar una no cambia las demás; todas se recuerdan y van en las copias de seguridad.")

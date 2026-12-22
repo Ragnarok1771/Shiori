@@ -175,6 +175,15 @@ implementa hasta que lo autorice el usuario.** Este documento no sustituye al do
     `docs/m5-matriz-cumplimiento.md` y `docs/m5-rendimiento.md`.
     - **Pendiente de verificar en el teléfono:** todo M5 y las comprobaciones reales de M4.4 (guía en el paquete
       privado de entrega).
+
+20. **M5.1: corrección de M5**: **Descubrir queda descartado por decisión expresa del usuario. No debe trasladarse a
+    una fase posterior ni volver a implementarse sin una nueva solicitud.** Vuelven las cinco pestañas (Inicio,
+    Biblioteca, Explorar, Calendario y Ajustes); los apartados de la Biblioteca pasan a ser iconos; el panel de
+    MyAnimeList tiene tres operaciones (vincular automáticamente, buscar coincidencias con la lista de pendientes y
+    comprobar vinculaciones) y la búsqueda manual pide confirmación; la apertura de las fichas se mide por partes y no
+    reescribe datos sin cambios. Sin cambios en la base de datos (v28). Tutoriales (146 temas). Ver
+    `docs/documento-maestro.md` (M5.1), `docs/m5.1-matriz-cumplimiento.md` y `docs/m5.1-rendimiento.md`.
+    - **Pendiente de verificar en el teléfono:** todo M5.1, sobre todo la nueva «Medición de apertura».
     - Trabajo detenido aquí: **M6 no empieza sin autorización expresa**.
 
 ### Comprobaciones pendientes de la etapa C (no se borran)
@@ -352,8 +361,8 @@ Limitaciones que quedan: ver `docs/auditoria-v1.0.62.md`.
 
 - Cuadrículas de 2, 3 o 4 columnas y vista de lista (3 columnas por defecto): **hecho para la
   Biblioteca en la etapa B**.
-- Personalización independiente por pantalla para Explorar y Descubrir (en Ajustes y con un botón
-  rápido; se guarda y va en las copias): **hecha en M5**.
+- Personalización independiente por pantalla para Explorar (en Ajustes y con un botón
+  rápido; se guarda y va en las copias): **hecha en M5** (la de Descubrir se retiró con él en M5.1).
 - Etiqueta «Nuevo» hasta las 00:00 (hora local) del día siguiente; no desaparece al abrir, leer ni
   reiniciar; es distinta del número de capítulos pendientes.
 - Corregir a mano el formato de una obra (manga, manhwa, manhua): **hecho en la etapa B** (ficha).
@@ -364,7 +373,8 @@ Limitaciones que quedan: ver `docs/auditoria-v1.0.62.md`.
 
 - Valoraciones propias de las obras.
 - Colecciones (agrupar obras a gusto del usuario).
-- Descubrimiento inteligente (recomendaciones a partir de lo leído): **hecho en M5** (pestaña Descubrir).
+- Descubrimiento inteligente (recomendaciones a partir de lo leído): hecho en M5 como pestaña Descubrir y
+  **descartado en M5.1 por decisión expresa del usuario**; no vuelve sin una nueva solicitud.
 - AniList como alternativa o complemento de MyAnimeList.
 
 ### Estadísticas y objetivos

@@ -41,13 +41,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Explore
@@ -83,7 +81,6 @@ import com.mangamanhwa.app.ui.calendar.CalendarViewModel
 import com.mangamanhwa.app.ui.detail.DetailScreen
 import com.mangamanhwa.app.ui.detail.DetailViewModel
 import com.mangamanhwa.app.ui.explore.ExploreScreen
-import com.mangamanhwa.app.ui.discover.DiscoverActions
 import com.mangamanhwa.app.ui.extensions.ExtensionsScreen
 import com.mangamanhwa.app.ui.extensions.ExtensionsViewModel
 import com.mangamanhwa.app.ui.home.HomeScreen
@@ -105,17 +102,15 @@ import kotlinx.serialization.Serializable
 @Serializable object HomeRoute
 @Serializable object LibraryRoute
 @Serializable object ExploreRoute
-/** M5 §4.3: recomendaciones a partir de tu Biblioteca. */
-@Serializable object DiscoverRoute
 @Serializable object CalendarRoute
 @Serializable object SettingsRoute
 @Serializable object ExtensionsRoute
 @Serializable object DownloadsRoute
 /** [downloaded]: se abre desde Descargas (empieza mostrando solo los capítulos descargados). */
-@Serializable data class DetailRoute(val mangaId: String, val downloaded: Boolean = false)
+@Serializable data class DetailRoute(val mangaId: String, val downloaded: Boolean = false, val malSearch: Boolean = false)
 
 /** M4.1 §8: las listas desde las que la ficha se abre como una hoja que sube (Colecciones e Historial van en la Biblioteca). */
-private val SHEET_ORIGINS = listOf(HomeRoute::class, LibraryRoute::class, ExploreRoute::class, DiscoverRoute::class, CalendarRoute::class, DownloadsRoute::class)
+private val SHEET_ORIGINS = listOf(HomeRoute::class, LibraryRoute::class, ExploreRoute::class, CalendarRoute::class, DownloadsRoute::class)
 /** Centro de tutoriales; [category]/[topic]: dónde empezar (null: la portada). */
 @Serializable data class TutorialsRoute(val category: String? = null, val topic: String? = null)
 /** [page]/[offset]: abrir en esa página y altura (un marcador); -1 = donde toque. */
@@ -126,6 +121,9 @@ private val SHEET_ORIGINS = listOf(HomeRoute::class, LibraryRoute::class, Explor
     val page: Int = -1,
     val offset: Int = 0,
 )
+
+/** La barra inferior (para las pruebas). */
+internal const val BOTTOM_BAR_TAG = "bottom-bar"
 
 private data class TopLevel(
     val route: Any,
@@ -138,7 +136,6 @@ private val topLevels = listOf(
     TopLevel(HomeRoute, "Inicio", Icons.Outlined.Home, Icons.Filled.Home),
     TopLevel(LibraryRoute, "Biblioteca", Icons.Outlined.CollectionsBookmark, Icons.Filled.CollectionsBookmark),
     TopLevel(ExploreRoute, "Explorar", Icons.Outlined.Explore, Icons.Filled.Explore),
-    TopLevel(DiscoverRoute, "Descubrir", Icons.Outlined.AutoAwesome, Icons.Filled.AutoAwesome),
     TopLevel(CalendarRoute, "Calendario", Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth),
     TopLevel(SettingsRoute, "Ajustes", Icons.Outlined.Settings, Icons.Filled.Settings),
 )
@@ -310,7 +307,6 @@ private fun App() {
             target == com.mangamanhwa.app.data.tutorials.TutorialTarget.LIBRARY -> navController.goToTab(LibraryRoute)
             target == com.mangamanhwa.app.data.tutorials.TutorialTarget.EXPLORE -> navController.goToTab(ExploreRoute)
             target == com.mangamanhwa.app.data.tutorials.TutorialTarget.CALENDAR -> navController.goToTab(CalendarRoute)
-            target == com.mangamanhwa.app.data.tutorials.TutorialTarget.DISCOVER -> navController.goToTab(DiscoverRoute)
         }
     }
 
@@ -320,12 +316,7 @@ private fun App() {
         // barra llegaba antes que la pantalla al salir de Inicio). Inicio no lleva barra: la ruleta llega hasta arriba.
         bottomBar = {
             if (currentTop != null) {
-                // M5 §4.3: seis pestañas; en pantallas estrechas solo la elegida muestra su nombre. Las demás lo
-                // siguen teniendo (invisible), así que el lector de pantalla las nombra igual.
-                val narrow = with(androidx.compose.ui.platform.LocalDensity.current) {
-                    androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp() < 400.dp
-                }
-                NavigationBar {
+                NavigationBar(Modifier.testTag(BOTTOM_BAR_TAG)) {
                     topLevels.forEach { top ->
                         val selected = top == currentTop
                         NavigationBarItem(
@@ -335,7 +326,6 @@ private fun App() {
                             },
                             icon = { Icon(if (selected) top.selectedIcon else top.icon, contentDescription = null) },
                             label = { Text(top.label, maxLines = 1, softWrap = false) },
-                            alwaysShowLabel = !narrow,
                         )
                     }
                 }
@@ -381,7 +371,6 @@ private fun App() {
                     },
                     onOpenTutorials = { NavGuard.navigate(navController, entry, TutorialsRoute()) },
                     onOpenExplore = { if (NavGuard.isActive(navController, entry)) navController.goToTab(ExploreRoute) },
-                    onOpenDiscover = { if (NavGuard.isActive(navController, entry)) navController.goToTab(DiscoverRoute) },
                 )
             }
             composable<TutorialsRoute> { entry ->
@@ -410,7 +399,10 @@ private fun App() {
                     "Biblioteca",
                     // M4.2 §3: el botón de MyAnimeList, arriba a la derecha de «Biblioteca» (solo con una cuenta conectada).
                     actions = {
-                        com.mangamanhwa.app.ui.library.MalReviewButton(malReview) { id -> NavGuard.navigate(navController, entry, DetailRoute(id)) }
+                        com.mangamanhwa.app.ui.library.MalReviewButton(
+                            malReview,
+                            onSearchManga = { id -> NavGuard.navigate(navController, entry, DetailRoute(id, malSearch = true)) },
+                        ) { id -> NavGuard.navigate(navController, entry, DetailRoute(id)) }
                     },
                 ) {
                     LibraryScreen(
@@ -434,19 +426,6 @@ private fun App() {
                     ExploreScreen(
                         viewModel = viewModel { ExploreViewModel(container.repository, container.settings) },
                         onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
-                    )
-                }
-            }
-            composable<DiscoverRoute> { entry ->
-                val discover = viewModel { com.mangamanhwa.app.ui.discover.DiscoverViewModel(container.repository, container.settings) }
-                var taste by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-                TabTop("Descubrir", actions = { DiscoverActions(discover) { taste = true } }) {
-                    com.mangamanhwa.app.ui.discover.DiscoverScreen(
-                        viewModel = discover,
-                        onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
-                        tasteOpen = taste,
-                        onTasteClose = { taste = false },
-                        onOpenTaste = { taste = true },
                     )
                 }
             }
@@ -487,6 +466,7 @@ private fun App() {
                         DetailViewModel(route.mangaId, container.repository, container.malSync, container.settings, route.downloaded)
                     },
                     transitionRunning = { with(NavGuard) { moving() } },
+                    openMalSearch = route.malSearch,
                     onBack = { NavGuard.back(navController, entry) },
                     onRead = { chapterId -> NavGuard.navigate(navController, entry, ReaderRoute(route.mangaId, chapterId)) },
                     onReadAt = { sourceId, chapterId, page, offset ->

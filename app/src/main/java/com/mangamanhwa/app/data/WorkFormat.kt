@@ -3,8 +3,8 @@ package com.mangamanhwa.app.data
 import java.text.Normalizer
 
 /**
- * Formato de una obra. Shiori solo muestra manga (Japón), manhwa (Corea) y manhua (China) en Explorar y
- * Descubrir; los cómics occidentales y las novelas (ligeras, web o tradicionales) son de formato
+ * Formato de una obra. Shiori solo muestra manga (Japón), manhwa (Corea) y manhua (China) en Explorar
+ * e Inicio; los cómics occidentales y las novelas (ligeras, web o tradicionales) son de formato
  * incompatible. Las adaptaciones a manga, manhwa o manhua de una novela sí son compatibles.
  */
 enum class WorkFormat(val label: String) {

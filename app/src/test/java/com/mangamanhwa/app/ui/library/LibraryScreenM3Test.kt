@@ -147,13 +147,13 @@ class LibraryScreenM3Test {
 
     @Test fun t01_fourTabsInsideTheLibrary() {
         show()
-        listOf("Biblioteca", "Historial", "Descargas", "Resumen").forEach { rule.onNodeWithText(it).assertExists() }
-        rule.onNodeWithText("Descargas").performClick()
+        listOf("Biblioteca", "Historial", "Descargas", "Resumen").forEach { rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag(it)).assertExists() }
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Descargas")).performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithTag(com.mangamanhwa.app.ui.downloads.DOWNLOADED_WORK_TAG).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("Historial").performClick()
-        rule.onNodeWithText("Resumen").performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Historial")).performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Resumen")).performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Biblioteca").performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Biblioteca")).performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(MORE_FILTERS_TAG).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -227,7 +227,7 @@ class LibraryScreenM3Test {
         db.historyDao().upsert(historyRow("faro-13", "w:faro", "El Último Faro", "13", 6, now - 120_000))
         db.historyDao().upsert(historyRow("mar-40", "w:mar", "Cartas desde el Mar", "40", 19, now - day))
         val vm = show()
-        rule.onNodeWithText("Historial").performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Historial")).performClick()
         until(10_000) { rule.onAllNodesWithTag(HISTORY_ROW_TAG).fetchSemanticsNodes().size == 3 }
         rule.onNodeWithText("Hoy").assertExists()
         rule.onNodeWithText("Ayer").assertExists()
@@ -246,7 +246,7 @@ class LibraryScreenM3Test {
 
     @Test fun t13_resumenShowsLibraryFactsAndOpensEachGroup() {
         val vm = show()
-        rule.onNodeWithText("Resumen").performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Resumen")).performClick()
         until(10_000) { rule.onAllNodesWithTag(STATS_PENDING_TAG).fetchSemanticsNodes().isNotEmpty() }
         // Luna 120−100 = 20 y Faro 30−12 = 18; Mar al día; Niebla sin fuente: sin dato (no 0).
         rule.onNode(hasTestTag(STATS_PENDING_TAG) and hasText("38 capítulos", substring = true)).assertExists()
@@ -258,12 +258,12 @@ class LibraryScreenM3Test {
         rule.onNodeWithTag(STATS_UNKNOWN_TAG).performClick()
         until(5_000) { vm.state.value.filters.pending == PendingFilter.UNKNOWN && vm.state.value.resultCount == 1 }
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(ACTIVE_FILTERS_TAG).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("Resumen").performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Resumen")).performClick()
         until(5_000) { rule.onAllNodesWithText("Fantasía").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag(STATS_SCROLL_TAG).performScrollToNode(hasText("Fantasía"))
         rule.onNodeWithText("Fantasía").performClick()
         until(5_000) { vm.state.value.filters.genres == setOf("Fantasía") && vm.state.value.resultCount == 2 }
-        rule.onNodeWithText("Resumen").performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Resumen")).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(STATS_SCROLL_TAG).performScrollToNode(hasTestTag(STATS_DOWNLOADS_TAG))
         rule.onNodeWithTag(STATS_DOWNLOADS_TAG).performClick()

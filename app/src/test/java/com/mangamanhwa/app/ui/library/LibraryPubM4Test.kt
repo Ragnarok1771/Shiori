@@ -199,8 +199,8 @@ class LibraryPubM4Test {
 
     @Test fun fiveTabsAndCollectionsTab() {
         val vm = show()
-        listOf("Biblioteca", "Colecciones", "Historial", "Descargas", "Resumen").forEach { rule.onNodeWithText(it).assertExists() }
-        rule.onNodeWithText("Colecciones").performClick()
+        listOf("Biblioteca", "Colecciones", "Historial", "Descargas", "Resumen").forEach { rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag(it)).assertExists() }
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Colecciones")).performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Aún no tienes colecciones").fetchSemanticsNodes().isNotEmpty() }
         shot("colecciones-vacia")
         rule.onNodeWithTag(com.mangamanhwa.app.ui.collections.COLLECTION_NEW_TAG).assertExists()
@@ -215,8 +215,8 @@ class LibraryPubM4Test {
         rule.onNodeWithContentDescription("Volver a Colecciones").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(com.mangamanhwa.app.ui.collections.COLLECTION_ROW_TAG).fetchSemanticsNodes().size == 1 }
         // Las demás pestañas siguen funcionando.
-        rule.onNodeWithText("Resumen").performClick()
-        rule.onNodeWithText("Biblioteca").performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Resumen")).performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.library.libraryTabTag("Biblioteca")).performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(MORE_FILTERS_TAG).fetchSemanticsNodes().isNotEmpty() }
     }
 }

@@ -36,6 +36,26 @@ class FichaOpening(
         private set
     @Volatile var chaptersShownMs: Long? = null
         private set
+    /** M5.1 §5.5: la lista guardada en el móvil ya leída (antes de esperar a la subida). */
+    @Volatile var localListMs: Long? = null
+        private set
+    /** M5.1 §5.5: la lista puesta en el estado de la ficha (tras la espera, si la hubo). */
+    @Volatile var listReadyMs: Long? = null
+        private set
+    /** M5.1 §5.5: la pantalla recibe la ficha con su lista (el estado combinado con progreso, descargas y MyAnimeList). */
+    @Volatile var stateReadyMs: Long? = null
+        private set
+    /** M5.1 §5.5: un capítulo dentro de la pantalla en un fotograma (no solo compuesto). */
+    @Volatile var rowVisibleMs: Long? = null
+        private set
+    /**
+     * M5.1 §5.5: la ficha tenía su lista pero ningún capítulo entró en la pantalla en la apertura: la cabecera los deja por
+     * debajo y se ven al desplazar (no es una espera).
+     */
+    val rowBelowScreen: Boolean get() = rowVisibleMs == null && stateReadyMs != null && !measuring()
+    /** M5.1 §5.7: de dónde salió la portada y cuándo («memoria», «disco», «red» o «sin portada»). */
+    @Volatile var cover: String? = null
+        private set
     /** La ficha se abrió con la subida (desde una lista) y aún no ha terminado. */
     @Volatile var inTransition: Boolean = false
         private set
@@ -80,6 +100,16 @@ class FichaOpening(
         if (chaptersShownMs == null) chaptersShownMs = elapsed()
     }
 
+    fun localList() { if (localListMs == null) localListMs = elapsed() }
+    fun listReady() { if (listReadyMs == null) listReadyMs = elapsed() }
+    fun stateReady() { if (stateReadyMs == null) stateReadyMs = elapsed() }
+
+    fun rowVisible() { if (rowVisibleMs == null) rowVisibleMs = elapsed() }
+
+    fun cover(from: String) {
+        if (cover == null) cover = "$from a ${elapsed()} ms"
+    }
+
     /** Cuánto tardó una operación de la apertura (las primeras [MAX_OPS]). */
     @Synchronized fun op(name: String, ms: Long) {
         if (ops.size < MAX_OPS) ops += name to ms
@@ -106,7 +136,16 @@ class FichaOpening(
         append(" · datos ${ms(dataMs)} · lista ${ms(chaptersMs)}")
         if (chaptersMs != null) append(" ($chapters, $origin)")
         waitedMs?.let { append(" · esperó a la subida $it ms") }
-        append(" · capítulos en pantalla ${ms(chaptersShownMs)}")
+        // M5.1 §5.5: el camino de la lista, por partes (lo que tarda en prepararse y lo que tarda en verse).
+        append(" · lista local leída ${ms(localListMs)} · lista preparada ${ms(listReadyMs)} · ficha con lista ${ms(stateReadyMs)}")
+        append(" · primera fila compuesta ${ms(chaptersShownMs)}")
+        append(" · primera fila visible " + when {
+            rowVisibleMs != null -> "${rowVisibleMs} ms"
+            rowBelowScreen -> "— (por debajo de la pantalla: se ve al desplazar)"
+            else -> "—"
+        })
+        append(" · capítulo actual: no se busca al abrir (solo con «Ir al capítulo actual»)")
+        append(" · portada ${cover ?: "— (sin portada o sin cargar)"}")
         if (ops.isNotEmpty()) append(" · operaciones: " + ops.joinToString(", ") { "${it.first} ${it.second} ms" })
         append(" · escrituras durante la subida: " + if (writes.isEmpty()) "ninguna" else writes.joinToString(", ") { "${it.first} a ${it.second} ms" })
         append(" · fotogramas en la subida ${frameText(transitionFrames)} · después ${frameText(frames)}")
@@ -115,7 +154,7 @@ class FichaOpening(
     companion object {
         const val WINDOW_MS = 2_000L
         private const val KEEP = 10
-        private const val MAX_OPS = 8
+        private const val MAX_OPS = 12
         private val recent = ArrayDeque<FichaOpening>()
 
         fun started(opening: FichaOpening): FichaOpening = synchronized(recent) {
@@ -129,6 +168,7 @@ class FichaOpening(
             buildString {
                 appendLine("Apertura de fichas (medida en este móvil; las últimas $KEEP como mucho, sin títulos)")
                 appendLine("Tiempos: desde que se toca la obra (o, si no se sabe, desde que se crea la ficha). «Esperó a la subida»: la lista ya estaba lista y se puso al terminar la animación, para no cortarla.")
+                appendLine("La lista, por partes: «leída» (del móvil) → «preparada» (en la ficha) → «ficha con lista» (con progreso, descargas y MyAnimeList) → «primera fila compuesta» → «primera fila visible» (dentro de la pantalla). Si la cabecera ocupa toda la pantalla, la primera fila se ve al desplazar: eso no es una espera.")
                 appendLine(
                     "Fotogramas: los ${WINDOW_MS / 1000} primeros segundos, separados en la subida y después. «Con tirón»: tarda más del doble de lo que dura un fotograma " +
                         "(más de 33 ms a 60 Hz); «muy lento»: más de 50 ms. El total no es una pérdida: con la pantalla quieta Android no dibuja fotogramas.",
