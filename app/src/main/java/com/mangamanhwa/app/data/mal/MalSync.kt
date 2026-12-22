@@ -224,7 +224,9 @@ class MalSync(
             workId, if (replaced.isEmpty()) MalHistoryEntity.LINK else MalHistoryEntity.CORRECTION, entry.id,
             "Elegida por ti: «${entry.title}»" + (if (replaced.isEmpty()) "." else ", en lugar de ${replaced.joinToString(", ") { "nº $it" }}."),
         )
-        runCatching { lock.withLock { push(workId, add = true) } }.onFailure { e -> failed(workId, e) }
+        // M6-1 §3.1: con la sincronización automática desactivada, la vinculación se queda en Shiori (pendiente, dirty) hasta
+        // que sincronices tú, como dicen los tutoriales; antes se enviaba igual.
+        if (autoSync) runCatching { lock.withLock { push(workId, add = true) } }.onFailure { e -> failed(workId, e) }
         refreshQueue()
     }
 
@@ -1270,6 +1272,8 @@ class MalSync(
                     val next = synchronized(soon) { soon.firstOrNull()?.also { soon.remove(it) } ?: run { soonJob = null; null } } ?: break
                     runCatching {
                         val workId = works.workIdOf(next) ?: return@runCatching
+                        // M6-1 §3.1: con su búsqueda manual abierta, decide el usuario (se volverá a intentar otro día).
+                        if (identifier.isHeld(workId)) return@runCatching
                         identifier.identify(workId, force = false)
                         accountOrNull()?.let { account -> lock.withLock { linkFromIdentityQueued(workId, db.libraryDao().get(workId)?.title.orEmpty(), account) } }
                     }.onFailure { if (it is CancellationException) throw it }
@@ -1282,11 +1286,12 @@ class MalSync(
 
     /**
      * «Volver a buscar coincidencias» (ficha): busca ya con todos los títulos conocidos, aunque se buscara hace
-     * poco. Si la coincidencia es fiable queda vinculada; si hay dudas, devuelve las candidatas para elegir.
+     * poco, y devuelve las candidatas para elegir. M6-1 §3.1: nunca vincula sola (es la búsqueda manual): una
+     * coincidencia segura queda como propuesta y nada se sincroniza hasta que la confirmes.
      */
     suspend fun identifyNow(id: String): IdentifyResult {
         val workId = works.workIdOf(id) ?: id
-        val outcome = identifier.identify(workId, force = true)
+        val outcome = identifier.identify(workId, force = true, autoLink = false)
         accountOrNull()?.let { account -> lock.withLock { linkFromIdentityQueued(workId, db.libraryDao().get(workId)?.title.orEmpty(), account) } }
         refreshQueue()
         drainSoon()
@@ -1295,6 +1300,11 @@ class MalSync(
         }
         return IdentifyResult(outcome.status, outcome.message, candidates, outcome.alreadyLinked)
     }
+
+    /** M6-1 §3.1: la búsqueda manual de la obra está abierta (ficha): nada la vincula solo hasta [releaseManual]. */
+    suspend fun holdManual(id: String) = identifier.holdManual(works.workIdOf(id) ?: id)
+
+    suspend fun releaseManual(id: String) = identifier.releaseManual(works.workIdOf(id) ?: id)
 
     /** Totales para el botón «Revisar vinculaciones con MyAnimeList» (toda la Biblioteca, sin filtros). */
     fun observeLinkCounts(): Flow<MalLinkCounts> = kotlinx.coroutines.flow.combine(

@@ -37,9 +37,10 @@ import java.io.IOException
  *   Use Policy»): citar a MangaUpdates, espaciar las peticiones y guardar en caché. Se cumple: atribución
  *   en la ficha y el diagnóstico, una petición cada [MangaUpdatesApi.SPACING_MS] como mínimo (de una en
  *   una) y caché persistente de [CatalogPolicy.TTL_DAYS] días.
- * - AniList: sus condiciones prohíben usar la API en servicios de listas o seguimiento que compitan con
- *   el suyo salvo autorización (que se concede a quien se integra con sus cuentas). Shiori tiene
- *   biblioteca con estados, así que no se consulta AniList hasta tener esa autorización (M6).
+ * - AniList: sus condiciones (cláusula 5) prohíben usar la API, también sus datos públicos de obras, en
+ *   servicios de listas o seguimiento que compitan con el suyo; desde agosto de 2026 ya no prevén
+ *   autorizarlo a petición. Shiori tiene biblioteca con estados, así que no se consulta AniList (M6-0:
+ *   docs/m6-viabilidad-anilist.md).
  * Nunca se usan los registros de lanzamientos (traducciones, casi siempre en inglés) como prueba de que
  * haya algo en español.
  */

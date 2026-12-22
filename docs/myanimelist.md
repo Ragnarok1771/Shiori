@@ -9,7 +9,12 @@ lista de MyAnimeList.
 - **Vincular** una obra de Shiori es saber cuál es su entrada de MyAnimeList (su número). Queda en
   la tabla `mal_links` y no cambia nada en tu lista.
 - **Añadir** es crear esa entrada en tu lista de MyAnimeList (con un estado). Solo ocurre si la
-  preferencia «Añadir obras nuevas a tu lista» está encendida, o si vinculas o confirmas la obra a mano.
+  preferencia «Añadir obras nuevas a tu lista» está encendida, o si vinculas o confirmas la obra a mano
+  con «Sincronizar sola» activada (M6: desactivada, la vinculación queda pendiente en Shiori hasta «Sincronizar ahora»).
+- **Buscar a mano** («Buscar coincidencias», «Volver a buscar coincidencias») nunca vincula sola, aunque la
+  coincidencia sea segura: queda como propuesta hasta que eliges un resultado y confirmas. Mientras la búsqueda de
+  una obra está abierta, la identificación automática de fondo y la revisión no la vinculan. Solo «Vincular
+  automáticamente» vincula sola lo seguro.
 - En la ficha, una obra vinculada que aún no consta en tu lista lo indica: «vinculada (no consta aún
   en tu lista)».
 

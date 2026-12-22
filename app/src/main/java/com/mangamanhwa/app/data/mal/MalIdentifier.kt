@@ -353,10 +353,11 @@ class MalIdentifier(
     /**
      * Identifica [workId] (una obra de la Biblioteca). [force]: buscar aunque ya se buscara hace poco con los
      * mismos títulos («Volver a buscar coincidencias», la revisión de vinculaciones); tiene más consultas por
-     * intento. Una obra que ya tiene su número de MyAnimeList no se toca nunca.
+     * intento. Una obra que ya tiene su número de MyAnimeList no se toca nunca. [autoLink] = false (búsqueda manual): una
+     * coincidencia segura queda como propuesta para confirmar, sin vincular.
      */
-    suspend fun identify(workId: String, force: Boolean = false, fetchDetails: Boolean = true): Outcome =
-        identifyLocked(workId, force, fetchDetails).also { o ->
+    suspend fun identify(workId: String, force: Boolean = false, fetchDetails: Boolean = true, autoLink: Boolean = true): Outcome =
+        identifyLocked(workId, force, fetchDetails, autoLink).also { o ->
             // M4.4 §10: solo lo que de verdad se buscó (no lo guardado ni lo ya vinculado).
             if (!o.cached && !o.alreadyLinked) {
                 val ids = o.verdict?.candidates.orEmpty().take(8).joinToString(", ") { "${it.entry.id} (${it.score})" }
@@ -373,7 +374,19 @@ class MalIdentifier(
             .onFailure { if (it is CancellationException) throw it }
     }
 
-    private suspend fun identifyLocked(workId: String, force: Boolean, fetchDetails: Boolean): Outcome = gate.withLock {
+    /**
+     * M6-1 §3.1: obras cuya búsqueda manual está abierta. Mientras lo estén, ninguna identificación (al abrir la ficha, la
+     * revisión, otra fuente) vincula sola: lo seguro queda como propuesta y decide el usuario.
+     */
+    private val manualHold = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    fun holdManual(workId: String) { manualHold.merge(workId, 1, Int::plus) }
+
+    fun releaseManual(workId: String) { manualHold.computeIfPresent(workId) { _, n -> (n - 1).takeIf { it > 0 } } }
+
+    fun isHeld(workId: String): Boolean = manualHold.containsKey(workId)
+
+    private suspend fun identifyLocked(workId: String, force: Boolean, fetchDetails: Boolean, autoLink: Boolean): Outcome = gate.withLock {
         works.malRef(workId)?.let { return@withLock Outcome(IdStatus.LINKED, alreadyLinked = true, message = "Ya estaba vinculada.") }
         val gatherNotes = mutableListOf<String>()
         val g = gather(workId, fetchDetails, gatherNotes, allLinked = force) ?: return@withLock Outcome(IdStatus.ERROR, message = "No está en la Biblioteca.")
@@ -444,6 +457,12 @@ class MalIdentifier(
         val queried = run.queried.joinToString("\n")
         val rejected = previous?.rejected.orEmpty()
         val record: MalIdentifyEntity = when {
+            verdict.confidence == IdConfidence.HIGH && (!autoLink || isHeld(workId)) -> MalIdentifyEntity(
+                workId, IdStatus.TO_CONFIRM.name, verdict.best!!.entry.id, verdict.best.entry.title,
+                verdict.candidates.take(MAX_CANDIDATES).joinToString("|") { it.entry.id.toString() },
+                "Coincidencia muy probable (confírmala tú): ${verdict.reason}", finalKey, at, rejected,
+                ENGINE, queried, diagnosticBase(verdict.reason, emptyList()).encode(),
+            )
             verdict.confidence == IdConfidence.HIGH -> {
                 val entry = verdict.best!!.entry
                 val conflict = link(workId, entry, prefer = false)

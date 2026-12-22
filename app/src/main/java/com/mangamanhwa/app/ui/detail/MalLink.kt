@@ -256,7 +256,7 @@ internal fun MalLinkDialog(
                         modifier = Modifier.fillMaxWidth().testTag(MAL_RESEARCH_TAG),
                     ) { Text("Volver a buscar coincidencias") }
                     Text(
-                        "Busca con todos los títulos que Shiori conoce de la obra (también los alternativos). Si la coincidencia es segura se vincula y, con la sincronización automática, se sincroniza con tu lista según tus opciones de MyAnimeList; si hay dudas, eliges tú.",
+                        "Busca con todos los títulos que Shiori conoce de la obra (también los alternativos). Nunca vincula sola: elige la correcta de la lista y confírmala. Nada se envía a tu lista antes de confirmar.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),

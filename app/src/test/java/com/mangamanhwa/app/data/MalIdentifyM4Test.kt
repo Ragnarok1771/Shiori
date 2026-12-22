@@ -438,11 +438,14 @@ class MalIdentifyM4Test {
         titles(w, "English Title Here", "Romaji Taitoru")
         searchByQuery["Romaji Taitoru"] = page(node(550, "Romaji Taitoru"))
         val r = sync.identifyNow("r5")
-        assertEquals(IdStatus.LINKED, r.status)
+        // M6-1 §3.1: la búsqueda manual no vincula sola; la coincidencia segura queda propuesta para confirmar.
+        assertEquals(IdStatus.TO_CONFIRM, r.status)
+        assertEquals(550, r.candidates.first().entry.id)
+        assertNull(malOf(w))
+        assertEquals(550, db.malLinkDao().get(w)?.proposedMalId)
         // M4.1: los títulos en inglés o romanizados van antes que el traducido al español (MyAnimeList casi nunca lo
         // tiene); al encontrarla por el romanizado, el español ya no hace falta.
         assertEquals(listOf("English Title Here", "Romaji Taitoru"), searches.toList())
-        assertEquals(550, malOf(w))
     }
 
     @Test fun r06_existingLinksAreKept() = runBlocking {

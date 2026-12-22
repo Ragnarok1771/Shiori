@@ -61,6 +61,8 @@ abstract class MalTestBase {
     protected var onSearch: (() -> Unit)? = null
     /** Después de apuntar cada cambio enviado a la lista de MyAnimeList (método y ruta). */
     protected var onPatch: ((String) -> Unit)? = null
+    /** M6-1: al pedir la ficha de un número de MyAnimeList (para provocar cambios a mitad de una operación). */
+    protected var onDetails: ((Int) -> Unit)? = null
     protected var searchCode = 200
     protected val mdByTitle = HashMap<String, String>()
     protected val mdById = HashMap<String, String>()
@@ -119,7 +121,10 @@ abstract class MalTestBase {
                 onSearch?.invoke()
                 searchByQuery[offset?.let { "$q@$it" } ?: q] ?: """{"data":[]}"""
             }
-            Regex(".*/v2/manga/(\\d+)$").matches(path) -> byId[url.pathSegments.last().toInt()] ?: return@addInterceptor respond(request, 404, "{}")
+            Regex(".*/v2/manga/(\\d+)$").matches(path) -> {
+                onDetails?.invoke(url.pathSegments.last().toInt())
+                byId[url.pathSegments.last().toInt()] ?: return@addInterceptor respond(request, 404, "{}")
+            }
             else -> return@addInterceptor respond(request, 503)
         }
         respond(request, 200, body)

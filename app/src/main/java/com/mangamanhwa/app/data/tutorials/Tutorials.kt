@@ -920,14 +920,15 @@ object Tutorials {
         }
         topic(
             "volver-a-buscar", "Volver a buscar coincidencias", "Repetir la búsqueda de una obra",
-            revision = 2,
-            changes = "La búsqueda a mano empieza por el título internacional u original y ofrece los demás nombres conocidos para tocarlos.",
+            revision = 3,
+            changes = "«Volver a buscar coincidencias» ya no vincula sola: una coincidencia segura queda propuesta hasta que la confirmes.",
         ) {
             steps(
                 "En la ficha de la obra, toca la fila «MyAnimeList: …» y, en la ventana «Vincular con MyAnimeList», pulsa «Volver a buscar coincidencias» (aparece en las obras que aún no están vinculadas).",
-                "Mientras busca dice «Buscando coincidencias…». Al terminar: «Coincidencia encontrada y vinculada», «Varias coincidencias posibles» (elige la correcta de la lista), «Sin coincidencias», «Error de conexión» o «Servicio temporalmente no disponible».",
+                "Mientras busca dice «Buscando coincidencias…». Al terminar: «Coincidencia muy probable» o «Varias coincidencias posibles» (elige la correcta de la lista y confírmala), «Sin coincidencias», «Error de conexión» o «Servicio temporalmente no disponible».",
             )
             p("Al abrir «Vincular con MyAnimeList», el buscador ya trae el título internacional u original de la obra (no la traducción de tu Biblioteca) y, debajo, una fila con sus otros nombres conocidos (internacional, original, alias, alternativos y el de la Biblioteca): toca uno para buscarlo. Lo que escribas va primero a MyAnimeList.")
+            p("Es una búsqueda a mano: nunca vincula sola, aunque la coincidencia sea segura. La obra queda «por confirmar» y solo se vincula cuando eliges un resultado y pulsas «Vincular»; hasta entonces no se envía nada a tu lista de MyAnimeList. Mientras la ventana está abierta, la identificación automática de fondo tampoco decide por ti. Para que Shiori vincule sola lo seguro, usa «Vincular automáticamente» en el panel «MAL».")
             p("Pedirlo tú pregunta de verdad a MyAnimeList, aunque hace poco no se encontrara. Un error de conexión no es «sin coincidencias». Sin pedirlo, Shiori vuelve a mirar una obra al añadirla, al abrir su ficha, al vincular otra fuente o al sincronizar con tu cuenta: tras un error, pasada una hora; sin coincidencias, pasados 7 días (antes si la obra tiene títulos nuevos), por si aparece más adelante en MyAnimeList. Nunca se descarta para siempre.")
         }
         topic("propuestas", "Confirmar una propuesta", "«¿Es «…» en MyAnimeList?» en la ficha") {
@@ -980,7 +981,11 @@ object Tutorials {
             p("El diagnóstico de una obra termina con su historial técnico (solo en este móvil, los últimos 12 pasos): identificaciones automáticas con las candidatas evaluadas y la regla que decidió, búsquedas, vinculaciones, correcciones y rechazos, con su fecha. No guarda tu cuenta ni nada privado.")
             go(LIBRARY)
         }
-        topic("buscar-a-mano", "Buscar coincidencias a mano", "Revisar y vincular las obras pendientes desde una lista") {
+        topic(
+            "buscar-a-mano", "Buscar coincidencias a mano", "Revisar y vincular las obras pendientes desde una lista",
+            revision = 2,
+            changes = "Buscar a mano nunca vincula sin tu confirmación, y la sincronización respeta tu ajuste de sincronización automática.",
+        ) {
             p("En el panel de MyAnimeList (botón «MAL» de la Biblioteca), «Buscar coincidencias» › «Revisar pendientes» abre la lista de todas las obras de tu Biblioteca que siguen sin vincular. Cada fila tiene la portada, el título y por qué sigue pendiente:")
             steps(
                 "Coincidencia probable: hay candidatas y falta que elijas (salen primero).",
@@ -992,7 +997,8 @@ object Tutorials {
             )
             image("mal-pendientes", "Obras pendientes, cada una con su motivo (obras de ejemplo).")
             p("Toca una obra: se abre su ficha con «Vincular con MyAnimeList» ya abierto. Busca por sus títulos conocidos (internacional, original, en español o alternativos: tócalos), escribe otro texto, o elige «Número» o «Enlace» para pegar el número o el enlace de su página de MyAnimeList.")
-            p("Al tocar un resultado, nada se vincula todavía: se abre «¿Vincular con esta obra?» con su portada, títulos, capítulos y número, y «Abrir en MyAnimeList» para comprobarla. Solo «Vincular» la vincula. Entonces sale de la lista y las cifras del panel se actualizan.")
+            p("Al tocar un resultado, nada se vincula todavía: se abre «¿Vincular con esta obra?» con su portada, títulos, capítulos y número, y «Abrir en MyAnimeList» para comprobarla. Solo «Vincular» la vincula; «Cancelar» no cambia nada ni envía nada. Entonces sale de la lista y las cifras del panel se actualizan.")
+            p("Ni buscar ni «Volver a buscar coincidencias» vinculan solos: mientras revisas una obra, la identificación automática de fondo no la vincula por ti. Al confirmar, lo que pasa con tu lista depende de la sincronización automática (Ajustes › MyAnimeList): activada, se sincroniza con tus preferencias; desactivada, la vinculación se queda en Shiori hasta que sincronices a mano.")
             p("La lista usa lo que guardó la última búsqueda de cada obra: mirarla no consulta MyAnimeList. Una obra que no esté en MyAnimeList puede quedarse sin vincular para siempre: no se te vuelve a avisar ni se busca una y otra vez.")
             go(LIBRARY)
         }
@@ -1034,7 +1040,7 @@ object Tutorials {
         topic("limitaciones", "Limitaciones conocidas", "Lo que aún no hace") {
             steps(
                 "MyAnimeList no es una fuente de lectura: solo sigue y describe obras.",
-                "AniList no se consulta: sus condiciones exigen autorización para apps de listas o seguimiento. Está pendiente.",
+                "AniList no se consulta ni se puede conectar: sus condiciones no permiten usar su servicio en apps de listas o seguimiento como Shiori.",
                 "MangaUpdates solo se usa con una identidad suficiente; si hay varias obras con el mismo título, no se elige ninguna.",
             )
         }

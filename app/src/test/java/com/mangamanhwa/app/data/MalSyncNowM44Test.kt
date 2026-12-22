@@ -27,11 +27,15 @@ class MalSyncNowM44Test : MalTestBase() {
     private fun with(options: MalOptions) =
         MalSync(context, mal, db, repository, CoroutineScope(Dispatchers.Unconfined), spacingMs = 0, optionsOf = { options })
 
-    /** Una obra que la identificación vincula sola (coincidencia segura). */
+    /**
+     * Una obra que la identificación automática vincula sola (coincidencia segura), como al abrir su ficha. M6-1: «Volver
+     * a buscar coincidencias» (identifyNow) ya no vincula sola, así que aquí se usa la automática.
+     */
     private suspend fun autoLinked(s: MalSync, ref: String, id: Int, title: String): String {
         val w = add(ref, title)
         searchByQuery[title] = page(node(id, title))
-        s.identifyNow(w)
+        s.identifySoon(w)
+        kotlinx.coroutines.withTimeout(15_000) { while (malOf(w) == null) kotlinx.coroutines.delay(50) }
         assertEquals(id, malOf(w))
         return w
     }

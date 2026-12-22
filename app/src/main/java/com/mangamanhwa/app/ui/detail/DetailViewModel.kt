@@ -733,6 +733,7 @@ class DetailViewModel(
         val fallback = state.value.manga?.title.orEmpty()
         remote.update { it.copy(malSearching = true, malError = null) }
         viewModelScope.launch {
+            holdMal(true)
             val shown = state.value.manga?.let { listOf(it.title) + it.altTitles }.orEmpty()
             val chips = runCatching { sync.titleChips(mangaId, shown) }.getOrDefault(emptyList())
             remote.update { it.copy(malChips = chips) }
@@ -796,8 +797,8 @@ class DetailViewModel(
 
     /**
      * «Volver a buscar coincidencias»: busca ya en MyAnimeList con todos los títulos conocidos de la obra (aunque
-     * se buscara hace poco). Si la coincidencia es fiable queda vinculada; si hay dudas se muestran las
-     * candidatas para elegir. Nada se añade a tu lista por buscar.
+     * se buscara hace poco) y muestra las candidatas para elegir. M6-1: nunca vincula sola, ni con una
+     * coincidencia segura; nada se añade a tu lista por buscar.
      */
     fun malResearch() {
         val sync = mal ?: return
@@ -808,7 +809,7 @@ class DetailViewModel(
                     val failed = r.status.unfinished && r.status != com.mangamanhwa.app.data.mal.IdStatus.INCOMPLETE
                     val notice = when (r.status) {
                         com.mangamanhwa.app.data.mal.IdStatus.LINKED -> if (r.alreadyLinked) "La obra ya estaba vinculada." else "Coincidencia encontrada y vinculada: ${r.message}"
-                        com.mangamanhwa.app.data.mal.IdStatus.TO_CONFIRM -> "Coincidencia probable: confírmala o elige otra de la lista (${r.message})"
+                        com.mangamanhwa.app.data.mal.IdStatus.TO_CONFIRM -> "Elige la correcta de la lista y confírmala; nada se vincula sin tu confirmación. ${r.message}"
                         com.mangamanhwa.app.data.mal.IdStatus.MULTIPLE -> "Varias coincidencias posibles: elige la correcta de la lista (${r.message})"
                         com.mangamanhwa.app.data.mal.IdStatus.NOT_FOUND -> "Sin coincidencias con ningún título conocido. ${r.message} Puede que aún no esté en MyAnimeList: se volverá a mirar más adelante. También puedes buscar a mano por título, número o enlace."
                         com.mangamanhwa.app.data.mal.IdStatus.INCOMPLETE -> "${r.message} Vuelve a tocar «Volver a buscar coincidencias» para seguir."
@@ -1440,7 +1441,26 @@ class DetailViewModel(
         }
     }
 
-    fun malDismiss() = remote.update { it.copy(malResults = null, malError = null, malSearching = false, malNotice = null) }
+    fun malDismiss() {
+        remote.update { it.copy(malResults = null, malError = null, malSearching = false, malNotice = null) }
+        viewModelScope.launch { holdMal(false) }
+    }
+
+    /** M6-1 §3.1: con la búsqueda manual abierta, ninguna identificación automática vincula esta obra por ti. */
+    private var malHeld = false
+
+    private suspend fun holdMal(on: Boolean) {
+        val sync = mal ?: return
+        if (malHeld == on) return
+        malHeld = on
+        runCatching { if (on) sync.holdManual(mangaId) else sync.releaseManual(mangaId) }
+    }
+
+    override fun onCleared() {
+        // viewModelScope ya está cancelado: la retención se suelta fuera de él (es solo memoria).
+        if (malHeld) mal?.let { sync -> kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { runCatching { sync.releaseManual(mangaId) } } }
+        super.onCleared()
+    }
 
     fun setStatus(status: ReadingStatus) {
         val manga = state.value.manga ?: return
