@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.mangamanhwa.app.data.mal.LinkCheckState
 import com.mangamanhwa.app.data.mal.LinkReviewState
 import com.mangamanhwa.app.data.mal.MalLinkCounts
@@ -77,15 +78,16 @@ class MalScreensM44Test {
     @Test fun panelWithMoreDetails() {
         compose.setContent { MangaTheme { MalReviewButton(Fake(checked, counts)) {} } }
         compose.onNodeWithTag(MAL_REVIEW_BUTTON_TAG).performClick()
-        compose.onNodeWithText("▸ Más detalles").performClick()
-        compose.onNodeWithText("Pendientes de sincronizar: 2", substring = true).assertExists()
+        // M5.1 §4.4: la captura es el panel compacto (desplegables cerrados); la sincronización sigue a mano, plegada.
         shot("mal-panel", compose.onAllNodes(isDialog()).onLast())
+        compose.onNodeWithText("▸ Sincronización y diagnóstico").performScrollTo().performClick()
+        compose.onNodeWithText("Pendientes de sincronizar: 2", substring = true).assertExists()
     }
 
     @Test fun linkCheckResults() {
         compose.setContent { MangaTheme { MalReviewButton(Fake(checked, counts)) {} } }
         compose.onNodeWithTag(MAL_REVIEW_BUTTON_TAG).performClick()
-        compose.onNodeWithText("Ver la comprobación (2 para revisar)").performClick()
+        compose.onNodeWithText("Ver la comprobación (2 para revisar)").performScrollTo().performClick()
         compose.onNodeWithText("Academia Kirin", substring = true).assertExists()
         shot("mal-comprobacion", compose.onAllNodes(isDialog()).onLast())
     }

@@ -1321,6 +1321,35 @@ class MalSync(
         .combine(_linkCheck) { c, check -> c.copy(needsReview = check.suspects.size, checked = check.done > 0) }
 
     /**
+     * M5.1 §4.2: las obras de la Biblioteca sin vincular, con el motivo por el que siguen así (lo que guardó la última
+     * identificación de cada una; no consulta nada). Las que esperan que elijas, primero; luego por título.
+     */
+    fun observePending(): Flow<List<PendingWork>> = kotlinx.coroutines.flow.combine(
+        db.libraryDao().observeAll(),
+        db.workDao().observeMalStatuses(),
+        dao.observeAll(),
+        db.malIdentifyDao().observeAll(),
+    ) { library, malRefs, links, identified ->
+        val withMal = malRefs.mapTo(HashSet()) { it.workId }
+        val account = client.knownAccountId
+        val mine = links.filter { it.account == account }.associateBy { it.mangaId }
+        val byWork = identified.associateBy { it.workId }
+        library.asSequence()
+            .filter { com.mangamanhwa.app.data.works.WorkIds.isWork(it.mangaId) && !effectivelyLinked(it.mangaId, withMal, mine) }
+            .map { entry ->
+                val id = byWork[entry.mangaId]
+                val state = when {
+                    (mine[entry.mangaId]?.proposedMalId ?: 0) > 0 -> PendingState.PROBABLE
+                    id == null -> PendingState.UNREVIEWED
+                    else -> PendingState.of(id.statusOf)
+                }
+                PendingWork(entry.mangaId, entry.title, entry.coverUrl, state, id?.reason.orEmpty().takeIf { state != PendingState.UNREVIEWED }.orEmpty())
+            }
+            .sortedWith(compareBy<PendingWork>({ it.state != PendingState.PROBABLE }, { it.title.lowercase() }))
+            .toList()
+    }
+
+    /**
      * M4.2 §1.6: el único criterio de «vinculada» (botón de Biblioteca, revisión, diagnóstico global): la obra tiene
      * su número de MyAnimeList como referencia, o el vínculo de la cuenta conectada lo tiene.
      */
@@ -2030,6 +2059,31 @@ data class MalLinkCounts(
 )
 
 data class ReviewItem(val workId: String, val title: String, val detail: String)
+
+/** M5.1 §4.2: por qué una obra de la Biblioteca sigue sin vincular. */
+enum class PendingState(val label: String) {
+    PROBABLE("Coincidencia probable"),
+    NOT_FOUND("Sin coincidencias"),
+    INSUFFICIENT("Información insuficiente"),
+    INCOMPLETE("Búsqueda incompleta"),
+    CONFLICT("Conflicto de vinculación"),
+    UNREVIEWED("Pendiente de revisión"),
+    ;
+
+    companion object {
+        fun of(status: IdStatus): PendingState = when {
+            status.needsChoice -> PROBABLE
+            status == IdStatus.NOT_FOUND -> NOT_FOUND
+            status == IdStatus.INSUFFICIENT -> INSUFFICIENT
+            status == IdStatus.CONFLICT -> CONFLICT
+            status.unfinished -> INCOMPLETE
+            else -> UNREVIEWED // LINKED sin vínculo efectivo (se retiró): hay que revisarla otra vez
+        }
+    }
+}
+
+/** M5.1 §4.2: una obra pendiente en «Buscar coincidencias». [reason]: lo que dijo su última búsqueda (puede estar vacío). */
+data class PendingWork(val workId: String, val title: String, val coverUrl: String?, val state: PendingState, val reason: String)
 
 /** Cómo va «Revisar vinculaciones con MyAnimeList». */
 data class LinkReviewState(

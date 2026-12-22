@@ -28,6 +28,8 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,6 +69,8 @@ interface MalReviewSource {
     fun cancelCheck() {}
     /** M5 §3.2: con la sincronización automática, lo que se vincula se sincroniza (con tus preferencias). */
     val autoSync: Boolean get() = false
+    /** M5.1 §4.2: las obras sin vincular, con su motivo (para «Buscar coincidencias»). */
+    val pending: Flow<List<com.mangamanhwa.app.data.mal.PendingWork>> get() = kotlinx.coroutines.flow.flowOf(emptyList())
 }
 
 private val IDLE_CHECK = kotlinx.coroutines.flow.MutableStateFlow(com.mangamanhwa.app.data.mal.LinkCheckState())
@@ -85,6 +89,7 @@ fun MalSync.reviewSource(): MalReviewSource = object : MalReviewSource {
     override fun startCheck() = startLinkCheck()
     override fun cancelCheck() = cancelLinkCheck()
     override val autoSync get() = this@reviewSource.autoSync
+    override val pending = observePending()
 }
 
 const val MAL_REVIEW_CARD_TAG = "mal-review-card"
@@ -95,13 +100,20 @@ const val MAL_REVIEW_LIST_TAG = "mal-revision-lista"
 const val MAL_REVIEW_START_TAG = "mal-review-start"
 const val MAL_CHECK_START_TAG = "mal-check-start"
 const val MAL_REVIEW_SYNC_NOTE_TAG = "mal-review-sync-note"
+const val MAL_PENDING_OPEN_TAG = "mal-pending-open"
+const val MAL_PENDING_LIST_TAG = "mal-pending-list"
 
 /**
  * M4.2 §3: botón compacto de MyAnimeList arriba a la derecha de la barra de «Biblioteca» (antes, M4.1, junto a la búsqueda; sustituye a la tarjeta grande
  * de M4). Solo existe con una cuenta conectada; la insignia dice cuántas obras esperan que elijas. Abre el panel.
  */
 @Composable
-internal fun MalReviewButton(source: MalReviewSource, onOpenManga: (String) -> Unit) {
+internal fun MalReviewButton(
+    source: MalReviewSource,
+    /** M5.1 §4.2: abrir una obra pendiente con su búsqueda manual de MyAnimeList ya abierta. */
+    onSearchManga: (String) -> Unit = {},
+    onOpenManga: (String) -> Unit,
+) {
     val connected by source.connected.collectAsStateWithLifecycle(false)
     if (!connected) return
     val counts by source.counts.collectAsStateWithLifecycle(MalLinkCounts())
@@ -126,102 +138,124 @@ internal fun MalReviewButton(source: MalReviewSource, onOpenManga: (String) -> U
             modifier = Modifier.size(48.dp).testTag(MAL_REVIEW_BUTTON_TAG).semantics { contentDescription = label },
         ) { Text("MAL", style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
     }
-    if (panel) MalReviewPanel(source, counts, review, onOpenManga, onDismiss = { panel = false })
+    if (panel) MalReviewPanel(source, counts, review, onOpenManga, onSearchManga, onDismiss = { panel = false })
 }
 
-/** El panel del botón: cifras de toda la Biblioteca, la última revisión, empezar/detener, resultados y diagnóstico. */
+/**
+ * M5.1 §4: el panel del botón: las cifras de toda la Biblioteca y tres operaciones, cada una con su nombre y número,
+ * un desplegable cerrado que dice qué hace y su botón debajo, con su propio avance y resultado. Lo demás (sincronización
+ * y diagnóstico) va plegado al final.
+ */
 @Composable
 private fun MalReviewPanel(
     source: MalReviewSource,
     counts: MalLinkCounts,
     review: LinkReviewState,
     onOpenManga: (String) -> Unit,
+    onSearchManga: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var showSummary by remember { mutableStateOf(false) }
     var showCheck by remember { mutableStateOf(false) }
+    var showPending by remember { mutableStateOf(false) }
     var diagnosis by remember { mutableStateOf<String?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val check by source.check.collectAsStateWithLifecycle()
+    val small = MaterialTheme.typography.bodySmall
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag(MAL_REVIEW_CARD_TAG),
         title = { Text("MyAnimeList") },
         text = {
-            // Con las dos operaciones (M5 §3.1) no cabe en un móvil pequeño: se desplaza en vez de cortar los últimos botones.
-            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("${counts.total} obras en la Biblioteca · ${counts.linked} vinculadas · ${counts.unlinked} sin vincular" +
-                    if (counts.toConfirm > 0) " · ${counts.toConfirm} por elegir" else "")
-                // M4.4 §9: el resto, plegado (un solo resumen arriba).
-                var details by remember { mutableStateOf(false) }
-                TextButton(onClick = { details = !details }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (details) "▾ Menos detalles" else "▸ Más detalles")
-                }
-                if (details) Text(countsDetailText(counts, System.currentTimeMillis()), style = MaterialTheme.typography.bodySmall)
-                // M5 §3.1: dos operaciones distintas, cada una con su grupo de obras y su recuento.
-                androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                Text("Buscar coincidencias (${counts.unlinked} ${if (counts.unlinked == 1) "pendiente" else "pendientes"})", style = MaterialTheme.typography.titleSmall)
+            // En un móvil normal caben las tres; con letra grande, se desplaza en vez de cortar.
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "Busca obras de la Biblioteca que todavía no tienen una vinculación con MyAnimeList.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "${counts.total} obras · ${counts.linked} vinculadas · ${counts.unlinked} pendientes" +
+                        if (counts.toConfirm > 0) " · ${counts.toConfirm} por elegir" else "",
+                    style = MaterialTheme.typography.bodyMedium,
                 )
-                // M4.3 §13: un solo resumen (el de la última revisión, con su fecha): antes salía otra vez debajo.
-                if (review.running) {
-                    Column(Modifier.testTag(MAL_REVIEW_PROGRESS_TAG)) {
-                        Text(
-                            reviewProgressText(review) + (review.current?.let { " · $it" } ?: ""),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        val (done, total) = if (review.round > 1) review.roundDone to review.roundTotal else review.done to review.total
-                        if (total > 0) {
-                            LinearProgressIndicator(progress = { done / total.toFloat() }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+
+                // 1. Vincular automáticamente.
+                Operation(
+                    title = "Vincular automáticamente (${counts.unlinked})",
+                    details = "Busca y vincula las obras pendientes que pueda identificar con seguridad.\n\n" +
+                        "Prueba todos los títulos de cada obra (principal, alternativos, originales, internacionales y los de " +
+                        "otras fuentes vinculadas) junto con autores, formato y país. Las coincidencias seguras se vinculan; las " +
+                        "dudosas quedan por elegir en «Ver resultados». Respeta tus vinculaciones manuales y lo que rechazaste.\n\n" +
+                        reviewSyncNote(source.autoSync),
+                    detailsTag = MAL_REVIEW_SYNC_NOTE_TAG,
+                ) {
+                    if (review.running) {
+                        Column(Modifier.testTag(MAL_REVIEW_PROGRESS_TAG)) {
+                            Text(reviewProgressText(review) + (review.current?.let { " · $it" } ?: ""), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val (done, total) = if (review.round > 1) review.roundDone to review.roundTotal else review.done to review.total
+                            if (total > 0) LinearProgressIndicator(progress = { done / total.toFloat() }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                            review.waitUntil?.let { at ->
+                                Text("MyAnimeList pide esperar: sigue sola a las ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at))}.", style = small, color = muted)
+                            }
                         }
-                        review.waitUntil?.let { at ->
+                    } else {
+                        source.lastReview()?.let { (at, line) ->
                             Text(
-                                "MyAnimeList pide esperar: sigue sola a las ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at))}.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                "Última vez (${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(at))}): $line",
+                                style = small, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
-                } else {
-                    source.lastReview()?.let { (at, line) ->
-                        Text(
-                            "Última búsqueda de coincidencias (${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(at))}): $line",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    when {
+                        review.running -> OpButton("Detener", onClick = source::cancel)
+                        review.canResume -> {
+                            OpButton("Reanudar (faltan ${review.total - review.done})", onClick = { source.resume() })
+                            TextButton(onClick = { source.dismiss(); source.start() }, modifier = Modifier.fillMaxWidth().testTag(MAL_REVIEW_START_TAG)) { Text("Empezar de nuevo") }
+                        }
+                        else -> OpButton(
+                            "Vincular automáticamente",
+                            enabled = counts.unlinked > 0,
+                            tag = MAL_REVIEW_START_TAG,
+                            onClick = { source.dismiss(); source.start() },
                         )
                     }
-                }
-                Text(
-                    reviewSyncNote(source.autoSync),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag(MAL_REVIEW_SYNC_NOTE_TAG),
-                )
-                when {
-                    review.running -> FilledTonalButton(onClick = source::cancel, modifier = Modifier.fillMaxWidth()) { Text("Detener la búsqueda") }
-                    review.canResume -> {
-                        FilledTonalButton(onClick = { source.resume() }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Reanudar (faltan ${review.total - review.done})")
-                        }
-                        TextButton(onClick = { source.dismiss(); source.start() }, modifier = Modifier.fillMaxWidth().testTag(MAL_REVIEW_START_TAG)) { Text("Empezar de nuevo") }
+                    if (review.finished || review.running) {
+                        TextButton(onClick = { showSummary = true }, modifier = Modifier.fillMaxWidth()) { Text("Ver resultados") }
                     }
-                    else -> FilledTonalButton(
-                        onClick = { source.dismiss(); source.start() },
-                        enabled = counts.unlinked > 0 || review.finished,
-                        modifier = Modifier.fillMaxWidth().testTag(MAL_REVIEW_START_TAG),
-                    ) { Text(if (review.finished) "Buscar coincidencias de nuevo" else "Buscar coincidencias") }
                 }
-                if (review.finished || review.running) {
-                    TextButton(onClick = { showSummary = true }, modifier = Modifier.fillMaxWidth()) { Text("Ver resultados de la búsqueda") }
+
+                // 2. Buscar coincidencias (a mano, desde un solo sitio).
+                Operation(
+                    title = "Buscar coincidencias (${counts.unlinked})",
+                    details = "Revisa y vincula manualmente las obras pendientes.\n\n" +
+                        "Abre la lista de las obras sin vincular con el motivo de cada una. Al tocar una, se abre su búsqueda: por " +
+                        "sus títulos conocidos, un texto tuyo, el número o el enlace de MyAnimeList. Antes de vincular ves la obra " +
+                        "elegida, puedes abrirla en MyAnimeList y confirmas. Una obra que no esté en MyAnimeList puede quedarse sin vincular.",
+                ) {
+                    OpButton("Revisar pendientes", enabled = counts.unlinked > 0, tag = MAL_PENDING_OPEN_TAG, onClick = { showPending = true })
                 }
-                LinkCheckBlock(source, counts.linked, onShow = { showCheck = true })
-                TextButton(
-                    onClick = { scope.launch { diagnosis = source.globalDiagnosis() } },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Diagnóstico para copiar") }
+
+                // 3. Comprobar vinculaciones (preventiva).
+                Operation(
+                    title = "Comprobar vinculaciones (${counts.linked})",
+                    details = "Detecta posibles errores en las obras que ya están vinculadas.\n\n" +
+                        "Compara formato, autores, país, títulos, novelas frente a adaptaciones, secuelas y precuelas, números repetidos " +
+                        "y datos que quedaron de vinculaciones anteriores. Nunca cambia una vinculación, no quita obras y no envía nada " +
+                        "a tu lista de MyAnimeList: cualquier corrección la decides tú desde la ficha.",
+                ) {
+                    if (check.running) {
+                        Text(checkSummaryText(check) + (check.current?.let { " · $it" } ?: ""), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (check.total > 0) LinearProgressIndicator(progress = { check.done / check.total.toFloat() }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                        OpButton("Detener", onClick = source::cancelCheck)
+                    } else {
+                        if (check.done > 0) Text(checkSummaryText(check), style = small, color = muted)
+                        OpButton("Comprobar vinculaciones", enabled = counts.linked > 0, tag = MAL_CHECK_START_TAG, onClick = { source.startCheck() })
+                    }
+                    if (check.done > 0) TextButton(onClick = { showCheck = true }, modifier = Modifier.fillMaxWidth()) { Text("Ver la comprobación (${check.suspects.size} para revisar)") }
+                }
+
+                androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                Fold("Sincronización y diagnóstico") {
+                    Text(countsDetailText(counts, System.currentTimeMillis()), style = small, color = muted)
+                    TextButton(onClick = { scope.launch { diagnosis = source.globalDiagnosis() } }, modifier = Modifier.fillMaxWidth()) { Text("Diagnóstico para copiar") }
+                }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
@@ -229,15 +263,17 @@ private fun MalReviewPanel(
     if (showSummary) {
         MalReviewSummary(review, source.autoSync, onOpen = { showSummary = false; onDismiss(); onOpenManga(it) }, onDismiss = { showSummary = false })
     }
+    if (showPending) {
+        PendingDialog(source, onSearch = { id -> showPending = false; onDismiss(); onSearchManga(id) }, onDismiss = { showPending = false })
+    }
     diagnosis?.let { text ->
         com.mangamanhwa.app.ui.detail.DiagnosisDialog(text, onDismiss = { diagnosis = null }, title = "Diagnóstico de MyAnimeList")
     }
     if (showCheck) {
-        val check by source.check.collectAsStateWithLifecycle()
         val open = remember { mutableStateListOf("Para revisar") }
         AlertDialog(
             onDismissRequest = { showCheck = false },
-            title = { Text("Comprobación de vinculaciones existentes") },
+            title = { Text("Comprobación de vinculaciones") },
             text = {
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     item { Text(checkSummaryText(check)) }
@@ -249,31 +285,96 @@ private fun MalReviewPanel(
     }
 }
 
-/** M4.4 §6: empezar, detener y ver la comprobación de las vinculaciones que ya existen. */
+/** Una operación del panel: su nombre con el número, «Más detalles» (cerrado al abrir) y debajo su avance y botones. */
 @Composable
-private fun LinkCheckBlock(source: MalReviewSource, linked: Int, onShow: () -> Unit) {
-    val check by source.check.collectAsStateWithLifecycle()
+private fun Operation(title: String, details: String, detailsTag: String? = null, content: @Composable () -> Unit) {
     androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 4.dp))
-    Text("Comprobar vinculaciones existentes ($linked ${if (linked == 1) "vinculada" else "vinculadas"})", style = MaterialTheme.typography.titleSmall)
-    Text(
-        "Analiza posibles vinculaciones incorrectas entre las obras que ya tienen un identificador de MyAnimeList: formato, país, autores, " +
-            "títulos, secuelas o el mismo número en dos obras. Revisa todas las vinculadas, sin mirar los filtros de la Biblioteca. " +
-            "Nunca cambia una vinculación ni envía nada a tu lista de MyAnimeList.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    if (check.running) {
-        Text(checkSummaryText(check) + (check.current?.let { " · $it" } ?: ""), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (check.total > 0) LinearProgressIndicator(progress = { check.done / check.total.toFloat() }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
-        FilledTonalButton(onClick = source::cancelCheck, modifier = Modifier.fillMaxWidth()) { Text("Detener la comprobación") }
-    } else {
-        if (check.done > 0) Text(checkSummaryText(check), style = MaterialTheme.typography.bodySmall)
-        FilledTonalButton(onClick = { source.startCheck() }, enabled = linked > 0, modifier = Modifier.fillMaxWidth().testTag(MAL_CHECK_START_TAG)) {
-            Text(if (check.finished || check.cancelled) "Comprobar de nuevo las vinculaciones" else "Comprobar vinculaciones existentes")
-        }
+    Text(title, style = MaterialTheme.typography.titleSmall)
+    Fold("Más detalles") {
+        Text(
+            details,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = if (detailsTag != null) Modifier.testTag(detailsTag) else Modifier,
+        )
     }
-    if (check.done > 0) TextButton(onClick = onShow, modifier = Modifier.fillMaxWidth()) { Text("Ver la comprobación (${check.suspects.size} para revisar)") }
+    content()
 }
+
+/** Desplegable compacto: «▸ título» cerrado; al tocarlo, «▾ título» y su contenido. */
+@Composable
+private fun Fold(title: String, content: @Composable () -> Unit) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 40.dp).clickable { open = !open }
+            .semantics { contentDescription = "$title. " + if (open) "Abierto: toca para cerrar" else "Cerrado: toca para abrir" },
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Text(
+            (if (open) "▾ " else "▸ ") + title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+    if (open) content()
+}
+
+@Composable
+private fun OpButton(label: String, enabled: Boolean = true, tag: String? = null, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().let { if (tag != null) it.testTag(tag) else it },
+    ) { Text(label) }
+}
+
+/**
+ * M5.1 §4.2: «Revisar pendientes»: todas las obras sin vincular, con portada, título y por qué siguen así. Tocar una abre
+ * su ficha con la búsqueda manual de MyAnimeList (la misma de la ficha: título, número o enlace, con confirmación).
+ */
+@Composable
+private fun PendingDialog(source: MalReviewSource, onSearch: (String) -> Unit, onDismiss: () -> Unit) {
+    val rows by source.pending.collectAsStateWithLifecycle(emptyList())
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Obras pendientes (${rows.size})") },
+        text = {
+            if (rows.isEmpty()) {
+                Text("No queda ninguna obra sin vincular.")
+            } else {
+                LazyColumn(Modifier.heightIn(max = 440.dp).testTag(MAL_PENDING_LIST_TAG), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    items(rows, key = { it.workId }) { row ->
+                        val why = listOf(row.state.label, row.reason).filter { it.isNotBlank() }.joinToString(" · ")
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onSearch(row.workId) }.padding(vertical = 4.dp)
+                                .semantics(mergeDescendants = true) { contentDescription = "${row.title}. $why. Toca para buscarla en MyAnimeList" },
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            coil3.compose.AsyncImage(
+                                model = row.coverUrl,
+                                contentDescription = null,
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                modifier = Modifier.size(36.dp, 52.dp).clip(RoundedCornerShape(6.dp)),
+                            )
+                            Spacer(Modifier.size(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(row.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                            androidx.compose.material3.Icon(
+                                androidx.compose.material.icons.Icons.Outlined.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
+    )
+}
+
 
 /** M4.4 §9: lo que no cabe en el resumen: sincronización, lista remota y vinculaciones para revisar. */
 internal fun countsDetailText(c: MalLinkCounts, now: Long): String = buildString {
@@ -287,7 +388,7 @@ internal fun countsDetailText(c: MalLinkCounts, now: Long): String = buildString
         else -> "${c.inRemoteList} de ${c.linked}"
     }
     appendLine("Vinculadas en tu lista de MyAnimeList: $remote")
-    append("Vinculaciones para revisar: " + if (c.checked) "${c.needsReview}" else "sin comprobar (usa «Comprobar vinculaciones existentes»)")
+    append("Vinculaciones para revisar: " + if (c.checked) "${c.needsReview}" else "sin comprobar (usa «Comprobar vinculaciones»)")
 }
 
 internal fun checkSummaryText(c: com.mangamanhwa.app.data.mal.LinkCheckState): String = buildString {

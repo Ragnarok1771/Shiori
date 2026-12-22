@@ -1,6 +1,15 @@
 package com.mangamanhwa.app.ui.library
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performScrollToNode
+import com.mangamanhwa.app.data.mal.PendingState
+import com.mangamanhwa.app.data.mal.PendingWork
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -19,9 +28,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * M5 §3.1–3.2: el panel de MyAnimeList separa «Buscar coincidencias» (obras sin vincular) de «Comprobar vinculaciones
- * existentes» (las vinculadas), cada una con su recuento calculado al momento, su botón y su avance; y el texto de la
- * búsqueda dice qué pasa con tu lista según la sincronización automática. Fuente simulada, sin cuenta real.
+ * M5.1 §4: el panel de MyAnimeList tiene tres operaciones independientes: «Vincular automáticamente» y «Buscar
+ * coincidencias» (las pendientes) y «Comprobar vinculaciones» (las vinculadas), cada una con su número calculado al
+ * momento, «Más detalles» cerrado, su botón debajo y su propio avance. Fuente simulada, sin cuenta real.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -33,6 +42,7 @@ class MalPanelM5Test {
         override val counts = MutableStateFlow(MalLinkCounts(total = 157, linked = 147, unlinked = 10))
         override val state = MutableStateFlow(LinkReviewState())
         override val check = MutableStateFlow(LinkCheckState())
+        override val pending = MutableStateFlow(emptyList<PendingWork>())
         override val autoSync = auto
         var started = 0
         var checks = 0
@@ -42,23 +52,36 @@ class MalPanelM5Test {
         override fun startCheck(): Boolean { checks++; check.value = LinkCheckState(running = true, total = 147); return true }
     }
 
-    private fun open(fake: Fake) {
-        compose.setContent { MangaTheme { MalReviewButton(fake) {} } }
+    private fun open(fake: Fake, onSearch: (String) -> Unit = {}) {
+        compose.setContent { MangaTheme { MalReviewButton(fake, onSearchManga = onSearch) {} } }
         compose.onNodeWithTag(MAL_REVIEW_BUTTON_TAG).performClick()
     }
 
+    /** Pruebas 8, 9 y 13: tres operaciones, recuentos al momento y cada botón lanza solo la suya. */
     @Test fun eachButtonRunsItsOwnOperationWithLiveCounts() {
         val fake = Fake()
         open(fake)
-        compose.onNodeWithText("Buscar coincidencias (10 pendientes)").assertExists()
-        compose.onNodeWithText("Busca obras de la Biblioteca que todavía no tienen una vinculación con MyAnimeList.").assertExists()
-        compose.onNodeWithText("Comprobar vinculaciones existentes (147 vinculadas)").performScrollTo().assertExists()
-        compose.onNodeWithText("Analiza posibles vinculaciones incorrectas", substring = true).assertExists()
+        compose.onNodeWithText("157 obras · 147 vinculadas · 10 pendientes").assertExists()
+        compose.onNodeWithText("Vincular automáticamente (10)").assertExists()
+        compose.onNodeWithText("Buscar coincidencias (10)").assertExists()
+        compose.onNodeWithText("Comprobar vinculaciones (147)").performScrollTo().assertExists()
+        // Los detalles empiezan cerrados (tres «Más detalles» y el plegable de sincronización).
+        compose.onAllNodesWithText("▸ Más detalles").assertCountEquals(3)
+        compose.onAllNodesWithText("Busca y vincula las obras pendientes", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("▸ Más detalles")[0].performClick()
+        compose.onNodeWithText("Busca y vincula las obras pendientes que pueda identificar con seguridad.", substring = true).assertExists()
+        compose.onAllNodesWithText("▸ Más detalles")[0].performScrollTo().performClick() // ahora el 1º cerrado es el de «Buscar coincidencias»
+        compose.onNodeWithText("Revisa y vincula manualmente las obras pendientes.", substring = true).assertExists()
+        compose.onAllNodesWithText("▸ Más detalles")[0].performScrollTo().performClick()
+        compose.onNodeWithText("Detecta posibles errores en las obras que ya están vinculadas.", substring = true).assertExists()
+        compose.onNodeWithText("Nunca cambia una vinculación", substring = true).assertExists()
 
         // Los números salen de los recuentos actuales.
         fake.counts.value = MalLinkCounts(total = 158, linked = 150, unlinked = 8)
-        compose.onNodeWithText("Buscar coincidencias (8 pendientes)").assertExists()
-        compose.onNodeWithText("Comprobar vinculaciones existentes (150 vinculadas)").assertExists()
+        compose.onNodeWithText("158 obras · 150 vinculadas · 8 pendientes").performScrollTo().assertExists()
+        compose.onNodeWithText("Vincular automáticamente (8)").assertExists()
+        compose.onNodeWithText("Buscar coincidencias (8)").assertExists()
+        compose.onNodeWithText("Comprobar vinculaciones (150)").assertExists()
 
         compose.onNodeWithTag(MAL_CHECK_START_TAG).performScrollTo().performClick()
         assertEquals("la comprobación no lanza la búsqueda", 0, fake.started)
@@ -66,13 +89,14 @@ class MalPanelM5Test {
         fake.check.value = LinkCheckState(running = true, total = 150, done = 40, current = "Obra de prueba")
         compose.onNodeWithText("Vinculaciones existentes: 40 de 150 comprobadas · Obra de prueba").assertExists()
 
+        // Con la comprobación en marcha, la vinculación automática sigue disponible (y viceversa): son independientes.
         compose.onNodeWithTag(MAL_REVIEW_START_TAG).performScrollTo().performClick()
         assertEquals(1, fake.started)
         assertEquals("la búsqueda no lanza otra comprobación", 1, fake.checks)
         fake.state.value = LinkReviewState(running = true, total = 8, done = 3, current = "Otra obra")
-        compose.onNodeWithText("Buscando coincidencias en las obras sin vincular: 3 de 8 · Otra obra").assertExists()
+        compose.onNodeWithText("Buscando coincidencias en las obras sin vincular: 3 de 8 · Otra obra").performScrollTo().assertExists()
+        compose.onNodeWithTag(MAL_PENDING_OPEN_TAG).performScrollTo().assertIsEnabled()
 
-        // Al terminar, cada una dice qué grupo revisó, cuántas procesó y cuántas necesitan que intervengas.
         fake.check.value = LinkCheckState(total = 150, done = 150, finished = true, suspects = listOf(
             com.mangamanhwa.app.data.mal.ReviewItem("w:1", "Obra dudosa", "El formato no coincide"),
         ))
@@ -84,9 +108,74 @@ class MalPanelM5Test {
         val fake = Fake()
         fake.counts.value = MalLinkCounts(total = 5, linked = 5, unlinked = 0)
         open(fake)
-        compose.onNodeWithText("Buscar coincidencias (0 pendientes)").assertExists()
-        compose.onNodeWithTag(MAL_REVIEW_START_TAG).performScrollTo().performClick()
+        compose.onNodeWithText("Vincular automáticamente (0)").assertExists()
+        compose.onNodeWithTag(MAL_REVIEW_START_TAG).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag(MAL_PENDING_OPEN_TAG).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag(MAL_REVIEW_START_TAG).performClick()
         assertEquals(0, fake.started)
+    }
+
+    /** Prueba 11: «Revisar pendientes» lista todas las obras sin vincular con su motivo y abre la búsqueda manual de la elegida. */
+    @Test fun pendingListShowsEveryReasonAndOpensTheManualSearch() {
+        val fake = Fake()
+        fake.counts.value = MalLinkCounts(total = 12, linked = 6, unlinked = 6)
+        fake.pending.value = listOf(
+            PendingWork("w:1", "Academia Kirin", null, PendingState.PROBABLE, "Hay 2 obras con el mismo título"),
+            PendingWork("w:2", "Crónicas del Valle Gris", null, PendingState.NOT_FOUND, ""),
+            PendingWork("w:3", "La Espada sin Nombre", null, PendingState.INSUFFICIENT, "Solo se conocen títulos en español"),
+            PendingWork("w:4", "Jardín de Medianoche", null, PendingState.INCOMPLETE, ""),
+            PendingWork("w:5", "Torre del Alba", null, PendingState.CONFLICT, ""),
+            PendingWork("w:6", "Río de Ceniza", null, PendingState.UNREVIEWED, ""),
+        )
+        var searched: String? = null
+        open(fake) { searched = it }
+        compose.onNodeWithTag(MAL_PENDING_OPEN_TAG).performScrollTo().performClick()
+        compose.onNodeWithText("Obras pendientes (6)").assertExists()
+        listOf(
+            "Coincidencia probable · Hay 2 obras con el mismo título", "Sin coincidencias", "Información insuficiente · Solo se conocen títulos en español",
+            "Búsqueda incompleta", "Conflicto de vinculación", "Pendiente de revisión",
+        ).forEach { why ->
+            compose.onNodeWithTag(MAL_PENDING_LIST_TAG).performScrollToNode(hasText(why))
+            compose.onNodeWithText(why).assertExists()
+        }
+        // Al vincularse una, desaparece de la lista (los datos son los de la Biblioteca, al momento).
+        fake.pending.value = fake.pending.value.drop(1)
+        compose.onNodeWithText("Obras pendientes (5)").assertExists()
+        compose.onNodeWithTag(MAL_PENDING_LIST_TAG).performScrollToNode(hasText("Torre del Alba"))
+        compose.onNodeWithText("Torre del Alba").performClick()
+        assertEquals("w:5", searched)
+        compose.onAllNodesWithTag(MAL_REVIEW_CARD_TAG).assertCountEquals(0)
+    }
+
+    /** Los seis motivos salen del estado guardado por el motor (sin estados nuevos que lo dupliquen). */
+    @Test fun everyEngineStatusMapsToOneReason() {
+        val map = com.mangamanhwa.app.data.mal.IdStatus.entries.associateWith { PendingState.of(it) }
+        assertEquals(PendingState.PROBABLE, map[com.mangamanhwa.app.data.mal.IdStatus.TO_CONFIRM])
+        assertEquals(PendingState.PROBABLE, map[com.mangamanhwa.app.data.mal.IdStatus.MULTIPLE])
+        assertEquals(PendingState.NOT_FOUND, map[com.mangamanhwa.app.data.mal.IdStatus.NOT_FOUND])
+        assertEquals(PendingState.INSUFFICIENT, map[com.mangamanhwa.app.data.mal.IdStatus.INSUFFICIENT])
+        assertEquals(PendingState.CONFLICT, map[com.mangamanhwa.app.data.mal.IdStatus.CONFLICT])
+        listOf("INCOMPLETE", "CONNECTION", "RATE_LIMITED", "ERROR").forEach {
+            assertEquals(it, PendingState.INCOMPLETE, map[com.mangamanhwa.app.data.mal.IdStatus.valueOf(it)])
+        }
+        assertEquals(PendingState.UNREVIEWED, map[com.mangamanhwa.app.data.mal.IdStatus.LINKED])
+    }
+
+    /** Prueba 11: elegir una obra en la búsqueda manual no vincula nada hasta confirmar, con la obra a la vista y su página de MyAnimeList. */
+    @Test fun manualPickNeedsAnExplicitConfirmation() {
+        var linked = 0
+        var cancelled = 0
+        val entry = com.mangamanhwa.app.data.mal.MalEntry(9301, "Paper Forest", listOf("Bosque de Papel"), null, 40)
+        compose.setContent { MangaTheme { com.mangamanhwa.app.ui.detail.MalRelinkDialog(null, entry, onConfirm = { linked++ }, onDismiss = { cancelled++ }) } }
+        compose.onNodeWithText("¿Vincular con esta obra?").assertExists()
+        compose.onNodeWithText("Paper Forest").assertExists()
+        compose.onNodeWithText("Bosque de Papel · 40 caps. · nº 9301").assertExists()
+        compose.onNodeWithText("Abrir en MyAnimeList").assertExists()
+        assertEquals("mirarla no vincula", 0, linked)
+        compose.onNodeWithText("Cancelar").performClick()
+        assertEquals(1, cancelled)
+        compose.onNodeWithText("Vincular").performClick()
+        assertEquals(1, linked)
     }
 
     @Test fun theSyncNoteFollowsAutomaticSync() {
@@ -96,7 +185,8 @@ class MalPanelM5Test {
         listOf(true, false).forEach { assertTrue("ya no dice que nunca se toca la lista", !reviewSyncNote(it).contains("ni tu lista")) }
         val off = Fake(auto = false)
         open(off)
+        compose.onAllNodesWithText("▸ Más detalles")[0].performClick()
         compose.onNodeWithTag(MAL_REVIEW_SYNC_NOTE_TAG).assertExists()
-        compose.onNodeWithText(reviewSyncNote(false)).assertExists()
+        compose.onNodeWithText(reviewSyncNote(false), substring = true).assertExists()
     }
 }

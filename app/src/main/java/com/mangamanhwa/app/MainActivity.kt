@@ -107,7 +107,7 @@ import kotlinx.serialization.Serializable
 @Serializable object ExtensionsRoute
 @Serializable object DownloadsRoute
 /** [downloaded]: se abre desde Descargas (empieza mostrando solo los capítulos descargados). */
-@Serializable data class DetailRoute(val mangaId: String, val downloaded: Boolean = false)
+@Serializable data class DetailRoute(val mangaId: String, val downloaded: Boolean = false, val malSearch: Boolean = false)
 
 /** M4.1 §8: las listas desde las que la ficha se abre como una hoja que sube (Colecciones e Historial van en la Biblioteca). */
 private val SHEET_ORIGINS = listOf(HomeRoute::class, LibraryRoute::class, ExploreRoute::class, CalendarRoute::class, DownloadsRoute::class)
@@ -399,7 +399,10 @@ private fun App() {
                     "Biblioteca",
                     // M4.2 §3: el botón de MyAnimeList, arriba a la derecha de «Biblioteca» (solo con una cuenta conectada).
                     actions = {
-                        com.mangamanhwa.app.ui.library.MalReviewButton(malReview) { id -> NavGuard.navigate(navController, entry, DetailRoute(id)) }
+                        com.mangamanhwa.app.ui.library.MalReviewButton(
+                            malReview,
+                            onSearchManga = { id -> NavGuard.navigate(navController, entry, DetailRoute(id, malSearch = true)) },
+                        ) { id -> NavGuard.navigate(navController, entry, DetailRoute(id)) }
                     },
                 ) {
                     LibraryScreen(
@@ -463,6 +466,7 @@ private fun App() {
                         DetailViewModel(route.mangaId, container.repository, container.malSync, container.settings, route.downloaded)
                     },
                     transitionRunning = { with(NavGuard) { moving() } },
+                    openMalSearch = route.malSearch,
                     onBack = { NavGuard.back(navController, entry) },
                     onRead = { chapterId -> NavGuard.navigate(navController, entry, ReaderRoute(route.mangaId, chapterId)) },
                     onReadAt = { sourceId, chapterId, page, offset ->

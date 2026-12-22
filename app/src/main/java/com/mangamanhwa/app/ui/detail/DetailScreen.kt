@@ -108,6 +108,8 @@ fun DetailScreen(
     collections: (@Composable () -> com.mangamanhwa.app.ui.collections.CollectionsModel)? = null,
     /** M4.4 §11.3: la ficha está subiendo (animación de entrada); false sin animación. */
     transitionRunning: () -> Boolean = { false },
+    /** M5.1 §4.2: abrir directamente la búsqueda manual de MyAnimeList (desde «Revisar pendientes»). */
+    openMalSearch: Boolean = false,
 ) {
     // M4.4 §11: la subida se avisa al modelo (la lista que llega a mitad espera a que termine) y se mide.
     val settled = trackRise(
@@ -185,8 +187,13 @@ fun DetailScreen(
     var downloadMenu by remember { mutableStateOf(false) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
     var malDialog by remember { mutableStateOf(false) }
+    // M5.1 §4.2: desde «Revisar pendientes» la ficha se abre con su búsqueda de MyAnimeList (una vez, no al volver).
+    var malSearchDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (openMalSearch && !malSearchDone) {
+        LaunchedEffect(Unit) { malSearchDone = true; malDialog = true; viewModel.malOpen() }
+    }
     var malManage by remember { mutableStateOf(false) }
-    var relink by remember { mutableStateOf<Triple<String, com.mangamanhwa.app.data.mal.MalEntry, String?>?>(null) }
+    var relink by remember { mutableStateOf<Triple<String?, com.mangamanhwa.app.data.mal.MalEntry, String?>?>(null) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -612,13 +619,13 @@ fun DetailScreen(
             onSearch = viewModel::malSearch,
             onPick = { entry, alias ->
                 val currentId = state.malLink?.malId?.takeIf { it > 0 } ?: state.identity?.malId
-                if (currentId != null && currentId != entry.id) {
-                    // Corregir una vinculación que ya existe: siempre con confirmación.
-                    val name = state.malLink?.takeIf { it.malId == currentId }?.malTitle?.ifBlank { null } ?: "nº $currentId"
-                    relink = Triple(name, entry, alias)
-                } else {
+                if (currentId == entry.id) {
                     malDialog = false
                     viewModel.malLink(entry, alias)
+                } else {
+                    // M5.1 §4.2: vincular por primera vez o cambiar una vinculación: siempre con confirmación.
+                    val name = currentId?.let { id -> state.malLink?.takeIf { it.malId == id }?.malTitle?.ifBlank { null } ?: "nº $id" }
+                    relink = Triple(name, entry, alias)
                 }
             },
             onDismiss = { malDialog = false; viewModel.malDismiss() },

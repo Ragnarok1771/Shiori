@@ -81,7 +81,7 @@ class TutorialsTest {
         "lector" to listOf("modos", "gestos", "zoom", "doble-pagina", "ajustes", "controles", "final", "marcadores", "notas", "ordenar", "selector", "finalizacion", "posicion", "precarga", "cache", "errores", "alternativa", "ampliar"),
         "descargas" to listOf("individual", "varios", "automatica", "modalidades", "red", "cola", "avisos", "pausar", "simultaneas", "offline", "borrar", "precarga",
             "vista-previa", "borrar-obra", "recuperar", "borrar-todo", "errores", "reintentos"),
-        "myanimelist" to listOf("publico", "conectar", "importar", "vincular", "sincronizar", "offline", "mangaupdates", "discrepancias", "limitaciones"),
+        "myanimelist" to listOf("publico", "conectar", "importar", "vincular", "revisar-vinculaciones", "buscar-a-mano", "sincronizar", "offline", "mangaupdates", "discrepancias", "limitaciones"),
         "calendario" to listOf("estados", "original", "marcas", "sin-dia", "manual", "frecuencia", "preferencias", "nuevo", "diagnostico"),
         "copias" to listOf("manual", "automaticas", "retencion", "protegidas", "restaurar", "recuperar", "dispositivo", "contenido"),
         "personalizacion" to listOf("tema", "colores", "cuadriculas", "lector", "almacenamiento", "red"),
