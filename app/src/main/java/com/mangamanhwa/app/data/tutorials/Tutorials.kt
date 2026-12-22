@@ -887,8 +887,8 @@ object Tutorials {
         }
         topic(
             "conectar", "Conectar y desconectar la cuenta", "Opcional",
-            revision = 2,
-            changes = "Explica qué pasa cuando la sesión caduca o la cuenta retira el permiso, y al conectar otra cuenta.",
+            revision = 3,
+            changes = "Un rechazo pasajero de MyAnimeList ya no cierra la sesión, y un envío a medias nunca pasa a otra cuenta.",
         ) {
             steps(
                 "Ajustes › MyAnimeList › «Conectar con MyAnimeList».",
@@ -896,9 +896,10 @@ object Tutorials {
                 "Para desconectar: «Desconectar» (se conservan los vínculos y el progreso importado).",
             )
             p("La sesión se guarda cifrada en el móvil y nunca entra en las copias de seguridad.")
-            p("La sesión caduca cada cierto tiempo y Shiori la renueva sola, sin pedirte nada. Si no hay internet o MyAnimeList falla o pide esperar, la sesión se conserva y se vuelve a intentar más tarde.")
+            p("La sesión caduca cada cierto tiempo y Shiori la renueva sola, sin pedirte nada. Si no hay internet o MyAnimeList falla, pide esperar o deniega la renovación sin decir que la sesión ya no vale, la sesión se conserva y se vuelve a intentar más tarde (si lo deniega varias veces seguidas, vuelve a conectar la cuenta en Ajustes).")
             p("Solo si MyAnimeList rechaza la renovación (la sesión es demasiado antigua o retiraste el permiso a Shiori desde tu cuenta), se desconecta y te pide «Vuelve a conectar la cuenta en Ajustes». No se pierde nada: tu Biblioteca, tu progreso, las vinculaciones y los cambios pendientes de enviar siguen en el móvil y se envían al volver a conectar la misma cuenta. Una sincronización que se corta así lo dice; no se da por hecha.")
-            p("Si conectas otra cuenta, lo pendiente de la anterior no se envía a la nueva: se queda guardado para cuando vuelvas a conectar aquella.")
+            p("Si conectas otra cuenta, lo pendiente de la anterior no se envía a la nueva: se queda guardado para cuando vuelvas a conectar aquella. Si cambias de cuenta o desconectas mientras se envía algo, ese envío se para: nunca se repite con la cuenta nueva ni se da por enviado, y una respuesta tardía de la sesión anterior no toca la nueva.")
+            p("Al pulsar «Desconectar», Shiori olvida qué faltaba por enviar; al volver a conectar la misma cuenta, la primera sincronización compara toda tu Biblioteca con tu lista y envía lo que haga falta.")
             go(SETTINGS_MAL)
         }
         topic(
@@ -1022,17 +1023,26 @@ object Tutorials {
         }
         topic(
             "sincronizar", "Sincronización", "Qué se envía y cuándo",
-            revision = 3,
-            changes = "Una obra recién vinculada se sincroniza enseguida, sin esperar a la siguiente sincronización.",
+            revision = 4,
+            changes = "Con «Sincronizar sola» apagada, lo que vinculas a mano espera a «Sincronizar ahora»; y una sincronización que falla entera ya no se da por hecha.",
         ) {
             p("Vincular y sincronizar son cosas distintas: vincular une la obra de Shiori con su ficha de MyAnimeList; sincronizar envía tu estado y tus capítulos leídos a tu lista y trae los cambios de allí.")
             p("Con la sincronización automática activada, una obra que se acaba de vincular (sola, desde la revisión o al confirmar una propuesta) se sincroniza en unos segundos, con tus opciones: si no está en tu lista y tienes «Añadir obras nuevas», se añade con tu estado de Shiori; si no, no se añade. Si ya está en tu lista, se respeta lo de allí según tus opciones. Si quitaste la obra de tu lista desde Shiori, no se vuelve a añadir. Sin conexión, queda pendiente y se envía una sola vez al volver. Una propuesta sin confirmar nunca se sincroniza.")
-            p("Lo que cambias en Shiori (estado y capítulos leídos) se envía a los pocos segundos. Cada pocas horas se sincroniza en los dos sentidos: gana el lado que cambió y los capítulos leídos solo avanzan.")
+            p("Con «Sincronizar sola» apagada, una obra que vinculas a mano se queda vinculada solo en Shiori: no se añade a tu lista hasta que pulses «Sincronizar ahora» (o vuelvas a encender «Sincronizar sola»). Ni la vuelta de la conexión, ni abrir la app, ni leer un capítulo o cambiar su estado la envían. Ajustes › MyAnimeList › «Pendiente» dice cuántas esperan así, aparte de los cambios pendientes de enviar.")
+            p("Al pulsar «Sincronizar ahora» ya la has autorizado: si en ese momento no hay conexión, queda pendiente y se envía una sola vez cuando vuelva, como lo demás.")
+            p("Lo que cambias en Shiori (estado y capítulos leídos) de las obras que ya están en tu lista se envía a los pocos segundos. Cada pocas horas se sincroniza en los dos sentidos: gana el lado que cambió y los capítulos leídos solo avanzan.")
+            p("Si una sincronización solo sale en parte, lo dice: cuántas obras se sincronizaron y cuántas quedan pendientes, con el motivo. Si no se pudo enviar ninguna, dice «No se pudo sincronizar» y no cuenta como la última sincronización; lo que faltaba sigue pendiente. Una obra que MyAnimeList ya no tiene no hace fallar la sincronización. Si pulsas «Sincronizar ahora» mientras otra sincronización está en marcha, se hace al acabar esa.")
             p("En Ajustes › MyAnimeList eliges qué se envía (capítulos y estados), si se trae tu nota de MyAnimeList para verla en la ficha, si se añaden obras nuevas a tu lista y si se traen cambios. Tu valoración y tu reseña de Shiori nunca se envían. «Revisar vínculos» muestra, sin cambiar nada, el estado de tus vínculos.")
             p("Si quitas una obra de tu lista de MyAnimeList desde Shiori, la sincronización no la vuelve a añadir, aunque siga en tu Biblioteca. Vuelve si la añades tú en MyAnimeList o la vinculas otra vez desde la ficha.")
+            p("Manda lo último que decides: si una obra vinculada a mano aún no se había enviado y luego la quitas de tu lista (aunque sea sin conexión), dices «Esta no es mi obra», cambias su número, quitas la obra de Shiori o borras sus datos personales, ese añadido se anula y no se envía nunca. Vincularla otra vez a propósito sí cuenta. Si lo decides justo mientras se envía esa obra, el envío en curso no deshace tu decisión al terminar.")
         }
-        topic("offline", "Lectura sin conexión", "Lo pendiente se envía después") {
+        topic(
+            "offline", "Lectura sin conexión", "Lo pendiente se envía después",
+            revision = 2,
+            changes = "Lo vinculado a mano con «Sincronizar sola» apagada no se envía al volver la conexión.",
+        ) {
             p("Si lees sin conexión, el progreso se guarda en el móvil primero. Con «enviar lo pendiente al volver la conexión», se envía cuando vuelva internet, aunque la app esté cerrada.")
+            p("Lo que vinculaste a mano con «Sincronizar sola» apagada no cuenta como pendiente de enviar: sigue esperando a que pulses «Sincronizar ahora».")
         }
         topic("mangaupdates", "MangaUpdates y procedencia de los datos", "Datos complementarios") {
             p("MangaUpdates es un catálogo público, sin cuenta. Si lo activas en Ajustes › Calendario y avisos, Shiori consulta el estado de publicación y los capítulos de la obra original, citando la fuente.")

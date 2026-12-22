@@ -96,6 +96,15 @@
   horizontal las portadas salen más grandes que antes (Explorar ajustaba las columnas solo).
 - **Nombres sacados de la sinopsis (M4.4/M5).** Un fragmento de la sinopsis que parece un nombre alternativo solo
   cuenta si coincide entero con otro catálogo; aun así, puede quedar como título por confirmar.
+- **403 al renovar la sesión de MyAnimeList (M6.1).** La documentación pública de MyAnimeList no dice si un 403 del
+  servidor de autorización significa que retiraste el permiso o una denegación pasajera, y no se ha podido comprobar
+  con respuestas reales (no se usa ninguna cuenta real para provocarlo). Shiori conserva la sesión y avisa; si el
+  aviso se repite, vuelve a conectar la cuenta en Ajustes.
+- **«Desconectar» olvida qué faltaba por enviar (M6.1, como antes).** Al volver a conectar la misma cuenta, la primera
+  sincronización lo compara todo y envía lo necesario; una vinculación a mano que esperaba «Sincronizar ahora» sigue
+  esperando.
+- **Corrección M6.1 sin comprobar en el teléfono.** Las esperas de «Sincronizar sola», la última decisión, el
+  aislamiento de cuentas y la prueba de interfaz del recorrido manual usan MyAnimeList simulado y obras inventadas.
 - **Prueba del 404 de MyAnimeList (M5).** El aviso de error al confirmar una propuesta cuya ficha ya no existe se
   comprueba por el camino de una propuesta caducada: el entorno de pruebas no deja simular ese 404 de principio a fin.
 - **Corrección M4.4 sin comprobar en el teléfono.** Las vinculaciones, la sincronización inmediata y las propuestas

@@ -2,10 +2,12 @@ package com.mangamanhwa.app.data.mal
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.content.edit
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import com.mangamanhwa.app.BuildConfig
 import com.mangamanhwa.app.data.ReadingStatus
@@ -203,6 +205,18 @@ interface MalLinkDao {
     @Upsert
     suspend fun upsert(link: MalLinkEntity)
 
+    /**
+     * M6.1 §3: guarda [link] solo si la obra sigue con el mismo número y la misma cuenta: una decisión tomada mientras se
+     * enviaba («Esta no es mi obra», otra vinculación) manda sobre lo que el envío traía.
+     */
+    @Transaction
+    suspend fun upsertIfStill(link: MalLinkEntity): Boolean {
+        val now = get(link.mangaId)
+        if (now == null || now.malId != link.malId || now.account != link.account) return false
+        upsert(link)
+        return true
+    }
+
     @Query("UPDATE mal_links SET dirty = :dirty WHERE mangaId = :mangaId")
     suspend fun setDirty(mangaId: String, dirty: Boolean)
 
@@ -271,6 +285,14 @@ class MalClient(
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
     private val refreshLock = Mutex()
 
+    /**
+     * M6.1 §4: número de la sesión (cada conexión y cada desconexión lo cambian). Lo que empezó con una sesión no se
+     * termina con otra: no se reintenta con las llaves de otra cuenta, una respuesta antigua no cierra la sesión nueva y
+     * una renovación antigua no pisa sus llaves. [sessionLock] hace que cambiar de sesión y guardar llaves no se crucen.
+     */
+    private val generation = java.util.concurrent.atomic.AtomicInteger()
+    private val sessionLock = Any()
+
     init {
         sealPlainTokens()
     }
@@ -328,16 +350,31 @@ class MalClient(
             .add("code_verifier", verifier)
             .add("redirect_uri", REDIRECT_URI)
             .build()
-        saveToken(tokenRequest(form))
-        val user = get<MalUser>("$API/users/@me?fields=picture")
+        val token = tokenRequest(form)
+        // Sesión nueva: hasta saber su cuenta no hay número de cuenta (nada se envía «a la cuenta anterior» con estas llaves).
+        val gen = synchronized(sessionLock) {
+            prefs.edit(commit = true) { remove(KEY_USER_ID) }
+            saveToken(token)
+            generation.incrementAndGet()
+        }
+        // Sin la cuenta no se guarda la sesión: unas llaves sin número de cuenta pasarían por una sesión antigua.
+        val user = try {
+            get<MalUser>("$API/users/@me?fields=picture")
+        } catch (e: Exception) {
+            logoutIf(gen)
+            throw e
+        }
         if (user.id <= 0) {
-            logout()
+            logoutIf(gen)
             throw IOException("MyAnimeList no devolvió el número de la cuenta. Vuelve a conectar.")
         }
         // Conexión nueva: los vínculos sin cuenta no se dan por suyos (podrían ser de otra cuenta).
-        prefs.edit().putString(KEY_USER, user.name).putString(KEY_PICTURE, user.picture)
-            .putInt(KEY_USER_ID, user.id).remove(KEY_LEGACY).commit()
-        _account.value = MalAccount(user.name, user.picture)
+        synchronized(sessionLock) {
+            if (generation.get() != gen) throw MalSessionChangedException()
+            prefs.edit().putString(KEY_USER, user.name).putString(KEY_PICTURE, user.picture)
+                .putInt(KEY_USER_ID, user.id).remove(KEY_LEGACY).commit()
+            _account.value = MalAccount(user.name, user.picture)
+        }
     }
 
     /** Número de la cuenta conectada si ya se conoce (sin pedirlo a MyAnimeList). */
@@ -353,9 +390,14 @@ class MalClient(
     /** Número de la cuenta conectada; si no se guardó (sesiones antiguas), se pide una vez a MyAnimeList. */
     suspend fun accountId(): Int {
         knownAccountId?.let { return it }
+        val gen = generation.get()
         val user = get<MalUser>("$API/users/@me?fields=picture")
         if (user.id <= 0) throw IOException("MyAnimeList no devolvió el número de la cuenta.")
-        prefs.edit().putInt(KEY_USER_ID, user.id).putString(KEY_USER, user.name).commit()
+        // M6.1 §4: la respuesta de una sesión anterior no pone su número de cuenta a la sesión nueva.
+        synchronized(sessionLock) {
+            if (generation.get() != gen) throw MalSessionChangedException()
+            prefs.edit().putInt(KEY_USER_ID, user.id).putString(KEY_USER, user.name).commit()
+        }
         return user.id
     }
 
@@ -375,7 +417,8 @@ class MalClient(
         }
     }
 
-    fun logout() {
+    fun logout() = synchronized(sessionLock) {
+        generation.incrementAndGet()
         // M6: solo la sesión; las preferencias de la sincronización que comparten el archivo (p. ej. «Sincronizar sola»)
         // se conservan al caducar o revocarse la sesión.
         prefs.edit().apply {
@@ -384,6 +427,9 @@ class MalClient(
         }.apply()
         _account.value = null
     }
+
+    /** Cierra la sesión solo si sigue siendo la [gen] (una respuesta antigua no cierra la de otra cuenta). */
+    private fun logoutIf(gen: Int) = synchronized(sessionLock) { if (generation.get() == gen) logout() }
 
     /** [nsfw]: incluir obras +18 (solo para vincular obras de la biblioteca o con el +18 activado). */
     suspend fun search(query: String, nsfw: Boolean = true): List<MalEntry> = searchPage(query, 0, nsfw).first
@@ -454,7 +500,7 @@ class MalClient(
     }
 
     /** Toda la lista de mangas del usuario. */
-    suspend fun myList(): List<MalEntry> {
+    suspend fun myList(account: Int? = null): List<MalEntry> {
         val result = mutableListOf<MalEntry>()
         var next: String? = "$API/users/@me/mangalist".toHttpUrl().newBuilder()
             .addQueryParameter("limit", "1000")
@@ -463,7 +509,7 @@ class MalClient(
             .build().toString()
         var pages = 0
         while (next != null && pages < 20) {
-            val page = get<MalPage>(next)
+            val page = get<MalPage>(next, account)
             result += page.data.map { it.toEntry() }
             next = page.paging?.next
             pages++
@@ -474,12 +520,12 @@ class MalClient(
     /**
      * M4.4 §8: cómo está [malId] en tu lista de MyAnimeList (null = no está en ella). Una sola consulta, con la cuenta.
      */
-    suspend fun listStatus(malId: Int): MalEntry? {
+    suspend fun listStatus(malId: Int, account: Int? = null): MalEntry? {
         require(malId > 0)
         val url = "$API/manga/$malId".toHttpUrl().newBuilder()
             .addQueryParameter("fields", "my_list_status,alternative_titles,num_chapters,media_type")
             .build().toString()
-        val node = get<MalMangaNode>(url)
+        val node = get<MalMangaNode>(url, account)
         return node.myListStatus?.let { MalListItem(node, it).toEntry() }
     }
 
@@ -488,12 +534,12 @@ class MalClient(
      * Cambia la entrada [malId] de la lista del usuario (la crea si no estaba). Solo se envían los campos
      * dados: nunca se borra nada de la lista.
      */
-    suspend fun update(malId: Int, status: ReadingStatus?, chaptersRead: Int?) {
+    suspend fun update(malId: Int, status: ReadingStatus?, chaptersRead: Int?, account: Int) {
         if (status == null && chaptersRead == null) return
         val form = FormBody.Builder()
         if (status != null) form.add("status", MalStatus.toMal(status))
         if (chaptersRead != null) form.add("num_chapters_read", chaptersRead.toString())
-        send { token ->
+        send(account) { token ->
             Request.Builder().url("$API/manga/$malId/my_list_status")
                 .header("Authorization", "Bearer $token")
                 .patch(form.build())
@@ -506,9 +552,9 @@ class MalClient(
      * confirmación. Si ya no estaba en la lista (MyAnimeList responde 404), cuenta como quitada. Cualquier otro
      * fallo (sin conexión, sesión caducada, error del servidor) lanza su error: nunca se da por hecho.
      */
-    suspend fun removeFromList(malId: Int) {
+    suspend fun removeFromList(malId: Int, account: Int) {
         require(malId > 0)
-        send(allowMissing = true) { token ->
+        send(account, allowMissing = true) { token ->
             Request.Builder().url("$API/manga/$malId/my_list_status")
                 .header("Authorization", "Bearer $token")
                 .delete()
@@ -556,7 +602,7 @@ class MalClient(
                 val text = r.body.string()
                 when {
                     r.isSuccessful -> text
-                    r.code == 404 -> throw IOException("Esa obra no existe en MyAnimeList.")
+                    r.code == 404 -> throw MalNotFoundException()
                     r.code == 429 -> throw IOException("MyAnimeList pide esperar un poco. Inténtalo en unos minutos.")
                     r.code >= 500 -> throw IOException("MyAnimeList no responde ahora mismo (error ${r.code}).")
                     else -> throw IOException("MyAnimeList respondió con un error (${r.code}).")
@@ -565,32 +611,46 @@ class MalClient(
         }
     }
 
-    private suspend inline fun <reified T> get(url: String): T {
-        val body = send { token -> Request.Builder().url(url).header("Authorization", "Bearer $token").build() }
+    private suspend inline fun <reified T> get(url: String, account: Int? = null): T {
+        val body = send(account) { token -> Request.Builder().url(url).header("Authorization", "Bearer $token").build() }
         return json.decodeFromString(body)
     }
 
-    /** Hace la petición con la llave de acceso; si caducó, la renueva una vez y lo intenta de nuevo. */
-    private suspend fun send(allowMissing: Boolean = false, build: (String) -> Request): String = withContext(Dispatchers.IO) {
-        val token = validToken()
+    /**
+     * Hace la petición con la llave de acceso; si caducó, la renueva una vez y lo intenta de nuevo. M6.1 §4: [account]
+     * es la cuenta para la que se hace (cambios de tu lista); si la sesión o la cuenta cambian antes de enviarla o del
+     * reintento, no se envía con la otra cuenta ([MalSessionChangedException]).
+     */
+    private suspend fun send(account: Int? = null, allowMissing: Boolean = false, build: (String) -> Request): String = withContext(Dispatchers.IO) {
+        val gen = generation.get()
+        val token = validToken(gen)
+        checkSession(gen, account)
         client.newCall(build(token)).execute().use { response ->
-            if (response.code != 401) return@withContext readOrThrow(response, allowMissing)
+            if (response.code != 401) return@withContext readOrThrow(response, allowMissing, gen)
         }
         // M6: si otra petición ya la renovó mientras tanto, se usa esa (una sola renovación para varios 401 a la vez).
-        val fresh = refresh(force = true, stale = token)
-        client.newCall(build(fresh)).execute().use { readOrThrow(it, allowMissing) }
+        val fresh = refresh(force = true, stale = token, gen = gen)
+        checkSession(gen, account)
+        client.newCall(build(fresh)).execute().use { readOrThrow(it, allowMissing, gen) }
     }
 
-    private fun readOrThrow(response: okhttp3.Response, allowMissing: Boolean = false): String {
+    /** Sigue la misma sesión [gen] y, si se da, la misma cuenta [account]. */
+    private fun checkSession(gen: Int, account: Int?) {
+        if (generation.get() != gen || (account != null && knownAccountId != account)) throw MalSessionChangedException()
+    }
+
+    private fun readOrThrow(response: okhttp3.Response, allowMissing: Boolean, gen: Int): String {
         val body = response.body.string()
         return when {
             response.isSuccessful -> body
             allowMissing && response.code == 404 -> body
             response.code == 401 -> {
-                logout()
+                // La respuesta es de la sesión [gen]: si ya hay otra (otra cuenta o reconexión), no la cierra.
+                if (generation.get() != gen) throw MalSessionChangedException()
+                logoutIf(gen)
                 throw IOException("La sesión de MyAnimeList caducó. Vuelve a conectar la cuenta en Ajustes.")
             }
-            response.code == 404 -> throw IOException("Esa obra no existe en MyAnimeList.")
+            response.code == 404 -> throw MalNotFoundException()
             response.code == 429 -> throw IOException("MyAnimeList pide esperar un poco. Inténtalo en unos minutos.")
             response.code >= 500 -> throw IOException("MyAnimeList no responde ahora mismo (error ${response.code}).")
             else -> throw IOException("MyAnimeList respondió con un error (${response.code}).")
@@ -626,21 +686,25 @@ class MalClient(
         }
     }
 
-    private suspend fun validToken(): String {
+    private suspend fun validToken(gen: Int): String {
         val token = readSealed(KEY_ACCESS_SEALED) ?: throw IOException("No hay ninguna cuenta de MyAnimeList conectada.")
         // Se renueva un poco antes de que caduque.
         if (System.currentTimeMillis() < prefs.getLong(KEY_EXPIRES, 0) - 60_000) return token
-        return refresh(force = false)
+        return refresh(force = false, gen = gen)
     }
 
-    private suspend fun refresh(force: Boolean, stale: String? = null): String = refreshLock.withLock {
-        val current = readSealed(KEY_ACCESS_SEALED)
+    private suspend fun refresh(force: Boolean, stale: String? = null, gen: Int): String = refreshLock.withLock {
+        // M6.1 §4: una renovación pedida por otra sesión (antes de desconectar o de conectar otra cuenta) no se hace.
+        // Las llaves se leen de la misma sesión [gen]: nunca se gasta la llave de renovación de otra cuenta.
+        val (current, refreshToken) = synchronized(sessionLock) {
+            if (generation.get() != gen) throw MalSessionChangedException()
+            readSealed(KEY_ACCESS_SEALED) to readSealed(KEY_REFRESH_SEALED)
+        }
         if (!force && current != null && System.currentTimeMillis() < prefs.getLong(KEY_EXPIRES, 0) - 60_000) {
             return current
         }
         if (force && stale != null && current != null && current != stale) return current
-        val refreshToken = readSealed(KEY_REFRESH_SEALED)
-            ?: throw IOException("No hay ninguna cuenta de MyAnimeList conectada.")
+        refreshToken ?: throw IOException("No hay ninguna cuenta de MyAnimeList conectada.")
         val form = FormBody.Builder()
             .add("client_id", BuildConfig.MAL_CLIENT_ID)
             .add("grant_type", "refresh_token")
@@ -649,22 +713,40 @@ class MalClient(
         val token = try {
             tokenRequest(form)
         } catch (e: MalAuthException) {
-            logout()
+            if (generation.get() != gen) throw MalSessionChangedException()
+            logoutIf(gen)
             throw IOException("La sesión de MyAnimeList caducó. Vuelve a conectar la cuenta en Ajustes.", e)
         }
-        saveToken(token)
+        // Si mientras se renovaba se desconectó o se conectó otra cuenta, estas llaves ya no se guardan.
+        synchronized(sessionLock) {
+            if (generation.get() != gen) throw MalSessionChangedException()
+            saveToken(token)
+        }
         token.accessToken
     }
 
     private class MalAuthException(message: String) : IOException(message)
 
+    /** La obra ya no existe en MyAnimeList (404): MyAnimeList respondió; reintentar no cambia nada. */
+    class MalNotFoundException : IOException("Esa obra no existe en MyAnimeList.")
+
+    /** M6.1 §4: la sesión cambió (otra cuenta, desconexión o reconexión) mientras se hacía una petición: no se envió con la otra. */
+    class MalSessionChangedException : IOException(
+        "La cuenta de MyAnimeList cambió mientras se enviaba: no se envió nada con la otra cuenta y queda pendiente.",
+    )
+
     private suspend fun tokenRequest(form: FormBody): MalToken = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(TOKEN_URL).post(form).build()
         client.newCall(request).execute().use { response ->
             val body = response.body.string()
-            // 408 y 429 son esperas, no un permiso retirado: la sesión se conserva y se reintenta más tarde.
-            if (response.code in 400..499 && response.code != 408 && response.code != 429) {
+            // M6.1 §6: OAuth 2.0 (RFC 6749 §5.2) responde 400 «invalid_grant» a una autorización caducada o revocada y 401 a un
+            // cliente no válido; la documentación de MyAnimeList no dice qué significa un 403 al renovar. Solo 400 y 401
+            // cierran la sesión; el resto (403, 408, 429…) la conserva y se reintenta más tarde.
+            if (response.code == 400 || response.code == 401) {
                 throw MalAuthException("MyAnimeList no aceptó la conexión (${response.code}).")
+            }
+            if (response.code == 403) {
+                throw IOException("MyAnimeList denegó la renovación de la sesión (403). Inténtalo más tarde; si sigue, vuelve a conectar la cuenta en Ajustes.")
             }
             if (!response.isSuccessful) throw IOException("MyAnimeList no responde ahora mismo (error ${response.code}).")
             json.decodeFromString<MalToken>(body)

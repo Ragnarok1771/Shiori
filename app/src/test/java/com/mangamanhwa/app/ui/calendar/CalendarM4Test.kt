@@ -64,7 +64,13 @@ class CalendarM4Test {
         repository = MangaRepository(MangaDexApi(offline, Json), db, ExtensionCatalog(manager))
     }
 
-    @After fun tearDown() = db.close()
+    /** Los modelos que se enseñaron: se paran antes de cerrar la base (si no, uno sigue leyendo y falla con «base cerrada»). */
+    private val shown = mutableListOf<CalendarViewModel>()
+
+    @After fun tearDown() {
+        com.mangamanhwa.app.stopViewModels(shown)
+        db.close()
+    }
 
     private suspend fun seed(n: Int = 6) {
         repeat(n) { i ->
@@ -83,6 +89,7 @@ class CalendarM4Test {
     }
 
     private fun show(vm: CalendarViewModel) {
+        shown += vm
         rule.setContent { MangaTheme { androidx.compose.material3.Surface { CalendarScreen(vm, onOpenManga = {}) } } }
     }
 

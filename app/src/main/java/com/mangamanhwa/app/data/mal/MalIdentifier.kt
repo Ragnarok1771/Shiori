@@ -372,6 +372,9 @@ class MalIdentifier(
      */
     suspend fun identify(workId: String, force: Boolean = false, fetchDetails: Boolean = true, autoLink: Boolean = true): Outcome =
         identifyLocked(workId, force, fetchDetails, autoLink).also { o ->
+            // M6.1 §7: los datos públicos y la portada de la obra recién vinculada, fuera del cerrojo (son peticiones de red y
+            // no deciden nada: así no retienen la búsqueda manual ni la identificación de las demás obras).
+            if (o.status == IdStatus.LINKED && !o.cached && !o.alreadyLinked) o.verdict?.best?.entry?.let { afterLink(workId, it.id) }
             // M4.4 §10: solo lo que de verdad se buscó (no lo guardado ni lo ya vinculado).
             if (!o.cached && !o.alreadyLinked) {
                 val ids = o.verdict?.candidates.orEmpty().take(8).joinToString(", ") { "${it.entry.id} (${it.score})" }
@@ -915,17 +918,20 @@ class MalIdentifier(
 
     /**
      * La obra es [entry]: su número pasa a la identidad de la obra (sin tocar tu lista de MyAnimeList) y sus
-     * títulos se guardan. Después se aprovechan sus metadatos públicos (estado de publicación, portada si la
-     * que tiene no sirve). Devuelve el aviso de conflicto si ese número ya es de otra obra (entonces no se
+     * títulos se guardan ([afterLink] trae después, fuera del cerrojo, sus metadatos públicos y la portada). Devuelve el aviso de conflicto si ese número ya es de otra obra (entonces no se
      * guarda nada: ni títulos ni autores de la candidata).
      */
     private suspend fun link(workId: String, entry: MalEntry, prefer: Boolean): String? {
         if (!refsLock.withLock { works.attach(workId, MalIds.of(entry.id), prefer = prefer) }) return conflictMessage(entry)
         rememberTitles(workId, listOf(entry.title) + entry.altTitles, WorkTitleEntity.MAL, MalIds.of(entry.id))
         rememberPeople(workId, entry)
-        runCatching { repository.malMeta.get(entry.id) }.onFailure { if (it is CancellationException) throw it }
-        runCatching { repository.covers.resolve(workId) }.onFailure { if (it is CancellationException) throw it }
         return null
+    }
+
+    /** Tras vincular (fuera de [gate]): sus metadatos públicos (estado de publicación) y la portada, si la que tiene no sirve. */
+    private suspend fun afterLink(workId: String, malId: Int) {
+        runCatching { repository.malMeta.get(malId) }.onFailure { if (it is CancellationException) throw it }
+        runCatching { repository.covers.resolve(workId) }.onFailure { if (it is CancellationException) throw it }
     }
 
     /** El número de [entry] ya pertenece a otra obra: cuál es (para resolverlo tú). */

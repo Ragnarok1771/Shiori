@@ -1467,7 +1467,6 @@ class DetailViewModel(
     override fun onCleared() {
         // Solo memoria: se suelta sin corrutinas (viewModelScope ya está cancelado).
         malHeld?.let { id -> mal?.releaseManual(id) }
-        super.onCleared()
     }
 
     fun setStatus(status: ReadingStatus) {

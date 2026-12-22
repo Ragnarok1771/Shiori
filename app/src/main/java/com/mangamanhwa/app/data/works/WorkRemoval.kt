@@ -128,6 +128,8 @@ class WorkRemoval(
             db.libraryDao().delete(workId)
             if ((db.malLinkDao().get(workId)?.malId ?: 0) > 0) db.malLinkDao().setKeptOut(workId, true)
         }
+        // M6.1 §3.1: lo que estaba por enviar de su vinculación a mano no revive si la vuelves a añadir.
+        mal?.forgetPendingAdd(workId)
     }
 
     /** Quita la obra de tu lista de MyAnimeList; si falla, lo dice y no cambia nada (se puede reintentar). */
@@ -192,6 +194,7 @@ class WorkRemoval(
             db.collectionDao().forgetWork(workId)
             db.collectionDao().forgetExclusions(workId)
         }
+        mal?.forgetPendingAdd(workId)
     }
 }
 
