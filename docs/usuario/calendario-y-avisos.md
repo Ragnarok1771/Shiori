@@ -40,7 +40,7 @@ ritmo real de capítulos se queda en su día (el Calendario muestra cuándo lleg
 ### Corrección M4.1
 
 - Una obra solo cuenta como **terminada o cancelada** si lo dice MyAnimeList (vinculada y
-  confirmada), MangaUpdates, AniList, MangaDex o tú. Si solo lo dice la fuente de lectura, queda en
+  confirmada), MangaUpdates, MangaDex o tú (AniList quedó descartado en M6 y no se consulta). Si solo lo dice la fuente de lectura, queda en
   «Estado por confirmar».
 - Un ritmo ya comprobado (días fijos o mensual, con confianza media o alta) se mantiene aunque una
   revisión traiga menos datos (un fallo temporal, una respuesta incompleta). Deja de valer si pasa
