@@ -2142,7 +2142,9 @@ class MalSync(
     internal suspend fun drainLinkQueue(): Int {
         if (!autoSync || !client.connected) return queuedLinks().size
         for (id in queuedLinks()) {
-            val done = runCatching { lock.withLock { syncLinked(id) } }.onFailure { if (it is CancellationException) throw it }.isSuccess
+            // Otra pasada (la de «pendientes» o la programada) puede haberla enviado mientras esta esperaba el cerrojo.
+            val done = runCatching { lock.withLock { if (id in queuedLinks()) syncLinked(id) } }
+                .onFailure { if (it is CancellationException) throw it }.isSuccess
             if (done) synchronized(this) { prefs.edit().putStringSet(KEY_LINK_QUEUE, queuedLinks() - id).apply() }
             delay(spacingMs)
         }

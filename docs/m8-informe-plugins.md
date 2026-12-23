@@ -42,6 +42,19 @@ Revisado sin hallazgos:
 - la limpieza por fecha de los recordatorios ya enviados;
 - las consultas de la pantalla de ajustes no van en el hilo principal.
 
+## Fallo en la compilación de main (CI 225)
+
+La primera publicación en main (ejecución 225) falló en una prueba de M4.4 que M8 no toca:
+`MalSyncNowM44Test.safeAutoLinkSyncsRightAway`. En local había pasado. Hubo dos causas:
+
+- **La prueba:** esperaba solo a que la obra quedara vinculada y enseguida vaciaba la cola de envío. En una máquina lenta,
+  la obra aún no había entrado en la cola, así que no se enviaba nada. Ahora espera a que termine la vinculación entera
+  (vínculo, cola e historial). Lo que comprueba la prueba no ha cambiado.
+- **La app (fallo real, anterior a M8):** la cola de obras recién vinculadas se vacía desde dos sitios (la pasada de
+  pendientes y la programada). Si coincidían, la misma obra se enviaba dos veces a MyAnimeList. El envío daba el mismo
+  resultado, pero se repetía. Ahora cada pasada comprueba, dentro del cerrojo, que la obra sigue en la cola. Prueba
+  nueva: `MalSyncNowM44Test.twoDrainsAtOnceSendOnce`. Sin la corrección falla, con 2 envíos en vez de 1.
+
 No se añadieron tablas, migraciones, dependencias ni permisos para estas correcciones.
 
 ## Android CLI (análisis del APK de publicación)
