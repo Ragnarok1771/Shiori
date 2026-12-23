@@ -16,12 +16,13 @@ está en [docs/documento-maestro.md](../documento-maestro.md) y [docs/hoja-de-ru
 | Inicio y Explorar (M5; Descubrir retirado en M5.1) | «Empieza aquí» en Inicio con la Biblioteca vacía; Explorar con su propia cuadrícula (2, 3 o 4 columnas) o lista; la primera obra de «Leyendo» se abre sin saltos; MyAnimeList separa «Buscar coincidencias» y «Comprobar vinculaciones existentes» |
 | Corrección M4.4 | MyAnimeList retira los títulos de una vinculación equivocada, confirma con autores, formato y país, permite «Esta no es mi obra» y comprobar las vinculadas, mantiene las propuestas hasta que respondes y sincroniza en cuanto vincula; las fichas ya no reciben la lista a mitad de la subida |
 | Corrección M4.3 | MyAnimeList lee las listas largas de nombres alternativos, vuelve a leer las fichas incompletas, mira más páginas de resultados y explica cada descarte; pistas de otras extensiones y autores siempre por confirmar; búsqueda manual con los nombres conocidos; revisión global reanudable con un solo resumen; barra de cada pestaña junto a su pantalla; fichas completas desde el primer fotograma y «Medición de apertura»; «Sin datos suficientes» con pocas publicaciones |
-| Estadísticas y objetivos (M7) | Resumen, Actividad y Objetivos en Biblioteca › Resumen: periodos comparados con el anterior, gráficos con su valor exacto, mapa de actividad, rachas, clasificaciones, «Tus estadísticas» en la ficha y objetivos opcionales sin avisos; lo importado de MyAnimeList o marcado a mano no cuenta como lectura de un día; todo en el teléfono y en las copias |
+| Estadísticas y objetivos (M7) | Resumen, Actividad y Objetivos en Biblioteca › Resumen: periodos comparados con el anterior, gráficos con su valor exacto, mapa de actividad, rachas, clasificaciones, «Tus estadísticas» en la ficha y objetivos opcionales (con recordatorios opcionales desde M8, apagados de serie); lo importado de MyAnimeList o marcado a mano no cuenta como lectura de un día; todo en el teléfono y en las copias |
+| Calendario y avisos avanzados (M8) | «Otros» separa hiatus, entre temporadas, próxima temporada anunciada (fecha puesta por ti), publicación irregular, sin día fijo y sin datos suficientes; historial de avisos en la campana del Calendario, con leídos y sin leer; avisos de capítulos, traducciones pendientes, regresos, temporadas, finales y cancelaciones confirmados, cambios de ritmo, fuentes encontradas y recordatorios de objetivos (estos tres, desactivados de serie); individuales, agrupados o resumen diario; horas de silencio; silencio por obra; cada aviso abre su pantalla; todo en el teléfono |
 | Biblioteca avanzada (M3) | Pestañas Biblioteca, Historial, Descargas y Resumen; filtros combinables y orden en los dos sentidos; valoración rápida y avanzada con pesos; reseñas con spoilers ocultos; quitar de Shiori, de MyAnimeList o de los dos conservando tus datos; todo en las copias |
 | Lector avanzado (M2) | Modo automático explicado, doble página, ajuste de página, orientación, brillo, pantalla completa, zoom en vertical, tarjeta de fin, marcadores y notas; ajustes por obra, generales o solo ahora |
 | Fuentes | MangaDex y extensiones compatibles con Mihon (repositorios que añades tú), comparación de proveedores y cambio de fuente |
 | Sin conexión | Descargas manuales y **descargas automáticas por obra**, con aviso de progreso, Pausar, Reanudar y Cancelar |
-| Calendario y avisos | Semana pasada, hoy y semanas siguientes; origen de cada fecha; un aviso por capítulo nuevo |
+| Calendario y avisos | Semana pasada, hoy y semanas siguientes; origen de cada fecha; un solo aviso por capítulo nuevo, aunque lo detecten varias fuentes |
 | MyAnimeList | Importar la lista y sincronizar estados y capítulos (opcional) |
 | Metadatos | MyAnimeList y MangaUpdates (sin cuenta) con su procedencia |
 | Copias de seguridad | Automáticas y manuales, restauración sin perder datos |
@@ -32,7 +33,6 @@ está en [docs/documento-maestro.md](../documento-maestro.md) y [docs/hoja-de-ru
 | Bloque | Idea |
 |---|---|
 | AniList | **No se integra**: sus condiciones de uso no permiten su servicio en apps de listas o seguimiento como Shiori (revisado en M6) |
-| Calendario avanzado | Avisos y vistas adicionales |
 | Personalización | Más opciones de apariencia |
 | Búsqueda por autor o dibujante | Se retiró en M4.1 (la búsqueda vuelve a ser por títulos). Podría volver más adelante; no forma parte de M5 |
 
