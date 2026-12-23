@@ -56,7 +56,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /**
- * M8 — Calendario y notificaciones avanzadas: escenarios de aceptación (docs/m8-especificacion.md §Matriz).
+ * M8 — Calendario y notificaciones avanzadas: escenarios de aceptación.
  * Un solo registro de avisos (historial) y un solo repartidor: silencio, resumen, agrupación, silencios por obra,
  * permiso de Android, capítulos ya leídos, restauraciones, cambios editoriales con evidencia y recordatorios.
  * Datos ficticios; base de datos en memoria y sin red.

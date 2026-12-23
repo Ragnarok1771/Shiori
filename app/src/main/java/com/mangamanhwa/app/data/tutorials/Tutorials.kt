@@ -50,13 +50,17 @@ object Tutorials {
             p("Los cómics occidentales y las novelas (ligeras o web) no se muestran en Explorar ni en Inicio: son «Formato incompatible». Las adaptaciones a manga, manhwa o manhua de una novela sí se muestran.")
             tip("Si un formato está mal, puedes corregirlo en la ficha de la obra con «Corregir formato».")
         }
-        topic("instalar", "Instalación y actualización", "Descargar el APK y recibir versiones nuevas") {
+        topic(
+            "instalar", "Instalación y actualización", "Descargar el APK y recibir versiones nuevas",
+            revision = 2, changes = "Nueva numeración (1.1.0, 1.1.1…) y una sola versión publicada en GitHub.",
+        ) {
             steps(
-                "Descarga el archivo .apk de la última versión en la página de Shiori en GitHub (Releases).",
+                "Descarga el archivo .apk de la última versión en la página de Shiori en GitHub (Releases): solo está publicada la última.",
                 "Ábrelo en el móvil. Android pedirá permiso para instalar aplicaciones desde el navegador o el gestor de archivos: es el permiso normal para instalar fuera de Google Play.",
                 "Abre Shiori. Requiere Android 8.0 o posterior.",
             )
             p("Cuando hay una versión nueva, Shiori muestra un aviso con «Actualizar ahora», «Más tarde» u «Omitir esta versión». Se descarga mostrando el porcentaje y se instala encima, sin perder nada: todas las versiones van firmadas con la misma llave.")
+            p("Desde la 1.1.0 las versiones se llaman 1.1.0, 1.1.1, 1.2.0… La etiqueta de GitHub lleva además «-build» y un número interno: solo sirve para que Shiori, también las versiones 1.0.x, sepa que hay una más nueva.")
             go(SETTINGS_UPDATES)
         }
         topic("configuracion", "Configuración inicial", "Lo primero que conviene hacer") {
@@ -473,13 +477,13 @@ object Tutorials {
             go(LIBRARY)
         }
         topic("estadisticas-periodos", "Actividad por periodos", "Hoy, esta semana, este mes, los últimos 30 días o las fechas que elijas") {
-            p("En Biblioteca › Resumen › Actividad eliges el periodo con las fichas de arriba: Hoy, Esta semana, Este mes, Este año, Últimos 7 días, Últimos 30 días, Todo o «Elegir fechas» (un calendario; no deja elegir días futuros).")
+            p("En Biblioteca › Resumen › Actividad eliges el periodo con las fichas de arriba: Hoy, Esta semana, Este mes, Este año, Últimos 7 días, Últimos 30 días, Todo el historial o «Personalizado» (abre un calendario, «Elige el periodo»; no deja elegir días futuros).")
             steps(
                 "Las cifras (capítulos, tiempo, días con lectura y obras leídas) son solo de ese periodo.",
                 "Debajo de cada cifra sale la diferencia con el periodo anterior equivalente, por ejemplo «+5 (+100 %)» o «igual».",
                 "Una línea explica con qué se compara: esta semana se compara con los mismos días de la semana pasada (de lunes al mismo día); este mes y este año, igual; los últimos 7 o 30 días y las fechas elegidas, con el mismo número de días justo antes; hoy, con el día de ayer entero.",
             )
-            p("El porcentaje solo sale si antes hubo algo: de 0 a 5 se dice «+5», sin un «+∞ %». Si el periodo anterior es de antes de tu primer dato, no se compara («Sin datos de antes para comparar»): no se inventa un cero.")
+            p("El porcentaje solo sale si antes hubo algo: de 0 a 5 se dice «+5», sin un «+∞ %». Si el periodo anterior es de antes de tu primer dato, no se compara («Sin datos guardados de…: no se compara»): no se inventa un cero.")
             tip("Las semanas empiezan en lunes y los días cambian a medianoche, con la hora de tu teléfono (también con el cambio de horario).")
             go(LIBRARY)
         }
@@ -1022,7 +1026,7 @@ object Tutorials {
         ) {
             steps(
                 "En la ficha de la obra, toca la fila «MyAnimeList: …» y, en la ventana «Vincular con MyAnimeList», pulsa «Volver a buscar coincidencias» (aparece en las obras que aún no están vinculadas).",
-                "Mientras busca dice «Buscando coincidencias…». Al terminar: «Coincidencia muy probable» o «Varias coincidencias posibles» (elige la correcta de la lista y confírmala), «Sin coincidencias», «Error de conexión» o «Servicio temporalmente no disponible».",
+                "Mientras busca dice «Buscando coincidencias…». Al terminar: «Coincidencia muy probable» o «Varias coincidencias posibles» (elige la correcta de la lista y confírmala), «Sin coincidencias», «Error de conexión» o «Límite temporal del servicio».",
             )
             p("Al abrir «Vincular con MyAnimeList», el buscador ya trae el título internacional u original de la obra (no la traducción de tu Biblioteca) y, debajo, una fila con sus otros nombres conocidos (internacional, original, alias, alternativos y el de la Biblioteca): toca uno para buscarlo. Lo que escribas va primero a MyAnimeList.")
             p("Es una búsqueda a mano: nunca vincula sola, aunque la coincidencia sea segura. La obra queda «por confirmar» y solo se vincula cuando eliges un resultado y pulsas «Vincular»; hasta entonces no se envía nada a tu lista de MyAnimeList. Mientras la ventana está abierta, la identificación automática de fondo tampoco decide por ti. Para que Shiori vincule sola lo seguro, usa «Vincular automáticamente» en el panel «MAL».")
@@ -1259,7 +1263,7 @@ object Tutorials {
         }
         topic(
             "avisos-centro", "Historial de avisos", "La campana del Calendario",
-            revision = 2, changes = "«Leer» y capítulos pendientes en cada aviso; el historial ya no se corta en 500.",
+            revision = 3, changes = "Borrar un aviso es definitivo: sus capítulos no vuelven a salir en otro aviso ni en «Leer», y se quita también de Android.",
         ) {
             p("La campana de arriba en el Calendario abre el historial de avisos, con un número si hay avisos sin leer. Ahí queda todo lo que Shiori detectó, aunque Android no lo mostrara (permiso retirado, horas de silencio, obra silenciada…): cada aviso dice por qué.")
             steps(
@@ -1270,7 +1274,8 @@ object Tutorials {
                 "El botón de opciones (⋮) de cada aviso lo marca como leído o sin leer, o lo borra.",
                 "Arriba a la derecha: el botón de marcar todos como leídos y «Borrar», que quita los avisos del filtro elegido (también los que aún no se ven al bajar; dice cuántos y pide confirmación).",
             )
-            p("Borrar un aviso solo lo quita del historial: no cambia tu progreso. Si aún esperaba para salir (horas de silencio, resumen diario), ya no sale. Si la obra ya no está en tu Biblioteca, el aviso lo explica y te deja buscarla en Explorar.")
+            p("Borrar un aviso es definitivo: se quita del historial y también de la barra de Android (si avisaba de varias obras juntas, el aviso agrupado se rehace con las demás). Sus capítulos no vuelven a salir dentro del siguiente aviso de la obra ni en «Leer». Si aún esperaba para salir (horas de silencio, resumen diario), ya no sale.")
+            p("Borrar no es leer: no marca ningún capítulo como leído, no cambia tu progreso, tus estadísticas ni MyAnimeList. Los capítulos que ya habías leído de ese aviso siguen leídos. Si la obra ya no está en tu Biblioteca, el aviso lo explica y te deja buscarla en Explorar.")
             image("avisos", "Historial de avisos con obras de ejemplo.")
             image("avisos-pendientes", "Un aviso con capítulos pendientes y el botón «Leer» (ejemplo).")
             go(CALENDAR)
@@ -1313,13 +1318,16 @@ object Tutorials {
         }
         topic(
             "avisos-prueba", "Probar notificaciones", "Ver cómo llegan sin esperar un capítulo",
+            revision = 2, changes = "Aviso de una obra con dos capítulos y prueba programada que se puede borrar antes de que llegue.",
         ) {
-            p("En Ajustes › Calendario y avisos › Probar notificaciones puedes mandar avisos de prueba: uno individual, uno agrupado, un recordatorio de objetivo o uno dentro de un minuto (para probarlo con Shiori cerrada; Android puede retrasarlo un poco).")
+            p("En Ajustes › Calendario y avisos › Probar notificaciones puedes mandar avisos de prueba: uno individual, uno agrupado, uno de una obra con dos capítulos, un recordatorio de objetivo o uno dentro de un minuto.")
             steps(
                 "Usan la última obra que leíste (si no has leído nada, una de tu Biblioteca) y llevan «[Prueba]» delante.",
                 "Toca el aviso para abrir la ficha, o «Leer» para abrir el último capítulo que abriste de esa obra. El recordatorio abre Biblioteca › Resumen › Objetivos.",
+                "«Aviso de prueba con dos capítulos» usa dos capítulos que ya abriste de una obra. Abre uno en el lector: el aviso dice cuál queda y «Leer» lleva a él. Abre el otro: el aviso se da por leído y se quita de Android. Son capítulos que ya habías abierto, así que tu progreso no cambia por la prueba.",
+                "«Aviso de prueba dentro de 1 minuto» queda ya en el historial, «en espera», como uno retenido por las horas de silencio. Cierra Shiori del todo para ver cómo llega con la app cerrada, o bórralo del historial antes de que pase el minuto para ver que ya no llega (Android puede retrasarlo un poco).",
                 "También quedan en el historial de avisos (campana del Calendario), marcados como prueba.",
-                "«Borrar avisos de prueba» los quita del historial y de Android. Los avisos de verdad no se tocan.",
+                "«Borrar avisos de prueba» los quita del historial y de Android, y cancela la prueba programada que aún no ha llegado. Los avisos de verdad no se tocan.",
             )
             p("No cambian tu progreso, tus estadísticas, tus descargas ni la programación de las obras, no consultan internet, no envían nada a MyAnimeList y no piden permisos. Respetan tus ajustes: si un aviso real no saldría (permiso de Android, tipo desactivado, obra silenciada, categoría apagada en Android, horas de silencio o resumen diario), no se muestra y se explica por qué.")
             go(SETTINGS_CALENDAR)
@@ -1403,7 +1411,7 @@ object Tutorials {
             changes = "Más temas, seguir el modo claro u oscuro del móvil y aviso de contraste.",
         ) {
             p("En Ajustes › Apariencia › Temas y colores elige un tema: Shiori clásico (oscuro con detalles rosas, el de serie), Claro, Oscuro, AMOLED, Sakura, Océano, Bosque, Lavanda, Ámbar, Escala de grises o Atardecer.")
-            p("«Seguir el modo claro u oscuro del móvil» usa tu tema cuando el móvil está en modo oscuro y el tema claro que elijas cuando está en modo claro. Está apagado de serie.")
+            p("«Seguir el modo claro u oscuro del teléfono» usa tu tema cuando el móvil está en modo oscuro y el tema claro que elijas cuando está en modo claro. Está apagado de serie.")
             p("Todo Shiori, también estos tutoriales, usa el tema que elijas. Arriba ves una vista previa con una obra de ejemplo (no es ninguna tuya).")
             go(SETTINGS_APPEARANCE)
         }
@@ -1414,7 +1422,7 @@ object Tutorials {
         ) {
             p("Con la rueda de color cambias el color principal, el secundario, el fondo, las superficies, los textos, los iconos, lo seleccionado, la etiqueta «NUEVO» y el color de cada estado de lectura. Los que dicen «Automático» salen del tema.")
             p("Si una combinación se lee mal, aparece un aviso con «Corregir automáticamente». Después puedes volver a tus colores con «Volver a los colores de antes de corregir».")
-            p("«Colores para daltonismo» pone en los estados de lectura colores que se distinguen también sin ver bien el rojo y el verde. «Restablecer todos los colores» vuelve a los de Shiori.")
+            p("«Colores de los estados aptos para daltonismo» pone en los estados de lectura colores que se distinguen también sin ver bien el rojo y el verde. «Restablecer todos los colores» vuelve a los de Shiori.")
         }
         topic("personalizar", "Personalizar Shiori", "Tarjetas, Inicio, fichas, animaciones y perfiles") {
             p("En Ajustes › Apariencia cambias solo el aspecto: nada de esto toca tu biblioteca, tu progreso, tus descargas ni tus avisos. Después de actualizar, Shiori se ve igual que antes hasta que cambies algo.")
@@ -1427,6 +1435,7 @@ object Tutorials {
             )
             image("apariencia", "Ajustes › Apariencia con su vista previa (datos de ejemplo).")
             p("En Perfiles de apariencia guardas el aspecto actual con un nombre para volver a él, lo duplicas, lo cambias o lo compartes como archivo. Un perfil solo lleva preferencias visuales: nunca cuentas, obras, historial ni valoraciones.")
+            p("«Importar un perfil» comprueba el archivo entero antes de enseñarte qué trae: si está vacío, dañado, incompleto, es demasiado grande, es de otra app o de una versión más nueva de Shiori, lo dice y no cambia nada. Los perfiles exportados con versiones anteriores siguen valiendo. Hasta que pulsas «Aplicar» no se toca nada.")
             p("Cada sección tiene su «Restablecer», y «Restablecer toda la apariencia» (con confirmación) vuelve a la de serie sin borrar tus perfiles. La apariencia va en las copias de seguridad.")
             go(SETTINGS_APPEARANCE)
         }

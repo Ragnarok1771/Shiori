@@ -12,6 +12,7 @@ import com.mangamanhwa.app.data.MangaRepository
 import com.mangamanhwa.app.data.stats.GoalState
 import com.mangamanhwa.app.data.update.PublicationNotifier
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
@@ -26,7 +27,7 @@ object NoticeTest {
     const val PREFIX = "TEST|"
     private const val NOTE = "Aviso de prueba"
 
-    enum class What { SINGLE, GROUPED, GOAL }
+    enum class What { SINGLE, GROUPED, TWO_CHAPTERS, GOAL }
 
     fun isTest(n: NoticeEntity) = n.id.startsWith(PREFIX)
 
@@ -59,22 +60,48 @@ object NoticeTest {
      * Devuelve el mensaje para la pantalla.
      */
     suspend fun send(context: Context, repository: MangaRepository, prefs: NoticePrefs, what: What, now: Long = System.currentTimeMillis()): String {
-        val kind = if (what == What.GOAL) NoticeKind.GOAL else NoticeKind.CHAPTERS
-        val items = when (what) {
-            What.GOAL -> listOf(goal(repository, now))
-            What.SINGLE -> listOfNotNull(chapters(repository, now, 0))
-            // Solo avisos de capítulos (el resumen va en ese canal); con una sola obra, dos capítulos de la misma.
-            What.GROUPED -> chapters(repository, now, 0)?.let { first ->
-                listOf(first, chapters(repository, now, 1) ?: first.copy(id = first.id + "|2", body = "Así se ve un segundo aviso del grupo. No ha salido nada nuevo."))
-            }.orEmpty()
+        val items = build(repository, what, now) ?: return emptyMessage(what)
+        return show(context, repository, prefs, items, grouped = what == What.GROUPED, now)
+    }
+
+    private fun emptyMessage(what: What) = if (what == What.TWO_CHAPTERS) {
+        "Para esta prueba abre antes dos capítulos de una obra de tu Biblioteca: el aviso usa esos dos (no se cambia nada de ellos)."
+    } else {
+        "Añade alguna obra a tu Biblioteca para probar los avisos de capítulos."
+    }
+
+    private suspend fun build(repository: MangaRepository, what: What, now: Long): List<NoticeEntity>? = when (what) {
+        What.GOAL -> listOf(goal(repository, now))
+        What.SINGLE -> listOfNotNull(chapters(repository, now, 0))
+        // Solo avisos de capítulos (el resumen va en ese canal); con una sola obra, dos capítulos de la misma.
+        What.GROUPED -> chapters(repository, now, 0)?.let { first ->
+            listOf(first, chapters(repository, now, 1) ?: first.copy(id = first.id + "|2", body = "Así se ve un segundo aviso del grupo. No ha salido nada nuevo."))
         }
-        if (items.isEmpty()) return "Añade alguna obra a tu Biblioteca para probar los avisos de capítulos."
+        What.TWO_CHAPTERS -> repository.testPair()?.let { (workId, title, keys) ->
+            listOf(
+                NoticeEntity(
+                    id = "$PREFIX${NoticeKind.CHAPTERS.name}|$workId|2|$now", kind = NoticeKind.CHAPTERS.name, workId = workId,
+                    title = "[Prueba] $title",
+                    body = "Hay 2 capítulos nuevos disponibles: ${keys.joinToString(", ")}. Es una prueba: abre uno y el aviso dirá cuál queda.",
+                    chapters = keys.joinToString(","), createdAt = now, delivery = Delivery.NEW.name,
+                ),
+            )
+        }
+    }?.takeIf { it.isNotEmpty() }
+
+    /** Comprueba lo que impediría un aviso real de [items], y los muestra o explica por qué no (queda en el historial). */
+    private suspend fun show(context: Context, repository: MangaRepository, prefs: NoticePrefs, items: List<NoticeEntity>, grouped: Boolean, now: Long, scheduled: Boolean = false): String {
+        val kind = items.first().kindOf ?: NoticeKind.CHAPTERS
         val infos = if (kind == NoticeKind.GOAL) emptyMap() else repository.noticeInfos()
         // Si alguna obra del grupo no avisaría de verdad, la prueba tampoco sale.
         val reason = items.firstNotNullOfOrNull { blocked(context, prefs, kind, now, work = it.workId?.let(infos::get)) }
-        val shown = reason == null && PublicationNotifier.postTest(context, items, grouped = what == What.GROUPED)
+        val shown = reason == null && PublicationNotifier.postTest(context, items, grouped)
         val delivery = if (shown) Delivery.POSTED else Delivery.NOT_POSTED
-        repository.notices.add(items.map { it.copy(delivery = delivery.name, deliveredAt = now.takeIf { shown }, note = if (shown) NOTE else "$NOTE: ${reason ?: PublicationLog.NOTE_SECURITY}") })
+        val note = if (shown) NOTE else "$NOTE: ${reason ?: PublicationLog.NOTE_SECURITY}"
+        // Una prueba programada ya estaba en el historial (en espera): solo se apunta cómo salió; si se borró mientras
+        // salía, no vuelve.
+        if (!scheduled) repository.notices.add(items.map { it.copy(delivery = delivery.name, deliveredAt = now.takeIf { shown }, note = note) })
+        else repository.publications.database.noticeDao().setDelivery(items.map { it.id }, delivery.name, now.takeIf { shown }, note)
         return when {
             shown -> "Aviso de prueba enviado. Tócalo para abrir la ficha" + (if (kind == NoticeKind.CHAPTERS) " o pulsa «Leer» para abrir el capítulo" else "") + "; también está en el historial (campana del Calendario)."
             reason != null -> "No se ha mostrado: $reason Queda en el historial, marcado como prueba."
@@ -82,8 +109,9 @@ object NoticeTest {
         }
     }
 
-    /** Borra los avisos de prueba (historial y Android). Devuelve cuántos. */
+    /** Borra los avisos de prueba (historial y Android) y la prueba programada que aún no ha salido. Devuelve cuántos. */
     suspend fun clear(context: Context, repository: MangaRepository): Int {
+        runCatching { WorkManager.getInstance(context).cancelUniqueWork(WORK) }
         val ids = repository.publications.database.noticeDao().testIds()
         PublicationNotifier.cancelTest(context, ids)
         repository.notices.delete(ids)
@@ -111,17 +139,51 @@ object NoticeTest {
         )
     }
 
-    /** Envía una prueba dentro de [seconds] segundos (para probarla con la app cerrada o en segundo plano). */
-    fun sendLater(context: Context, what: What, seconds: Long = 60) {
-        val request = OneTimeWorkRequestBuilder<Later>().setInitialDelay(seconds, TimeUnit.SECONDS).setInputData(workDataOf("what" to what.name)).build()
-        WorkManager.getInstance(context).enqueueUniqueWork("notice-test", ExistingWorkPolicy.REPLACE, request)
+    /**
+     * M9.1 §2.3: programa una prueba dentro de [seconds] segundos (para probarla con la app cerrada o en segundo plano). Queda
+     * ya en el historial, «en espera», como un aviso real retenido por las horas de silencio: si lo borras antes (o pulsas
+     * «Borrar avisos de prueba»), no sale. El repartidor de avisos reales no lo toca. Devuelve el mensaje para la pantalla.
+     */
+    suspend fun schedule(context: Context, repository: MangaRepository, what: What = What.SINGLE, seconds: Long = 60, now: Long = System.currentTimeMillis()): String {
+        val items = build(repository, what, now) ?: return emptyMessage(what)
+        // El nuevo trabajo sustituye al anterior: la prueba que esperaba ya no saldría (no se queda «en espera» para siempre).
+        val dao = repository.publications.database.noticeDao()
+        dao.byIds(dao.testIds()).filter { it.delivery == Delivery.WAITING.name }.map { it.id }.takeIf { it.isNotEmpty() }
+            ?.let { dao.setDelivery(it, Delivery.NOT_POSTED.name, null, "$NOTE: sustituido por otra prueba programada") }
+        repository.notices.add(items.map { it.copy(delivery = Delivery.WAITING.name, note = "$NOTE programado: sale en un minuto si no lo borras") })
+        val request = OneTimeWorkRequestBuilder<Later>().setInitialDelay(seconds, TimeUnit.SECONDS)
+            .setInputData(workDataOf("ids" to items.joinToString("\n") { it.id }, "grouped" to (what == What.GROUPED))).build()
+        WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, request)
+        return "Programado: ya está en el historial, «en espera». En un minuto, más o menos, llegará; puedes cerrar Shiori. Si lo borras antes del historial, no llega."
     }
+
+    /**
+     * La prueba programada: sale solo lo que sigue en el historial (lo borrado no sale) con las mismas reglas que un aviso
+     * real. Devuelve el mensaje, o null si ya no queda nada que mostrar.
+     */
+    suspend fun runScheduled(context: Context, repository: MangaRepository, prefs: NoticePrefs, ids: List<String>, grouped: Boolean, now: Long = System.currentTimeMillis()): String? {
+        val dao = repository.publications.database.noticeDao()
+        // Con el cerrojo del reparto, como el borrado: una prueba borrada mientras sale no se muestra ni vuelve.
+        return PublicationNotifier.lock.withLock {
+            val items = ids.chunked(500).flatMap { dao.byIds(it) }.filter { isTest(it) && it.delivery == Delivery.WAITING.name }
+            if (items.isEmpty()) null else show(context, repository, prefs, items, grouped, now, scheduled = true)
+        }
+    }
+
+    /** Cancela la prueba programada si ya no queda ninguna «en espera» en el historial. */
+    suspend fun cancelIfNoneWaiting(context: Context, dao: NoticeDao) {
+        if (dao.byIds(dao.testIds()).none { it.delivery == Delivery.WAITING.name }) {
+            runCatching { WorkManager.getInstance(context).cancelUniqueWork(WORK) }
+        }
+    }
+
+    private const val WORK = "notice-test"
 
     class Later(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result {
             val container = applicationContext.appContainer
-            val what = runCatching { What.valueOf(inputData.getString("what").orEmpty()) }.getOrDefault(What.SINGLE)
-            runCatching { send(applicationContext, container.repository, container.settings.settings.first().notices, what) }
+            val ids = inputData.getString("ids").orEmpty().split('\n').filter { it.isNotBlank() }
+            runCatching { runScheduled(applicationContext, container.repository, container.settings.settings.first().notices, ids, inputData.getBoolean("grouped", false)) }
             return Result.success()
         }
     }

@@ -159,7 +159,7 @@ class SourceDiagnostics(private val repository: MangaRepository) {
         report.rawNames.takeIf { it.isNotEmpty() }?.let { "  Nombres en la fuente: ${it.joinToString { n -> "«$n»" }}" },
     )
 
-    /** Lo que cuenta como capítulos de la historia (ver docs/capitulos.md). */
+    /** Lo que cuenta como capítulos de la historia. */
     private fun story(list: List<Chapter>): String {
         val c = Coverage.of(list)
         return "  De la historia: ${c.narrative}" + (c.last?.let { " · último ${number(it)}" } ?: "") +

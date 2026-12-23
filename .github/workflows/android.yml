@@ -1,17 +1,24 @@
 name: Compilar APK
 
-# Compila la app en cada push. En la rama main, si la firma está configurada,
-# publica una "Release" con el APK: la app la detecta y avisa de la actualización.
+# Compila y prueba la app en cada push, sin publicar nada. Una versión pública solo sale a mano:
+# Actions → Compilar APK → Run workflow en main con «Publicar» marcado. Usa el nombre de
+# version.properties (p. ej. 1.1.0) y el número de compilación como número interno.
 on:
   push:
     branches: ["**"]
   workflow_dispatch:
+    inputs:
+      publicar:
+        description: "Publicar como versión estable (solo en main)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 concurrency:
-  group: android-${{ github.ref }}
+  # Una publicación a mano no se cancela por un push a la misma rama (ni al revés).
+  group: android-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -19,11 +26,22 @@ jobs:
     runs-on: ubuntu-latest
     # Con una prueba bloqueada, GitHub esperaría hasta 6 horas: mejor fallar y relanzar.
     timeout-minutes: 50
+    outputs:
+      version: ${{ steps.version.outputs.name }}
     env:
       VERSION_CODE: ${{ github.run_number }}
-      VERSION_NAME: 1.0.${{ github.run_number }}
+      PUBLICAR: ${{ github.event_name == 'workflow_dispatch' && inputs.publicar && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v6
+
+      - name: Versión
+        id: version
+        run: |
+          base=$(sed -n 's/^VERSION_NAME=//p' version.properties)
+          # Las compilaciones de desarrollo no gastan el número público.
+          if [ "$PUBLICAR" = true ]; then name="$base"; else name="$base-dev.$VERSION_CODE"; fi
+          echo "VERSION_NAME=$name" >> "$GITHUB_ENV"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - name: Usar Java 21
         run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
@@ -83,16 +101,23 @@ jobs:
           retention-days: 7
 
       - name: Publicar versión
-        if: github.ref == 'refs/heads/main' && env.SIGNING_KEYSTORE_PATH != ''
+        if: env.PUBLICAR == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git log -1 --pretty=%B | grep -vE '^(Co-Authored-By|Claude-Session):' > notes.txt
-          gh release create "v$VERSION_NAME" "Shiori-v$VERSION_NAME.apk" \
-            --title "Shiori v$VERSION_NAME" --notes-file notes.txt --target "$GITHUB_SHA"
+          if [ -z "$SIGNING_KEYSTORE_PATH" ]; then echo "::error::Sin la firma no se publica."; exit 1; fi
+          # Un nombre público se usa una sola vez (también si esa versión ya pasó a borrador).
+          # Todas las páginas; primero a una variable (con pipefail, un grep -q que corta la tubería daría un falso «no»).
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -q "^v$VERSION_NAME-build" <<< "$tags"; then
+            echo "::error::Ya existe la versión $VERSION_NAME: sube el número en version.properties."; exit 1
+          fi
+          # La etiqueta termina en el número interno: así la detecta también el actualizador de la v1.0.231,
+          # que lee el último número de la etiqueta.
+          gh release create "v$VERSION_NAME-build$VERSION_CODE" "Shiori-v$VERSION_NAME.apk" \
+            --title "Shiori v$VERSION_NAME" --notes-file .github/release/notas.md --target "$GITHUB_SHA" --latest
 
-      # Durante las pruebas de migración no se borra ninguna versión anterior (se revisan a mano
-      # más adelante con Actions → "Limpiar versiones").
+      # Las versiones anteriores se pasan a borrador a mano, tras comprobar la nueva: Actions → "Limpiar versiones".
 
   # Prueba instrumentada: el APK release (con R8) en un emulador Android ejecuta la sonda de
   # extensiones. No bloquea la publicación (va después), pero marca la compilación si falla.
@@ -101,7 +126,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      VERSION_NAME: 1.0.${{ github.run_number }}
+      VERSION_NAME: ${{ needs.build.outputs.version }}
     steps:
       - uses: actions/checkout@v6
 

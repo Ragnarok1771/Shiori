@@ -120,7 +120,9 @@ class LibraryBenchmark {
         assumeTrue("Solo bajo demanda (-Dperf=<archivo.md>)", !out.isNullOrBlank())
         measure(50) // calentamiento
         // Mediana de 5 de cada medida.
-        val rows = listOf(100, 500, 2_000).map { size -> (1..5).map { measure(size) }.let { runs ->
+        // M9.1 §2.5: -DperfSizes=10000 mide otros tamaños (de serie, los de siempre).
+        val sizes = System.getProperty("perfSizes")?.split(',')?.mapNotNull { it.trim().toIntOrNull() } ?: listOf(100, 500, 2_000)
+        val rows = sizes.map { size -> (1..5).map { measure(size) }.let { runs ->
             fun med(sel: (Row) -> Long) = runs.map(sel).sorted()[runs.size / 2]
             Row(size, med { it.openMs }, med { it.searchMs }, med { it.filterMs }, med { it.sortMs }, runs.first().emissions)
         } }

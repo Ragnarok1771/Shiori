@@ -2046,6 +2046,22 @@ class MangaRepository(
         return read + rest
     }
 
+    /**
+     * M9.1 §2.3: para el aviso de prueba de una obra con dos capítulos: la última obra que abriste y dos de sus capítulos ya
+     * abiertos (los más recientes), en orden. null = no has abierto dos capítulos de una misma obra de tu Biblioteca.
+     */
+    suspend fun testPair(): Triple<String, String, List<String>>? {
+        val last = db.historyDao().latestInLibrary(1).firstOrNull() ?: return null
+        val keys = db.historyDao().recentOf(last.mangaId, 20).mapNotNull { it.chapterNumber?.toDoubleOrNull() }.distinct().take(2).sorted()
+            .map(com.mangamanhwa.app.data.update.PublicationLog::keyOf)
+        return if (keys.size == 2) Triple(last.mangaId, last.title, keys) else null
+    }
+
+    /** M9.1 §2.3: el capítulo [key] de [workId] que ya abriste (fuente y capítulo), para «Leer» en un aviso de prueba. */
+    suspend fun openedChapter(workId: String, key: String): Pair<String, String>? =
+        db.historyDao().recentOf(workId, 200).firstOrNull { h -> h.chapterNumber?.toDoubleOrNull()?.let(com.mangamanhwa.app.data.update.PublicationLog::keyOf) == key }
+            ?.let { h -> (h.sourceId ?: readingRef(workId) ?: return null) to h.chapterId }
+
     /** M8.1 §1.11: el último capítulo que abriste de la obra (fuente y capítulo), para «Leer» en un aviso de prueba. */
     suspend fun lastOpened(workId: String): Pair<String, String>? =
         db.historyDao().latestOf(workId)?.let { h -> (h.sourceId ?: readingRef(workId) ?: return null) to h.chapterId }
@@ -2394,6 +2410,13 @@ class MangaRepository(
                     sourceId = chapter.mangaId,
                 ),
             )
+            // M9.1 §2.3: un aviso de prueba de esta obra queda resuelto al abrir sus capítulos (solo el aviso de prueba).
+            // Solo la primera vez que se abre este capítulo después de la prueba, no en cada página.
+            val tests = if (notStory) emptyList() else runCatching { db.noticeDao().unreadTests(workId) }.getOrDefault(emptyList())
+            if (tests.any { previous == null || it.createdAt > previous.updatedAt }) {
+                runCatching { notices.resolveChapters(workId, now) }
+                runCatching { onSeen?.invoke(workId) }
+            }
         }
         when {
             entry == null -> runCatching { setStatus(manga ?: manga(chapter.mangaId), ReadingStatus.READING) }

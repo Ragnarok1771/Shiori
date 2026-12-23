@@ -104,6 +104,9 @@ data class NoticeEntity(
 /** Avisos de capítulos que aún no han salido (sus capítulos esperan en el registro de publicaciones). */
 private const val UNSENT_CHAPTERS = "delivery IN ('NEW','WAITING') AND kind IN ('CHAPTERS','TRANSLATION') AND chapters IS NOT NULL"
 
+/** Avisos reales (no de prueba) con capítulos. */
+private const val REAL_CHAPTERS = "kind IN ('CHAPTERS','TRANSLATION') AND chapters IS NOT NULL AND id NOT LIKE 'TEST|%'"
+
 @Dao
 interface NoticeDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -124,15 +127,28 @@ interface NoticeDao {
     @Query("SELECT DISTINCT kind FROM notices")
     fun observeKinds(): Flow<List<String>>
 
-    /** Los avisos de capítulos que aún no han salido (nuevos o en espera) entre los que cumplen los filtros. */
-    @Query(
-        "SELECT * FROM notices WHERE (:kind IS NULL OR kind = :kind) AND (:unread = 0 OR readAt IS NULL) " +
-            "AND kind IN ('CHAPTERS','TRANSLATION') AND delivery IN ('NEW','WAITING')",
-    )
-    suspend fun unsentChaptersWhere(kind: String?, unread: Boolean): List<NoticeEntity>
+    /** M9.1: los avisos que cumplen los filtros (los que va a borrar [deleteWhere]). */
+    @Query("SELECT * FROM notices WHERE (:kind IS NULL OR kind = :kind) AND (:unread = 0 OR readAt IS NULL)")
+    suspend fun where(kind: String?, unread: Boolean): List<NoticeEntity>
 
-    @Query("SELECT * FROM notices WHERE id IN (:ids) AND kind IN ('CHAPTERS','TRANSLATION') AND delivery IN ('NEW','WAITING')")
-    suspend fun unsentChaptersIn(ids: List<String>): List<NoticeEntity>
+    @Query("SELECT * FROM notices WHERE id IN (:ids)")
+    suspend fun byIds(ids: List<String>): List<NoticeEntity>
+
+    /** M9.1: los avisos reales (no de prueba) con capítulos, de una obra o de todas ([workId] null). */
+    @Query("SELECT * FROM notices WHERE (:workId IS NULL OR workId = :workId) AND $REAL_CHAPTERS")
+    suspend fun chapterNotices(workId: String?): List<NoticeEntity>
+
+    /** M9.1: los avisos reales que salieron en Android y siguen sin leer (lo que dicen los resúmenes). */
+    @Query("SELECT * FROM notices WHERE delivery = 'POSTED' AND readAt IS NULL AND id NOT LIKE 'TEST|%' ORDER BY createdAt")
+    suspend fun unreadPosted(): List<NoticeEntity>
+
+    /** M9.1: los avisos de prueba con capítulos de una obra ya leídos. */
+    @Query("SELECT * FROM notices WHERE workId = :workId AND id LIKE 'TEST|%' AND chapters IS NOT NULL AND readAt IS NOT NULL")
+    suspend fun chapterTestsRead(workId: String): List<NoticeEntity>
+
+    /** M9.1: los avisos de prueba con capítulos de una obra, sin leer. */
+    @Query("SELECT * FROM notices WHERE workId = :workId AND id LIKE 'TEST|%' AND chapters IS NOT NULL AND readAt IS NULL")
+    suspend fun unreadTests(workId: String): List<NoticeEntity>
 
     @Query("DELETE FROM notices WHERE (:kind IS NULL OR kind = :kind) AND (:unread = 0 OR readAt IS NULL)")
     suspend fun deleteWhere(kind: String?, unread: Boolean): Int
@@ -145,20 +161,16 @@ interface NoticeDao {
     @Query("SELECT id FROM notices WHERE id LIKE 'TEST|%'")
     suspend fun testIds(): List<String>
 
-    /** Los que aún no han salido (para la reparación de capítulos en espera sin aviso). */
-    @Query("SELECT * FROM notices WHERE delivery IN ('NEW','WAITING')")
-    suspend fun unsent(): List<NoticeEntity>
-
     @Query("SELECT COUNT(*) FROM notices WHERE readAt IS NULL")
     fun observeUnread(): Flow<Int>
 
     @Query("SELECT * FROM notices WHERE id = :id")
     suspend fun get(id: String): NoticeEntity?
 
-    @Query("SELECT * FROM notices WHERE delivery = 'WAITING' ORDER BY createdAt")
+    @Query("SELECT * FROM notices WHERE delivery = 'WAITING' AND id NOT LIKE 'TEST|%' ORDER BY createdAt")
     suspend fun waiting(): List<NoticeEntity>
 
-    @Query("SELECT * FROM notices WHERE delivery = 'NEW' ORDER BY createdAt")
+    @Query("SELECT * FROM notices WHERE delivery = 'NEW' AND id NOT LIKE 'TEST|%' ORDER BY createdAt")
     suspend fun fresh(): List<NoticeEntity>
 
     /** M8.1: avisos de capítulos que salieron en Android y siguen sin leer. */

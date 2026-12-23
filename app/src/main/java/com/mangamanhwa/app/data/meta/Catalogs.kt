@@ -39,8 +39,7 @@ import java.io.IOException
  *   una) y caché persistente de [CatalogPolicy.TTL_DAYS] días.
  * - AniList: sus condiciones (cláusula 5) prohíben usar la API, también sus datos públicos de obras, en
  *   servicios de listas o seguimiento que compitan con el suyo; desde agosto de 2026 ya no prevén
- *   autorizarlo a petición. Shiori tiene biblioteca con estados, así que no se consulta AniList (M6-0:
- *   docs/m6-viabilidad-anilist.md).
+ *   autorizarlo a petición. Shiori tiene biblioteca con estados, así que no se consulta AniList.
  * Nunca se usan los registros de lanzamientos (traducciones, casi siempre en inglés) como prueba de que
  * haya algo en español.
  */

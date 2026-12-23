@@ -57,7 +57,7 @@ comprueba su firma.
 | MangaDex | Lectura y catálogo | API pública, sin cuenta |
 | MyAnimeList | Seguimiento y metadatos (tipo, estado, capítulos) | API oficial con el Client ID de Shiori; la cuenta es opcional |
 | MangaUpdates | Estado de publicación y capítulos de la obra original | API pública, sin cuenta; se cita la fuente, se espacian las peticiones y se guarda en caché |
-| AniList | — | **No se consulta**: sus condiciones no permiten usar su API en apps de listas o seguimiento sin autorización. Se pedirá si se integra (M6) |
+| AniList | — | **No se consulta**: sus condiciones no permiten usar su API en apps de listas o seguimiento sin autorización. Se pedirá si se integra |
 | Repositorios de extensiones | Lectura desde otras webs | Solo los que añade el usuario |
 
 Criterios: solo datos públicos y servicios que lo permiten; ningún repositorio predeterminado sin una

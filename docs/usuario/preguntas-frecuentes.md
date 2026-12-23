@@ -4,6 +4,11 @@
 Shiori no trae repositorios de extensiones. MangaDex funciona desde el principio; para otras webs,
 añade un repositorio (ver [extensiones y repositorios](extensiones-y-repositorios.md)).
 
+**¿Por qué Shiori no recomienda fuentes ni repositorios?**
+Porque no puede garantizar que una web de terceros sea legal en tu país, segura o duradera, y una lista
+«recomendada» lo daría a entender. Por eso no trae ninguno ni sugiere ninguno: los añades tú a mano, y Shiori
+comprueba la dirección, la firma y la compatibilidad de cada extensión. MangaDex funciona sin añadir nada.
+
 **¿Es seguro el repositorio X?**
 Shiori no lo puede saber ni lo recomienda. Solo comprueba que la dirección sea `https://` y que cada
 extensión esté firmada con la llave del repositorio.
@@ -38,3 +43,12 @@ la cambia.
 **¿Cómo paso todo a otro móvil?**
 Ajustes → Copias de seguridad → crear copia, y restaurarla en el otro móvil (las extensiones se vuelven
 a descargar y se comprueba su firma).
+
+**¿Por qué la versión pasó de 1.0.231 a 1.1.0?**
+Cambió la forma de numerar: ahora cada versión estable se llama 1.1.0, 1.1.1, 1.2.0… La etiqueta de GitHub
+lleva además «-build» y un número interno, que es lo que usa la app (también las versiones 1.0.x) para saber
+que hay una más nueva. Se actualiza igual, encima y sin perder nada.
+
+**¿Dónde están las versiones anteriores?**
+En GitHub solo queda publicada la última versión estable, que es la que conviene instalar. Las anteriores no se
+han borrado, pero ya no se ofrecen para descargar.

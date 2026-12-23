@@ -58,7 +58,10 @@ data class AppUpdate(
     /** SHA-256 del APK publicado (en hexadecimal), si GitHub la da: la descarga tiene que coincidir. */
     val sha256: String? = null,
     val digest: DigestState = if (sha256 != null) DigestState.VALID else DigestState.ABSENT,
-)
+) {
+    /** El nombre público («v1.1.0»), sin el número interno de la etiqueta. */
+    val title: String get() = UpdateChecker.titleOf(tag)
+}
 
 /**
  * El APK descargado y comprobado. [sha256Verified]: coincidió con la huella de GitHub (false = GitHub no
@@ -68,7 +71,8 @@ data class DownloadedUpdate(val file: File, val sha256Verified: Boolean)
 
 /**
  * Busca nuevas versiones en las "Releases" del repositorio de GitHub.
- * Cada versión se publica con la etiqueta `v1.0.<número>`, donde <número> es el versionCode.
+ * Cada versión se publica con la etiqueta `v<versión pública>-build<versionCode>` (p. ej. `v1.1.0-build240`);
+ * hasta la v1.0.231 era `v1.0.<versionCode>`. En las dos, el versionCode es el último número de la etiqueta.
  */
 class UpdateChecker(
     private val client: OkHttpClient,
@@ -294,6 +298,9 @@ class UpdateChecker(
         fun sameSigners(installed: Set<String>, downloaded: Set<String>): Boolean =
             installed.isEmpty() || (downloaded.isNotEmpty() && installed == downloaded)
 
+        /** No cambiar la regla: la v1.0.231 y anteriores la usan igual para ver si hay versión nueva. */
         fun versionCodeOf(tag: String): Int? = Regex("(\\d+)$").find(tag)?.value?.toIntOrNull()
+
+        fun titleOf(tag: String): String = tag.substringBefore("-build")
     }
 }

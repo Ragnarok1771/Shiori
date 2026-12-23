@@ -535,17 +535,20 @@ private fun ProfilesSection(settings: Settings, repo: SettingsRepository) {
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val profile = exporting
         exporting = null
-        if (uri != null && profile != null) {
-            message = runCatching {
-                context.contentResolver.openOutputStream(uri)!!.use { it.write(AppearanceProfile.export(profile).toByteArray()) }
-                "Perfil «${profile.name}» exportado."
-            }.getOrElse { "No se pudo guardar el archivo: ${it.message}" }
+        // M9.1 §2.4: leer y escribir el archivo, fuera del hilo de la pantalla.
+        if (uri != null && profile != null) scope.launch {
+            message = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)!!.use { it.write(AppearanceProfile.export(profile).toByteArray()) }
+                    "Perfil «${profile.name}» exportado."
+                }.getOrElse { "No se pudo guardar el archivo: ${it.message}" }
+            }
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.openInputStream(uri)!!.use { input -> String(input.readNBytesCompat(64_001)) }
+        if (uri != null) scope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { context.contentResolver.openInputStream(uri)!!.use { input -> String(input.readNBytesCompat(AppearanceProfile.MAX_FILE + 1)) } }
             }.fold(
                 onSuccess = { text -> AppearanceProfile.import(text).fold({ imported = it }, { message = it.message }) },
                 onFailure = { message = "No se pudo leer el archivo: ${it.message}" },

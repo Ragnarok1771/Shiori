@@ -75,7 +75,7 @@ data class Settings(
     val exploreLayout: LibraryLayout = LibraryLayout.GRID3,
     /** Cuándo se da un capítulo por leído (sin tiempo mínimo en ningún caso). */
     val completion: CompletionMode = CompletionMode.AUTO,
-    /** Qué se sincroniza con MyAnimeList (ver docs/myanimelist.md). */
+    /** Qué se sincroniza con MyAnimeList. */
     val mal: MalOptions = MalOptions(),
     /** Precarga de los capítulos siguientes en el lector (auditoría v1.0.62 §4). */
     val prefetch: PrefetchOptions = PrefetchOptions(),

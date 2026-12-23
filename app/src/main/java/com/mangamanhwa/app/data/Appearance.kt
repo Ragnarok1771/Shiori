@@ -206,26 +206,49 @@ data class AppearanceProfile(
     companion object {
         private const val FORMAT = "shiori-apariencia"
 
+        /** M9.1 §2.4: la versión del archivo que escribe esta app (las de 1 a esta se leen). */
+        const val FILE_VERSION = 1
+        const val MAX_FILE = 64_000
+
+        /** El archivo; [format] y [version] faltan en los que exportó la v1.0.231 (se leen como versión 1). */
         @Serializable
-        private data class FileV1(val format: String = FORMAT, val version: Int = 1, val profile: AppearanceProfile)
+        private data class File(val format: String? = null, val version: Int? = null, val profile: AppearanceProfile)
 
         @Serializable
         private data class Saved(val profiles: List<AppearanceProfile> = emptyList())
 
-        /** El archivo que se exporta (texto JSON legible). */
-        fun export(profile: AppearanceProfile): String = Json { prettyPrint = true; encodeDefaults = false }.encodeToString(FileV1.serializer(), FileV1(profile = profile.sanitized()))
+        private val COLOR = Regex("[A-Z_]{1,24}=[0-9a-fA-F]{1,8}")
+
+        /** El archivo que se exporta (texto JSON legible), con su formato y su versión escritos. */
+        fun export(profile: AppearanceProfile): String = Json { prettyPrint = true; encodeDefaults = false }
+            .encodeToString(File.serializer(), File(format = FORMAT, version = FILE_VERSION, profile = profile.sanitized()))
 
         /**
-         * Lee un archivo exportado. Devuelve el perfil o el motivo por el que no vale (no es un archivo de apariencia de
-         * Shiori, es de una versión más nueva, está dañado o es demasiado grande).
+         * Lee un archivo exportado y comprueba todo antes de que se aplique nada. Devuelve el perfil o el motivo por el que no
+         * vale (vacío, demasiado grande, de otra app, de una versión no válida o más nueva, incompleto o dañado).
          */
         fun import(text: String): Result<AppearanceProfile> = runCatching {
-            require(text.length <= 64_000) { "El archivo es demasiado grande para ser un perfil de apariencia." }
-            val file = runCatching { Appearance.JSON.decodeFromString(FileV1.serializer(), text) }
+            require(text.isNotBlank()) { "El archivo está vacío." }
+            // En bytes, como se lee el archivo (una letra con tilde ocupa dos); un corte a mitad de letra no baja de ahí.
+            require(text.toByteArray().size <= MAX_FILE) { "El archivo es demasiado grande para ser un perfil de apariencia." }
+            val tree = runCatching { Appearance.JSON.parseToJsonElement(text) as kotlinx.serialization.json.JsonObject }
                 .getOrElse { throw IllegalArgumentException("No es un perfil de apariencia de Shiori, o está dañado.") }
-            require(file.format == FORMAT) { "No es un perfil de apariencia de Shiori." }
-            require(file.version <= 1) { "El perfil es de una versión más nueva de Shiori. Actualiza la app para importarlo." }
-            file.profile.sanitized()
+            val format = (tree["format"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+            require(format == FORMAT || (format == null && "format" !in tree && "version" !in tree && "profile" in tree)) { "No es un perfil de apariencia de Shiori." }
+            val version = tree["version"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() ?: 0 } ?: 1
+            require(version >= 1) { "La versión del perfil no es válida, así que no se puede importar." }
+            require(version <= FILE_VERSION) { "El perfil es de una versión más nueva de Shiori. Actualiza la app para importarlo." }
+            require(tree["profile"] is kotlinx.serialization.json.JsonObject) { "El perfil está incompleto: le falta la apariencia." }
+            val file = runCatching { Appearance.JSON.decodeFromJsonElement(File.serializer(), tree) }
+                .getOrElse { throw IllegalArgumentException("El perfil está incompleto o dañado.") }
+            val p = file.profile
+            require(p.name.isNotBlank()) { "El perfil está incompleto: no tiene nombre." }
+            require(p.colors.isEmpty() || p.colors.split(';').all { COLOR.matches(it) }) { "Los colores del perfil están dañados." }
+            val sections = HomeSection.entries.mapTo(HashSet()) { it.name }
+            require(listOfNotNull(p.homeOrder, p.homeHidden).all { list -> list.split(',').filter { it.isNotBlank() }.all { it in sections } }) {
+                "La organización de Inicio del perfil está dañada."
+            }
+            p.sanitized()
         }
 
         fun parseAll(saved: String?): List<AppearanceProfile> =

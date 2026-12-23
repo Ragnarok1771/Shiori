@@ -12,7 +12,6 @@ import java.text.Normalizer
 
 // ---------------------------------------------------------------------------------------------
 // M4 (complemento): identificar cada obra en MyAnimeList con todos sus títulos conocidos.
-// Investigación del caso que lo motivó: docs/m4-vinculacion-myanimelist.md.
 // ---------------------------------------------------------------------------------------------
 
 /**
