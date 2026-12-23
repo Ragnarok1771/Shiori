@@ -581,7 +581,9 @@ class MalSync(
     fun syncNow(userAsked: Boolean = true) {
         // Pulsado con otra sincronización en marcha (p. ej. la de conectar): espera a que acabe y se hace después.
         if (_state.value.running && !userAsked) return
-        scope.launch { runCatching { syncAll(userAsked) } }
+        // M7.1 §1.6: autoriza lo que esperaba al pulsar, aunque esta sincronización espere detrás de otra.
+        val asked = if (userAsked) waitingNow() else emptySet()
+        scope.launch { runCatching { syncAll(userAsked, asked) } }
     }
 
     /** "Importar mi lista": sigue aunque se salga de la pantalla. */
@@ -603,8 +605,11 @@ class MalSync(
      * Sincroniza toda la biblioteca. Las obras sin vincular se buscan en MyAnimeList (primero por el
      * número que da MangaDex, luego por título); las que no se encuentran se vuelven a probar en una semana.
      */
-    /** [userAsked]: «Sincronizar ahora» (envía también lo vinculado a mano que esperaba a que sincronizaras tú). */
-    suspend fun syncAll(userAsked: Boolean = true): Int = lock.withLock {
+    /**
+     * [userAsked]: «Sincronizar ahora» (envía también lo vinculado a mano que esperaba a que sincronizaras tú). [asked]: lo
+     * que esperaba en el momento de pedirla (ver [waitingNow]); lo vinculado después sigue esperando a la siguiente.
+     */
+    suspend fun syncAll(userAsked: Boolean = true, asked: Set<String> = if (userAsked) waitingNow() else emptySet()): Int = lock.withLock {
         if (!client.connected) return@withLock 0
         _state.update { it.copy(running = true, progress = "Leyendo tu lista de MyAnimeList…", message = null) }
         var message = "No se pudo sincronizar."
@@ -613,7 +618,7 @@ class MalSync(
             val options = optionsOf()
             // M7 (auditoría de M6.1): pulsar «Sincronizar ahora» autoriza ya lo que esperaba, antes de leer tu lista: si
             // esa lectura falla (sin conexión), se reintenta como lo demás pendiente. Lo vinculado después sigue esperando.
-            if (userAsked) authorizeWaiting(account)
+            if (userAsked) authorizeWaiting(account, asked)
             val remote = client.myList(account).associateBy { it.id }
             val library = db.libraryDao().getAll()
             var synced = 0
@@ -644,7 +649,7 @@ class MalSync(
                     if (origin != entry.originalLanguage) db.libraryDao().setOrigin(entry.mangaId, origin)
                 }
                 // Una obra que falla (p. ej. MyAnimeList la quitó) no detiene las demás.
-                runCatching { if (syncOne(entry, link, remote[link.malId], options, account, userAsked)) synced++ }
+                runCatching { if (syncOne(entry, link, remote[link.malId], options, account)) synced++ }
                     .onSuccess { answered++ }
                     .onFailure {
                         if (it is CancellationException) throw it
@@ -1882,7 +1887,7 @@ class MalSync(
      * leídos se quedan con el mayor de los dos. Devuelve true si cambió algo en algún lado.
      */
     private suspend fun syncOne(
-        entry: LibraryEntity, stored: MalLinkEntity, remote: MalEntry?, options: MalOptions, account: Int, userAsked: Boolean,
+        entry: LibraryEntity, stored: MalLinkEntity, remote: MalEntry?, options: MalOptions, account: Int,
     ): Boolean {
         // Volvió a tu lista (la añadiste en MyAnimeList): se olvida que la habías quitado desde Shiori (y lo que
         // se guarde después parte de ahí, para no volver a escribir la marca vieja).
@@ -1890,10 +1895,10 @@ class MalSync(
         // No está en la lista de MyAnimeList: solo se añade si se pidió (nunca se borra nada allí), y nunca si la
         // quitaste tú de la lista desde Shiori (M3 §21).
         val waitingAdd = manualAddFor(link)
-        // M6.1 §1: vinculada a mano con «Sincronizar sola» apagada: solo la envía «Sincronizar ahora».
-        if (waitingAdd?.waiting == true && !autoSync && !userAsked) return false
-        // Pediste sincronizar: ya está autorizada; si el envío falla (sin conexión), se reintenta como lo demás pendiente.
-        val pendingAdd = if (waitingAdd?.waiting == true && userAsked) waitingAdd.copy(waiting = false).also(::putManualAdd) else waitingAdd
+        // M6.1 §1: vinculada a mano con «Sincronizar sola» apagada: solo la envía «Sincronizar ahora», que la autoriza al
+        // pedirla ([authorizeWaiting]). Si aún espera es que se vinculó después de pedirla (M7.1 §1.6): a la siguiente.
+        if (waitingAdd?.waiting == true && !autoSync) return false
+        val pendingAdd = waitingAdd
         val manual = pendingAdd != null
         if (remote == null && !manual && (!options.autoAdd || link.offList)) {
             if (link.syncedStatus != null || link.dirty) dao.upsert(link.copy(syncedStatus = null, dirty = false))
@@ -2016,16 +2021,31 @@ class MalSync(
     }
 
     /**
-     * «Sincronizar ahora»: lo vinculado a mano de [account] que esperaba queda autorizado (y se reintenta si no sale). Solo
-     * lo que esperaba en ese momento; una decisión posterior (quitarla, «Esta no es mi obra», otro número) lo anula.
+     * Lo vinculado a mano que espera ahora mismo, de la cuenta conectada: lo que autoriza pulsar «Sincronizar ahora» en
+     * este momento (M7.1 §1.6). Cada elección guarda la obra, el número y la cuenta: si después la cambias, ya no coincide.
      */
-    private suspend fun authorizeWaiting(account: Int) {
-        // Las guardadas por la v1.0.219 (solo la obra) se completan antes con su vinculación.
+    internal fun waitingNow(): Set<String> = synchronized(this) {
+        val now = client.knownAccountId
+        rawManualAdds().filterTo(HashSet()) { r ->
+            val add = ManualAdd.decode(r) ?: return@filterTo true // de la v1.0.219 (solo la obra): se completa al sincronizar
+            add.waiting && (now == null || add.account == now)
+        }
+    }
+
+    /**
+     * «Sincronizar ahora»: lo vinculado a mano de [account] que esperaba al pedirla ([asked]) queda autorizado (y se
+     * reintenta si no sale). Lo vinculado después, otra cuenta o una decisión posterior (quitarla, «Esta no es mi obra»,
+     * otro número: cambian lo guardado) no.
+     */
+    private suspend fun authorizeWaiting(account: Int, asked: Set<String>) {
+        // Las guardadas por la v1.0.219 (solo la obra) se completan antes con su vinculación; si seguían igual, cuentan.
+        val legacy = synchronized(this) { rawManualAdds().filterTo(HashSet()) { it in asked && ManualAdd.decode(it) == null } }
         dao.all().filter { it.account == account && it.malId > 0 }.forEach { manualAddFor(it) }
         synchronized(this) {
             val raw = rawManualAdds()
             val updated = raw.mapTo(HashSet()) { r ->
-                ManualAdd.decode(r)?.takeIf { it.waiting && it.account == account }?.copy(waiting = false)?.encode() ?: r
+                ManualAdd.decode(r)?.takeIf { it.waiting && it.account == account && (r in asked || it.workId in legacy) }
+                    ?.copy(waiting = false)?.encode() ?: r
             }
             if (updated != raw) prefs.edit { putStringSet(KEY_MANUAL_ADD, updated) }
         }
@@ -2091,7 +2111,7 @@ class MalSync(
         val entry = db.libraryDao().get(workId) ?: return
         val account = account()
         val link = dao.get(workId)?.takeIf { it.malId > 0 && it.account == account } ?: return
-        syncOne(entry, link, client.listStatus(link.malId, account), optionsOf(), account, userAsked = false)
+        syncOne(entry, link, client.listStatus(link.malId, account), optionsOf(), account)
     }
 
     /** Hasta qué capítulo (entero) se ha leído en Shiori. */
