@@ -6,6 +6,7 @@ import com.mangamanhwa.app.data.stats.GoalState
 import com.mangamanhwa.app.data.stats.GoalType
 import com.mangamanhwa.app.data.stats.Goals
 import com.mangamanhwa.app.data.stats.ReadingGoalEntity
+import com.mangamanhwa.app.data.stats.dayOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -25,10 +26,24 @@ class GoalsM7Test {
     private fun goal(type: GoalType, period: GoalPeriod, target: Int, start: LocalDate = today, end: LocalDate? = null, id: String = "g") =
         ReadingGoalEntity(id, "Objetivo", type.name, target, period.name, start.toEpochDay(), end?.toEpochDay(), ms(start))
 
-    private val activity = DailyActivity(
-        chapters = mapOf(today.minusDays(2) to 5, today.minusDays(1) to 7, today to 4, today.minusDays(9) to 3),
+    private fun at(day: LocalDate, h: Int, m: Int = 0) = day.atTime(h, m).atZone(zone).toInstant().toEpochMilli()
+
+    /** Actividad coherente: los capítulos con su hora (como la construye ActivityIndex). */
+    private fun activityOf(reads: List<Long>, millis: Map<LocalDate, Long> = emptyMap(), done: List<Pair<String, Long>> = emptyList()) =
+        DailyActivity(
+            chapters = reads.groupingBy { dayOf(it, zone) }.eachCount(),
+            millis = millis,
+            worksDone = done.groupBy({ dayOf(it.second, zone) }, { it.first }).mapValues { it.value.toSet() },
+            readsAt = reads.sorted(),
+            doneAt = done,
+            zone = zone,
+        )
+
+    private val activity = activityOf(
+        reads = List(5) { at(today.minusDays(2), 12) } + List(7) { at(today.minusDays(1), 12) } + List(4) { at(today, 12) } +
+            List(3) { at(today.minusDays(9), 12) },
         millis = mapOf(today to 20 * 60_000L, today.minusDays(1) to 45 * 60_000L, today.minusDays(3) to 30 * 60_000L),
-        worksDone = mapOf(today.minusDays(1) to setOf("w1"), today to setOf("w1", "w2")),
+        done = listOf("w1" to at(today.minusDays(1), 12), "w1" to at(today, 12), "w2" to at(today, 12)),
     )
 
     @Test fun thirtyMinutesADay() {
@@ -73,11 +88,11 @@ class GoalsM7Test {
     @Test fun historyListsClosedPeriodsAndSkipsFullyPausedOnes() {
         val created = today.minusDays(4) // sábado 12
         var g = goal(GoalType.CHAPTERS, GoalPeriod.DAY, 5, start = created)
-        // Se pausa el domingo 13 por la noche y se reanuda el martes 15: solo el lunes 14 estuvo en pausa entero (el
-        // domingo, hasta la pausa, sí contaba).
-        g = Goals.pause(g, LocalDate.of(2026, 12, 13), 1)
+        // Se pausa el domingo 13 por la noche y se reanuda el martes 15 por la mañana: solo el lunes 14 estuvo en pausa
+        // entero (el domingo, hasta la pausa, sí contaba).
+        g = Goals.pause(g, at(LocalDate.of(2026, 12, 13), 23), activity)
         assertEquals(GoalState.PAUSED.name, g.state)
-        g = Goals.resume(g, LocalDate.of(2026, 12, 15), 2)
+        g = Goals.resume(g, at(LocalDate.of(2026, 12, 15), 8), activity)
         val h = Goals.history(g, today, activity, zone)
         assertEquals(listOf(LocalDate.of(2026, 12, 15), LocalDate.of(2026, 12, 13), LocalDate.of(2026, 12, 12)), h.map { it.from })
         assertEquals(7, h[0].value)
@@ -86,23 +101,23 @@ class GoalsM7Test {
     }
 
     @Test fun daysInPauseDoNotCount() {
-        // Semanal desde el lunes 14; pausado el lunes (cuenta ese día) y reanudado el miércoles 16 (cuenta desde ese día):
-        // lo del martes 15 no cuenta.
+        // Semanal desde el lunes 14; pausado el lunes por la noche y reanudado el miércoles 16 de madrugada: lo del
+        // martes 15 no cuenta.
         var g = goal(GoalType.CHAPTERS, GoalPeriod.WEEK, 50, start = LocalDate.of(2026, 12, 14))
         val all = Goals.progress(g, LocalDate.of(2026, 12, 20), activity)!!.value
-        g = Goals.resume(Goals.pause(g, LocalDate.of(2026, 12, 14), 1), LocalDate.of(2026, 12, 16), 2)
+        g = Goals.resume(Goals.pause(g, at(LocalDate.of(2026, 12, 14), 23), activity), at(LocalDate.of(2026, 12, 16), 1), activity)
         val tuesday = Goals.valueIn(GoalType.CHAPTERS, LocalDate.of(2026, 12, 15), LocalDate.of(2026, 12, 15), activity)
         assertEquals(all - tuesday, Goals.progress(g, LocalDate.of(2026, 12, 20), activity)!!.value)
     }
 
     @Test fun customIntervalPausedBeforeItStartsLeavesNoResult() {
         var g = goal(GoalType.CHAPTERS, GoalPeriod.CUSTOM, 1, start = LocalDate.of(2026, 12, 10), end = LocalDate.of(2026, 12, 15))
-        g = Goals.pause(g, LocalDate.of(2026, 12, 8), 1)
+        g = Goals.pause(g, at(LocalDate.of(2026, 12, 8), 12), activity)
         assertEquals(emptyList<Any>(), Goals.history(g, today, activity, zone))
     }
 
     @Test fun finishingEarlyKeepsAPartialResult() {
-        val g = Goals.finish(goal(GoalType.CHAPTERS, GoalPeriod.WEEK, 20, start = LocalDate.of(2026, 12, 7)), ms(today))
+        val g = Goals.finish(goal(GoalType.CHAPTERS, GoalPeriod.WEEK, 20, start = LocalDate.of(2026, 12, 7)), at(today, 20), activity)
         assertNull("finalizado: ya no tiene periodo en curso", Goals.progress(g, today, activity))
         val h = Goals.history(g, today, activity, zone)
         assertEquals(2, h.size)

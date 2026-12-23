@@ -80,7 +80,11 @@ Una importación de 200 capítulos de MyAnimeList **no** crea actividad.
 - Valoraciones: las de M3 (la principal elegida en cada obra); las obras sin valorar no cuentan en
   medias; se muestra cuántas obras hay detrás de cada media.
 - Objetivos: el progreso es el del periodo natural en curso (toda la semana, aunque lo crees el
-  miércoles). Un periodo en que el objetivo estuvo pausado entero no aparece en el historial. «Días de
+  miércoles). Pausar y reanudar tienen efecto en el momento (M7.1; antes la pausa empezaba al día siguiente) y
+  finalizar congela el resultado en ese momento. Los capítulos y las obras terminadas tienen su hora; el tiempo se
+  guarda por días, así que la pausa apunta el tiempo leído ese día al pausar y al reanudar. Las pausas hechas en la
+  v1.0.223 se siguen leyendo por días (empezaban al día siguiente) y un objetivo finalizado en la v1.0.223 cuenta
+  todo el día en que se finalizó. Un periodo en que el objetivo estuvo pausado entero no aparece en el historial. «Días de
   lectura» no admite periodo diario. Ningún objetivo viene creado de serie. Sin notificaciones (M8).
 - Rendimiento: todo se calcula fuera del hilo principal a partir de unas pocas consultas agregadas;
   ninguna consulta por tarjeta.
@@ -110,6 +114,7 @@ Una importación de 200 capítulos de MyAnimeList **no** crea actividad.
 | 6 | Clasificaciones (reglas M3, muestra) que abren la ficha | `StatsM7Test.rankingsOpenWorksAndShowSamples`, `StatsM7UiTest.activityChartHasExactValuesAndRankingsOpenTheFicha` | Pasa (automática) |
 | 7 | Estadísticas por obra: resultados conocidos y sin consultas al abrir la ficha | `WorkStatsM7Test.*`, `StatsM7UiTest.workStatsLoadOnlyWhenExpanded` | Pasa (automática) |
 | 8 | Objetivos: tipos y periodos, simultáneos, pausados, historial, final anticipado, intervalo personalizado, sin actividad = 0 | `GoalsM7Test.*` (incluye `daysInPauseDoNotCount`) | Pasa (automática) |
+| 8b | Pausa, reanudación y final en el momento (M7.1 §1.5): 10 + pausa + 5 + reanudar + 3 = 13 de 30 (actividad general 18); minutos, días y obras; varias pausas en un día; pausa que cruza el fin de un periodo; finalizar congela; pausas de la v1.0.223; copia restaurada dos veces | `GoalsPauseM71Test` (10) | Pasa (automática) |
 | 8 | Objetivos en la interfaz: crear (con validación), pausar, reanudar, finalizar y eliminar con confirmación; ninguno por defecto; los datos de lectura no cambian | `GoalsM7UiTest.createPauseResumeFinishAndDelete`, `ActivityM7Test.deletingAGoalKeepsReadingData` | Pasa (automática) |
 | 9 | Sesión de 10 min desde las 23:55 → 5 + 5 min | `ReadingTimeM7Test.sessionAcrossMidnightIsSplit` | Pasa (automática) |
 | 9 | Cambio de hora de Chile (abril y septiembre) y fin de año | `ReadingTimeM7Test.chileSpringForwardMidnightDoesNotExist`, `ReadingTimeM7Test.chileFallBackRepeatedHourCountsRealTime`, `ReadingTimeM7Test.newYearSessionGoesToBothYears`, `ReadingTimeM7Test.multiDaySpanIsSplitPerDay` | Pasa (automática) |

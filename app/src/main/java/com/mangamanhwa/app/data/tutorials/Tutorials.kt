@@ -524,7 +524,7 @@ object Tutorials {
                 "Toca «Nuevo objetivo». Elige qué contar: capítulos, minutos leyendo, días con lectura u obras terminadas.",
                 "Elige cuánto y cada cuánto: cada día, cada semana, cada mes, cada año o unas fechas concretas. Ponle nombre si quieres (si no, se le pone uno).",
                 "Cada objetivo dice cuánto llevas, cuánto falta, las fechas y los días que quedan, y los resultados de los periodos anteriores.",
-                "Editar cambia la meta y recalcula su historial. Pausar deja de contar desde mañana hasta que lo reanudes: lo de hoy sigue contando (los periodos pausados enteros no salen en el historial). Finalizar lo cierra hoy y lo pasa al historial; no se puede reanudar.",
+                "Editar cambia la meta y recalcula su historial. Pausar deja de contar en ese mismo momento y Reanudar vuelve a contar desde que lo pulsas: lo que leas mientras está en pausa sigue en tu actividad, pero no en el objetivo (los periodos pausados enteros no salen en el historial). Finalizar lo cierra en ese momento con lo hecho hasta entonces y lo pasa al historial; no se puede reanudar.",
                 "Eliminar pide confirmación y borra el objetivo y su historial; tus lecturas, tiempos y estadísticas no cambian.",
             )
             p("Un objetivo de días necesita un periodo de más de un día (no se puede pedir «3 días» en un solo día). Un objetivo de fechas concretas termina solo tras su último día.")

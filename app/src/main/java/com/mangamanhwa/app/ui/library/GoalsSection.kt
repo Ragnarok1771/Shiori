@@ -145,11 +145,11 @@ internal fun GoalsSection(viewModel: LibraryViewModel) {
                     Spacer(Modifier.height(8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { editing = g }) { Text("Editar") }
-                        val now = System.currentTimeMillis()
+                        // La hora del toque, no la de la última vez que se dibujó la tarjeta.
                         if (g.state == GoalState.PAUSED.name) {
-                            OutlinedButton(onClick = { viewModel.saveGoal(Goals.resume(g, today, now)) }) { Text("Reanudar") }
+                            OutlinedButton(onClick = { viewModel.saveGoal(Goals.resume(g, System.currentTimeMillis(), daily)) }) { Text("Reanudar") }
                         } else {
-                            OutlinedButton(onClick = { viewModel.saveGoal(Goals.pause(g, today, now)) }) { Text("Pausar") }
+                            OutlinedButton(onClick = { viewModel.saveGoal(Goals.pause(g, System.currentTimeMillis(), daily)) }) { Text("Pausar") }
                         }
                         OutlinedButton(onClick = { finishing = g }) { Text("Finalizar") }
                         TextButton(onClick = { deleting = g }) { Text("Eliminar") }
@@ -212,7 +212,7 @@ internal fun GoalsSection(viewModel: LibraryViewModel) {
             title = { Text("¿Finalizar «${g.name}»?") },
             text = { Text("Deja de contar desde hoy y pasa al historial con su resultado. No se puede reanudar.") },
             confirmButton = {
-                TextButton(onClick = { viewModel.saveGoal(Goals.finish(g, System.currentTimeMillis())); finishing = null }) { Text("Finalizar") }
+                TextButton(onClick = { viewModel.saveGoal(Goals.finish(g, System.currentTimeMillis(), daily)); finishing = null }) { Text("Finalizar") }
             },
             dismissButton = { TextButton(onClick = { finishing = null }) { Text("Cancelar") } },
         )
