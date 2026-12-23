@@ -2,7 +2,7 @@
 
 <img src="docs/img/banner.png" width="100%" alt="Shiori: tu próxima historia comienza aquí. Lector y biblioteca de manga, manhwa y manhua para Android">
 
-<a href="https://github.com/Ragnarok1771/Shiori/releases/latest"><img src="https://img.shields.io/github/v/release/Ragnarok1771/Shiori?style=flat-square&label=versi%C3%B3n%20estable&color=FF5C8A&cacheSeconds=1800" alt="Versión estable"></a>
+<a href="https://github.com/Ragnarok1771/Shiori/releases/latest"><img src="https://img.shields.io/github/v/release/Ragnarok1771/Shiori?display_name=release&style=flat-square&label=versi%C3%B3n%20estable&color=FF5C8A&cacheSeconds=1800" alt="Versión estable"></a>
 <img src="https://img.shields.io/badge/Android-8.0%2B-1f1f26?style=flat-square&logo=android&logoColor=FF5C8A" alt="Android 8.0 o posterior">
 <img src="https://img.shields.io/badge/idioma-espa%C3%B1ol-1f1f26?style=flat-square" alt="En español">
 <img src="https://img.shields.io/badge/sin%20anuncios%20ni%20cuentas-1f1f26?style=flat-square" alt="Sin anuncios ni cuentas obligatorias">
