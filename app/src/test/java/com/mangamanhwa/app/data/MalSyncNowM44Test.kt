@@ -5,6 +5,7 @@ import com.mangamanhwa.app.data.mal.MalHistoryEntity
 import com.mangamanhwa.app.data.mal.MalSync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -35,7 +36,11 @@ class MalSyncNowM44Test : MalTestBase() {
         val w = add(ref, title)
         searchByQuery[title] = page(node(id, title))
         s.identifySoon(w)
-        kotlinx.coroutines.withTimeout(15_000) { while (malOf(w) == null) kotlinx.coroutines.delay(50) }
+        // Espera a que acabe la vinculación entera (vínculo, cola de envío e historial, en ese orden), no solo al vínculo:
+        // en una máquina lenta la prueba podía vaciar la cola antes de que la obra entrara en ella (CI 225).
+        kotlinx.coroutines.withTimeout(15_000) {
+            while (db.malHistoryDao().of(w).none { it.kind == MalHistoryEntity.LINK }) kotlinx.coroutines.delay(50)
+        }
         assertEquals(id, malOf(w))
         return w
     }
@@ -50,6 +55,16 @@ class MalSyncNowM44Test : MalTestBase() {
         assertEquals(1, sends(7501))
         assertEquals("READING", db.malLinkDao().get(w)!!.syncedStatus)
         assertTrue(db.malHistoryDao().of(w).any { it.kind == MalHistoryEntity.LINK && it.malId == 7501 })
+    }
+
+    /** Dos pasadas a la vez (la de pendientes y la programada) envían la obra una sola vez. */
+    @Test fun twoDrainsAtOnceSendOnce() = runBlocking {
+        byId[7509] = node(7509, "Lighthouse of Paper Tides")
+        autoLinked(sync, "md-s9", 7509, "Lighthouse of Paper Tides")
+        val a = async(Dispatchers.Default) { sync.drainLinkQueue() }
+        val b = async(Dispatchers.Default) { sync.drainLinkQueue() }
+        assertEquals(listOf(0, 0), listOf(a.await(), b.await()))
+        assertEquals(1, sends(7509))
     }
 
     /** §14.22: con la sincronización automática apagada no se envía nada (queda en Shiori). */
