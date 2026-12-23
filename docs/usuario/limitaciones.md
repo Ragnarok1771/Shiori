@@ -23,8 +23,13 @@
   otros móviles llega con las copias, como leído «desde una copia»). Las relecturas solo se cuentan cuando son
   seguras (se registran desde M7), y las obras terminadas no se comparan con periodos anteriores a M7 (antes no se
   apuntaban). Las pausas de objetivos hechas en la versión 1.0.223 se siguen contando por días (empezaban al día
-  siguiente) y un objetivo finalizado en esa versión cuenta todo el día en que se finalizó; desde la 1.0.224, pausar,
-  reanudar y finalizar tienen efecto en el momento. No hay avisos de objetivos: quedan para M8, que no está autorizado.
+  siguiente) y un objetivo finalizado en esa versión cuenta todo el día en que se finalizó; desde la 1.0.226, pausar,
+  reanudar y finalizar tienen efecto en el momento.
+- Calendario y avisos (M8): probados automáticamente y en simulación, no todavía en el teléfono. Android puede
+  retrasar la entrega de lo que espera (horas de silencio, resumen diario y recordatorios): no hay hora exacta. Ningún
+  catálogo integrado publica fechas oficiales de regreso; la fecha de regreso la pones tú en la ficha y no avisa. Los
+  cambios de programación son estimados, y los avisos de fuentes encontradas y los recordatorios de objetivos están
+  desactivados de serie. El historial de avisos no va en las copias de seguridad.
 - MyAnimeList (M6.1): siguen pendientes de comprobar en el teléfono el uso prolongado con «Sincronizar sola» apagada
   y las comprobaciones contra el servicio real descritas en la entrega de M6.1.
 - Las valoraciones y reseñas de Shiori son privadas y locales: no se envían a MyAnimeList ni a ningún sitio, y
