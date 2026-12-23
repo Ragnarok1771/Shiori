@@ -379,7 +379,9 @@ class NoticesM8Test {
         detect("f", 1.0, listOf("2"))
         deliver()
         assertNull(only().readAt)
-        center.markChaptersRead("f")
+        // M8.1: leer el capítulo (no abrir la ficha) lo resuelve.
+        log.markReadKey("f", "2")
+        center.resolveChapters("f")
         assertNotNull(only().readAt)
     }
 
@@ -429,7 +431,8 @@ class NoticesM8Test {
         val read = NoticeTargets.resolve(repository, chapterNotice, read = true)
         assertTrue(read is NoticeTargets.Target.Detail && read.note != null)
         assertEquals(NoticeTargets.Target.Detail("l"), NoticeTargets.resolve(repository, chapterNotice, read = false))
-        assertNotNull(center.get(chapterNotice.id)!!.readAt) // abrirlo lo marca como leído
+        // M8.1 §1.1/§1.10: abrirlo (la ficha) no lo da por leído: sigue pendiente hasta que leas el capítulo.
+        assertNull(center.get(chapterNotice.id)!!.readAt)
         // Obra quitada de la Biblioteca.
         db.libraryDao().delete("l")
         assertTrue(NoticeTargets.resolve(repository, chapterNotice, read = false) is NoticeTargets.Target.Unavailable)

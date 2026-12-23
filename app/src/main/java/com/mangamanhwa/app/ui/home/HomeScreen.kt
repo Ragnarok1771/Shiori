@@ -118,6 +118,9 @@ fun HomeScreen(
     val genres by viewModel.genres.collectAsStateWithLifecycle()
     var customizing by remember { mutableStateOf(false) }
     val feed = feedState.feed
+    // M9: cómo se ve Inicio (Ajustes › Apariencia › Inicio y Tarjetas › Inicio).
+    val look = com.mangamanhwa.app.ui.theme.LocalAppearance.current
+    val homeLook = look.homeLayout
 
     PullToRefreshBox(
         isRefreshing = feedState.refreshing,
@@ -129,9 +132,12 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "carousel") {
-                val hasCarousel = feed != null && feed.featured.isNotEmpty()
+                val hasCarousel = !homeLook.minimal && feed != null && feed.featured.isNotEmpty()
                 Box {
-                    if (hasCarousel) {
+                    if (homeLook.minimal) {
+                        // M9: Inicio mínimo, sin el carrusel de portadas grandes (solo el hueco de la barra de estado).
+                        Spacer(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp))
+                    } else if (hasCarousel) {
                         FeaturedCarousel(
                             items = feed.featured,
                             libraryIds = libraryIds,
@@ -162,12 +168,16 @@ fun HomeScreen(
                 StartCard(onOpenExplore = onOpenExplore, onOpenExtensions = onOpenExtensions, onOpenTutorials = onOpenTutorials)
             }
 
-            settings.homeOrder.filterNot { it in settings.homeHidden }.forEach { section ->
+            settings.homeOrder.filterNot { it in settings.homeHidden }
+                .filter { !homeLook.minimal || it in MINIMAL_SECTIONS }
+                .forEach { section ->
+                val sectionLook = homeLook.of(section)
+                fun <T> List<T>.limited(): List<T> = if (sectionLook.count > 0) take(sectionLook.count) else this
                 when (section) {
                     HomeSection.CONTINUE -> if (lastRead.isNotEmpty()) {
                         item(key = "continue") {
-                            Section(section.label, action = "Ver todo", onAction = onOpenLibrary) {
-                                items(lastRead, key = { it.entry.mangaId }) { item ->
+                            Section(section.label, action = "Ver todo", onAction = onOpenLibrary, spacing = look.home.spacing.dp) {
+                                items(lastRead.limited(), key = { it.entry.mangaId }) { item ->
                                     ContinueCard(item, onOpenManga = onOpenManga, onRead = onRead)
                                 }
                             }
@@ -181,18 +191,20 @@ fun HomeScreen(
                     HomeSection.DISCOVER -> item(key = "discover") {
                         LaunchedEffect(Unit) { viewModel.ensureDiscovery() }
                         DiscoverySection(
-                            state = discovery,
+                            state = discovery.copy(items = discovery.items.limited()),
                             onSelect = viewModel::selectDiscovery,
                             onRetry = viewModel::retryDiscovery,
                             onOpenManga = onOpenManga,
+                            look = sectionLook,
+                            style = look.home,
                         )
                     }
 
                     HomeSection.TOP10 -> {
-                        val top = feed?.trending.orEmpty().take(10)
+                        val top = feed?.trending.orEmpty().take(10).limited()
                         if (top.isNotEmpty()) {
                             item(key = "top10") {
-                                Section(section.label, subtitle = "Según MangaDex: lo más seguido de lo que acaba de salir en español") {
+                                Section(section.label, subtitle = "Según MangaDex: lo más seguido de lo que acaba de salir en español", spacing = look.home.spacing.dp) {
                                     itemsIndexed(top, key = { _, m -> m.id }) { index, manga ->
                                         TopCard(index + 1, manga, onClick = { onOpenManga(manga.id) })
                                     }
@@ -202,13 +214,12 @@ fun HomeScreen(
                     }
 
                     HomeSection.LIBRARY_NEWS -> item(key = "news") {
-                        Section(section.label) {
-                            if (news.isEmpty()) {
-                                item {
-                                    EmptyRowText("Cuando salgan capítulos nuevos de lo que lees, aparecerán aquí.")
-                                }
-                            }
-                            items(news, key = { it.mangaId }) { entry ->
+                        Column(Modifier.padding(top = 20.dp)) {
+                            SectionTitle(section.label)
+                            CoverItems(
+                                news.limited(), key = { it.mangaId }, look = sectionLook, width = COMPACT_WIDTH, spacing = look.home.spacing.dp,
+                                empty = "Cuando salgan capítulos nuevos de lo que lees, aparecerán aquí.",
+                            ) { entry, modifier ->
                                 MangaCoverCard(
                                     title = entry.title,
                                     coverUrl = entry.coverUrl,
@@ -216,7 +227,8 @@ fun HomeScreen(
                                     highlight = newBadgeText(newLabelCount(entry)),
                                     caption = entry.latestChapter?.let { "Cap. ${formatNumber(it)}" },
                                     onClick = { onOpenManga(entry.mangaId) },
-                                    modifier = Modifier.width(COMPACT_WIDTH),
+                                    modifier = modifier,
+                                    style = look.home,
                                 )
                             }
                         }
@@ -224,19 +236,20 @@ fun HomeScreen(
 
                     HomeSection.UPDATES -> item(key = "updates") {
                         // Las extensiones no dan una lista común de novedades: lo de tus obras sale en "Nuevos capítulos".
-                        Section(section.label, subtitle = "Capítulos recién publicados en MangaDex") {
-                            val updates = feed?.updates.orEmpty()
-                            if (updates.isEmpty()) {
-                                item { EmptyRowText(if (feedState.loading) "Cargando…" else "Sin novedades por ahora.") }
-                            }
-                            items(updates, key = { it.manga.id }) { update ->
+                        Column(Modifier.padding(top = 20.dp)) {
+                            SectionTitle(section.label, "Capítulos recién publicados en MangaDex")
+                            CoverItems(
+                                feed?.updates.orEmpty().limited(), key = { it.manga.id }, look = sectionLook, width = 112.dp, spacing = look.home.spacing.dp,
+                                empty = if (feedState.loading) "Cargando…" else "Sin novedades por ahora.",
+                            ) { update, modifier ->
                                 MangaCoverCard(
                                     title = update.manga.title,
                                     coverUrl = update.manga.coverUrl,
                                     badge = update.manga.kind,
                                     caption = updateCaption(update),
                                     onClick = { onOpenManga(update.manga.id) },
-                                    modifier = Modifier.width(112.dp),
+                                    modifier = modifier,
+                                    style = look.home,
                                 )
                             }
                         }
@@ -539,15 +552,55 @@ private fun Section(
     subtitle: String? = null,
     action: String? = null,
     onAction: () -> Unit = {},
+    spacing: androidx.compose.ui.unit.Dp = 10.dp,
     content: LazyListScope.() -> Unit,
 ) {
     Column(Modifier.padding(top = 20.dp)) {
         SectionTitle(title, subtitle, action, onAction)
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing),
             content = content,
         )
+    }
+}
+
+/** Secciones de Inicio que se ven en el modo mínimo (M9). */
+private val MINIMAL_SECTIONS = setOf(HomeSection.CONTINUE, HomeSection.MY_LIST)
+
+/**
+ * M9: las portadas de una sección de Inicio en fila deslizable (de serie) o en cuadrícula, con el tamaño elegido.
+ * [width] es el ancho de siempre de la tarjeta en la fila.
+ */
+@Composable
+private fun <T> CoverItems(
+    items: List<T>,
+    key: (T) -> Any,
+    look: com.mangamanhwa.app.data.HomeSectionLook,
+    width: androidx.compose.ui.unit.Dp,
+    spacing: androidx.compose.ui.unit.Dp,
+    empty: String?,
+    card: @Composable (T, Modifier) -> Unit,
+) {
+    if (items.isEmpty()) {
+        if (empty != null) Box(Modifier.padding(horizontal = 16.dp)) { EmptyRowText(empty) }
+        return
+    }
+    if (look.grid) {
+        val columns = when (look.cover) { -1 -> 4; 1 -> 2; else -> 3 }
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(spacing)) {
+            items.chunked(columns).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                    row.forEach { card(it, Modifier.weight(1f)) }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    } else {
+        val scaled = width * when (look.cover) { -1 -> 0.8f; 1 -> 1.25f; else -> 1f }
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(spacing)) {
+            items(items, key = key) { card(it, Modifier.width(scaled)) }
+        }
     }
 }
 
@@ -646,6 +699,7 @@ private fun ContinueCard(item: LastRead, onOpenManga: (String) -> Unit, onRead: 
                 LinearProgressIndicator(
                     progress = { fraction.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(4.dp).clip(CircleShape),
+                    color = com.mangamanhwa.app.ui.theme.categoryColor(com.mangamanhwa.app.ui.theme.ThemeColor.PROGRESS),
                     drawStopIndicator = {},
                 )
                 Text(
@@ -692,6 +746,8 @@ private fun DiscoverySection(
     onSelect: (Discovery) -> Unit,
     onRetry: () -> Unit,
     onOpenManga: (String) -> Unit,
+    look: com.mangamanhwa.app.data.HomeSectionLook = com.mangamanhwa.app.data.HomeSectionLook(),
+    style: com.mangamanhwa.app.data.CardStyle? = null,
 ) {
     Column(Modifier.padding(top = 20.dp)) {
         SectionTitle("Descubrimiento inteligente", subtitle = "${state.selected.hint} · con datos de MangaDex")
@@ -713,6 +769,20 @@ private fun DiscoverySection(
             }
         }
         Spacer(Modifier.height(8.dp))
+        if (!state.loading && state.error == null && state.items.isNotEmpty()) {
+            CoverItems(state.items, key = { it.id }, look = look, width = 112.dp, spacing = style?.spacing?.dp ?: 10.dp, empty = null) { manga, modifier ->
+                MangaCoverCard(
+                    title = manga.title,
+                    coverUrl = manga.coverUrl,
+                    badge = manga.kind,
+                    caption = manga.genres.take(2).joinToString(" · ").ifEmpty { null },
+                    onClick = { onOpenManga(manga.id) },
+                    modifier = modifier,
+                    style = style,
+                )
+            }
+            return@Column
+        }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

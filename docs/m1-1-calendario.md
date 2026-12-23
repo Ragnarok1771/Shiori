@@ -127,7 +127,7 @@ Cambios:
   «visto» y no avisaba (posible causa del caso del sábado). Ahora queda pendiente y se avisa; abrir la
   ficha solo quita los avisos **ya enviados** de esa obra.
 - **Política de lectura**: si abres en el lector el capítulo del aviso antes de que salga, ese aviso
-  sobra y no sale (queda apuntado: «Lo estabas leyendo»). Los demás capítulos de la obra se avisan
+  sobra y no sale (queda apuntado: «Ya lo leíste (en el lector o marcado como leído)»). Los demás capítulos de la obra se avisan
   aunque estés leyendo. La descarga no se ve afectada.
 - Cada aviso no enviado dice **por qué**: avisos desactivados, sin permiso de Android, Android lo
   rechazó, obra no seguida (y el motivo) o restaurado de una copia.

@@ -45,6 +45,10 @@ data class Settings(
     val homeHidden: Set<HomeSection> = emptySet(),
     /** Colores elegidos en Apariencia ("ACCENT=ff…;…"); vacío = los de Shiori. */
     val themeColors: String = "",
+    /** M9: el resto de la apariencia (tarjetas, Inicio, Calendario, fichas, animaciones, texto, modo del sistema). */
+    val appearance: Appearance = Appearance(),
+    /** M9: perfiles de apariencia guardados (solo preferencias visuales). */
+    val appearanceProfiles: List<AppearanceProfile> = emptyList(),
     /** Modalidad de búsqueda en "Todas las fuentes" (la exhaustiva no se guarda: se pide cada vez). */
     val searchMode: SearchMode = SearchMode.EXTENDED,
     /** Prioridad de cada fuente de extensión (las que no están aquí son normales). */
@@ -283,6 +287,8 @@ class SettingsRepository(private val context: Context) {
         val homeOrder = stringPreferencesKey("home_order")
         val homeHidden = stringPreferencesKey("home_hidden")
         val themeColors = stringPreferencesKey("theme_colors")
+        val appearance = stringPreferencesKey("appearance")
+        val appearanceProfiles = stringPreferencesKey("appearance_profiles")
         val searchMode = stringPreferencesKey("search_mode")
         val sourceTiers = stringPreferencesKey("source_tiers")
         val adultMode = stringPreferencesKey("adult_mode")
@@ -367,6 +373,8 @@ class SettingsRepository(private val context: Context) {
         homeOrder = HomeSection.parseOrder(this[Keys.homeOrder]),
         homeHidden = HomeSection.parseSet(this[Keys.homeHidden]),
         themeColors = this[Keys.themeColors].orEmpty(),
+        appearance = Appearance.parse(this[Keys.appearance]),
+        appearanceProfiles = AppearanceProfile.parseAll(this[Keys.appearanceProfiles]),
         searchMode = SearchMode.from(this[Keys.searchMode]),
         sourceTiers = SourceTier.parse(this[Keys.sourceTiers]),
         adultMode = AdultMode.from(this[Keys.adultMode]),
@@ -531,6 +539,29 @@ class SettingsRepository(private val context: Context) {
         it[Keys.homeHidden] = hidden.joinToString(",") { s -> s.name }
     }
     suspend fun setThemeColors(encoded: String) = edit { it[Keys.themeColors] = encoded }
+
+    /** M9: guarda la apariencia (los valores de serie no ocupan nada: se quita el ajuste). */
+    suspend fun setAppearance(appearance: Appearance) = edit {
+        val clean = appearance.sanitized()
+        if (clean == Appearance()) it.remove(Keys.appearance) else it[Keys.appearance] = clean.encode()
+    }
+
+    suspend fun setAppearanceProfiles(profiles: List<AppearanceProfile>) = edit {
+        if (profiles.isEmpty()) it.remove(Keys.appearanceProfiles) else it[Keys.appearanceProfiles] = AppearanceProfile.encodeAll(profiles.map { p -> p.sanitized() })
+    }
+
+    /**
+     * M9: aplica un perfil: colores, apariencia y el orden/visibilidad de Inicio. Nada más (los perfiles solo contienen
+     * preferencias visuales).
+     */
+    suspend fun applyAppearanceProfile(profile: AppearanceProfile) = edit {
+        val p = profile.sanitized()
+        it[Keys.themeColors] = p.colors
+        val look = p.appearance
+        if (look == Appearance()) it.remove(Keys.appearance) else it[Keys.appearance] = look.encode()
+        p.homeOrder?.let { order -> it[Keys.homeOrder] = order }
+        p.homeHidden?.let { hidden -> it[Keys.homeHidden] = hidden }
+    }
     suspend fun setSearchMode(mode: SearchMode) = edit { if (mode in SearchMode.SAVED) it[Keys.searchMode] = mode.name }
     suspend fun setSourceTier(sourceId: Long, tier: SourceTier) = edit {
         val tiers = SourceTier.parse(it[Keys.sourceTiers]).toMutableMap()

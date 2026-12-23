@@ -333,8 +333,8 @@ fun ExploreScreen(
                 state = gridState,
                 columns = GridCells.Fixed(layout.columns),
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(com.mangamanhwa.app.ui.theme.LocalAppearance.current.explore.spacing.dp),
+                verticalArrangement = Arrangement.spacedBy(com.mangamanhwa.app.ui.theme.LocalAppearance.current.explore.spacing.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 if (formatHints.isNotEmpty()) item(key = "format-hints", span = { GridItemSpan(maxLineSpan) }) {
@@ -384,6 +384,7 @@ fun ExploreScreen(
                         coverLoading = card.cover == null && card.coverPending,
                         onClick = { onOpenManga(manga.id) },
                         list = layout.isList,
+                        style = com.mangamanhwa.app.ui.theme.LocalAppearance.current.explore,
                     )
                 }
                 if (state.loadingMore) {

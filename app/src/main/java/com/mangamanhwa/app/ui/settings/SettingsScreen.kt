@@ -10,10 +10,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import com.mangamanhwa.app.ui.theme.ColorPickerDialog
-import com.mangamanhwa.app.ui.theme.THEME_PRESETS
-import com.mangamanhwa.app.ui.theme.ThemeColor
-import com.mangamanhwa.app.ui.theme.ThemeColors
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Download
@@ -106,7 +102,7 @@ object SettingsRequests {
 }
 
 private enum class SettingsPage(val title: String, val subtitle: String, val icon: ImageVector) {
-    APPEARANCE("Apariencia", "Colores de toda la app, con rueda de color", Icons.Outlined.Palette),
+    APPEARANCE("Apariencia", "Temas, colores, tarjetas, Inicio, fichas, animaciones, texto y perfiles", Icons.Outlined.Palette),
     READER("Lector", "Modo de lectura, capítulos leídos y ahorro de datos", Icons.AutoMirrored.Outlined.MenuBook),
     LIBRARY("Biblioteca", "Orden de las secciones, avisos de capítulos y pesos de las valoraciones", Icons.Outlined.CollectionsBookmark),
     CALENDAR("Calendario y avisos", "Qué obras se siguen, tipos de aviso, horas de silencio, resumen y recordatorios", Icons.Outlined.CalendarMonth),
@@ -197,7 +193,7 @@ fun SettingsScreen(
             Text(page.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
         when (page) {
-            SettingsPage.APPEARANCE -> AppearancePage(settings, settingsRepository)
+            SettingsPage.APPEARANCE -> AppearanceCenter(settings, settingsRepository)
             SettingsPage.READER -> ReaderPage(settings, settingsRepository)
             SettingsPage.LIBRARY -> LibraryPage(settings, settingsRepository)
             SettingsPage.CALENDAR -> CalendarPage(settings, settingsRepository)
@@ -890,122 +886,6 @@ private fun StoragePage(onOpenDownloads: () -> Unit, cacheMb: Int) {
     ActionRow("Descargas", "Ocupan ${downloadsSize?.let(::formatBytes) ?: "…"} · toca para verlas o borrarlas", onOpenDownloads)
 }
 
-/** Apariencia: temas listos y cada color de la app con su rueda de color. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun AppearancePage(settings: Settings, repo: SettingsRepository) {
-    val scope = rememberCoroutineScope()
-    val colors = remember(settings.themeColors) { ThemeColors.parse(settings.themeColors) }
-    var editing by remember { mutableStateOf<ThemeColor?>(null) }
-    fun save(newColors: ThemeColors) = scope.launch { repo.setThemeColors(newColors.encode()) }
-
-    Text(
-        "Temas",
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
-    )
-    androidx.compose.foundation.layout.FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.padding(horizontal = 16.dp),
-    ) {
-        THEME_PRESETS.forEach { preset ->
-            val presetColors = ThemeColors(preset.colors.mapValues { it.value.toInt() })
-            val selected = colors.custom.filterKeys { it in PRESET_KEYS } == presetColors.custom
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable {
-                        // Se cambian fondo y colores principales; las etiquetas se conservan.
-                        save(ThemeColors(colors.custom.filterKeys { it !in PRESET_KEYS } + presetColors.custom))
-                    }
-                    .padding(4.dp),
-            ) {
-                Box(
-                    Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(presetColors[ThemeColor.BACKGROUND])
-                        .border(
-                            if (selected) 3.dp else 1.dp,
-                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                            CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(Modifier.size(16.dp).clip(CircleShape).background(presetColors[ThemeColor.ACCENT]))
-                        Box(Modifier.size(16.dp).clip(CircleShape).background(presetColors[ThemeColor.SECONDARY]))
-                    }
-                }
-                Text(preset.name, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
-            }
-        }
-    }
-
-    ThemeColor.entries.groupBy { it.group }.forEach { (group, keys) ->
-        Text(
-            group,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp),
-        )
-        keys.forEach { key ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { editing = key }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-            ) {
-                Box(
-                    Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(colors[key])
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                )
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(key.label)
-                    Text(
-                        if (key in colors.custom) "Personalizado" else "Por defecto",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text(
-                    "#%06X".format(colors[key].toArgb() and 0xFFFFFF),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-    if (colors.custom.isNotEmpty()) {
-        TextButton(
-            onClick = { save(ThemeColors()) },
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-        ) { Text("Restablecer todos los colores") }
-    }
-
-    editing?.let { key ->
-        ColorPickerDialog(
-            title = key.label,
-            initial = colors[key],
-            onDismiss = { editing = null },
-            onPick = { picked ->
-                save(colors.with(key, picked))
-                editing = null
-            },
-        )
-    }
-}
-
-/** Los colores que cambian los temas listos (las etiquetas no). */
-private val PRESET_KEYS = setOf(ThemeColor.ACCENT, ThemeColor.SECONDARY, ThemeColor.BACKGROUND)
 
 @Composable
 private fun UpdatesPage(settings: Settings, repo: SettingsRepository, updateViewModel: UpdateViewModel) {
@@ -1569,7 +1449,7 @@ private fun SourceTiersDialog(
 /** M5 §4.4: cómo se ve una pantalla (2, 3 o 4 columnas, o lista), en una fila de opciones. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun LayoutChoice(screen: String, current: com.mangamanhwa.app.data.LibraryLayout, onChange: (com.mangamanhwa.app.data.LibraryLayout) -> Unit) {
+internal fun LayoutChoice(screen: String, current: com.mangamanhwa.app.data.LibraryLayout, onChange: (com.mangamanhwa.app.data.LibraryLayout) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Text(screen, style = MaterialTheme.typography.bodyLarge)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

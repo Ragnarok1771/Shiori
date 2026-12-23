@@ -444,6 +444,8 @@ internal fun CalendarContent(
     onWeek: (Int) -> Unit = {},
 ) {
     val days = current.weeks[week] ?: current.days
+    // M9: solo aspecto (compacto, datos secundarios); nunca cambia qué se sigue ni los avisos.
+    val calLook = com.mangamanhwa.app.ui.theme.LocalAppearance.current.calendar
     // M4 §9: la posición en la lista de cada día se conserva al llegar datos nuevos (la clave es el día).
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     Column(Modifier.fillMaxSize()) {
@@ -468,10 +470,10 @@ internal fun CalendarContent(
         ) {
             LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.Adaptive(minSize = 110.dp),
+                columns = GridCells.Adaptive(minSize = if (calLook.compact) 84.dp else 110.dp),
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (calLook.compact) 6.dp else 10.dp),
+                verticalArrangement = Arrangement.spacedBy(if (calLook.compact) 6.dp else 10.dp),
                 modifier = Modifier.fillMaxSize().testTag(CALENDAR_GRID_TAG),
             ) {
                 if (selected < OTHERS_TAB) {
@@ -512,7 +514,7 @@ internal fun CalendarContent(
                         }
                     }
                 }
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                if (calLook.secondary) item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         "Publicado: ese día salió de verdad un capítulo. Disponible: ha salido hoy. Pendiente: hoy " +
                             "es su día y aún no ha salido. Manual: programada por ti. Habitual: muchas publicaciones ese " +
@@ -532,7 +534,8 @@ internal fun CalendarContent(
 @Composable
 private fun BadgeLine(badge: DayBadge, work: TrackedWork) {
     val colors = MaterialTheme.colorScheme
-    val (bg, fg) = when (badge) {
+    val calLook = com.mangamanhwa.app.ui.theme.LocalAppearance.current.calendar
+    val (bg, fg) = if (!calLook.categoryColors) colors.surfaceContainerHighest to colors.onSurface else when (badge) {
         DayBadge.AVAILABLE -> NewBadgeColor to com.mangamanhwa.app.ui.theme.contentOn(NewBadgeColor)
         DayBadge.CONFIRMED, DayBadge.MANUAL, DayBadge.HABITUAL, DayBadge.ANNOUNCED -> colors.primaryContainer to colors.onPrimaryContainer
         DayBadge.PENDING -> colors.tertiaryContainer to colors.onTertiaryContainer
@@ -550,13 +553,15 @@ private fun BadgeLine(badge: DayBadge, work: TrackedWork) {
                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
             )
         }
-        Text(
-            " " + work.frequency.label.lowercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (calLook.secondary) {
+            Text(
+                " " + work.frequency.label.lowercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

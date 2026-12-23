@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
@@ -253,17 +254,20 @@ class ScreenshotTour {
         rule.onNodeWithText("Apariencia").performClick()
         settle(1200)
         shot("16_apariencia")
-        rule.onNodeWithText("Color principal").performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.settings.lookSectionTag("THEMES")).performClick()
+        settle(800)
+        rule.onNodeWithText("Color principal").performScrollTo().performClick()
         settle(1200)
         shot("16b_rueda_color")
         rule.onNodeWithText("Cancelar").performClick()
         settle(600)
-        rule.onNodeWithText("Océano").performClick()
+        rule.onNodeWithText("Océano").performScrollTo().performClick()
         settle(1500)
         shot("16c_tema_oceano")
         rule.onNodeWithText("Claro").performClick()
         settle(1500)
         shot("16d_tema_claro")
+        back(); settle(800)
         back(); settle(800)
         tab("Inicio")
         settle(3000)
@@ -272,8 +276,11 @@ class ScreenshotTour {
         settle(800)
         rule.onNodeWithText("Apariencia").performClick()
         settle(800)
-        rule.onNodeWithText("Shiori").performClick()
+        rule.onNodeWithTag(com.mangamanhwa.app.ui.settings.lookSectionTag("THEMES")).performClick()
+        settle(800)
+        rule.onNodeWithText("Shiori clásico").performClick()
         settle(1200)
+        back(); settle(800)
         back(); settle(800)
         rule.onNodeWithText("MyAnimeList").performClick()
         settle(1200)

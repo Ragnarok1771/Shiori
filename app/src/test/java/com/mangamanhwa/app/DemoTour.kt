@@ -307,7 +307,12 @@ class DemoTour {
         settle(600)
         rule.onNodeWithText("Publicación").performClick()
         settle(1000)
+        // M8.1 §1.13: que se vean «Fecha de regreso anunciada» y «Avisos de esta obra».
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasTestTag("publication_notices"))
+        settle(600)
         shot("ficha-publicacion")
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Continuar", substring = true))
+        settle(600)
         rule.onAllNodesWithText("Continuar", substring = true).onFirst().performClick()
         settle(5000)
         shot("lector-menu")

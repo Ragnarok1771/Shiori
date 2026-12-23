@@ -138,13 +138,27 @@ Las portadas no se pierden entre pantallas y puedes elegir otra sin cambiar de f
 <td valign="top">
 
 **🎓 Tutoriales completos**<br>
-159 temas en 12 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
+161 temas en 12 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
 
 </td>
 <td valign="top">
 
 **🔒 Sin cuentas ni anuncios**<br>
 Se instala y se usa. Shiori no trae ni recomienda repositorios de extensiones: decides tú qué añadir.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**🎨 A tu gusto**<br>
+Once temas, colores por categoría con aviso de contraste, tarjetas, Inicio, Calendario y fichas a tu manera, animaciones reducidas, tamaño del texto y perfiles de apariencia. De serie, el aspecto de siempre.
+
+</td>
+<td valign="top">
+
+**🔔 Avisos por capítulo**<br>
+Leer el capítulo 101 resuelve solo su aviso; el 102 sigue pendiente. Historial completo, «Leer» desde cada aviso y «Probar notificaciones» para ver cómo llegan.
 
 </td>
 </tr>

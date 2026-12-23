@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.outlined.Schedule
+import com.mangamanhwa.app.data.FichaSection
 import com.mangamanhwa.app.data.download.DownloadState
 import com.mangamanhwa.app.data.download.DownloadEntity
 import androidx.compose.material3.AlertDialog
@@ -22,6 +23,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -335,6 +338,8 @@ fun DetailScreen(
         },
     ) { padding ->
         val manga = state.manga
+        val fichaLook = com.mangamanhwa.app.ui.theme.LocalAppearance.current.ficha
+        var showHidden by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
         when {
             manga == null && state.loading -> LoadingBox(Modifier.padding(padding))
             manga == null -> MessageBox(
@@ -397,107 +402,143 @@ fun DetailScreen(
                 if (state.suggestion != null) {
                     item { SuggestionCard(state, onAccept = viewModel::acceptSuggestion, onDismiss = viewModel::dismissSuggestion) }
                 }
-                item(key = "valoracion") {
-                    com.mangamanhwa.app.ui.ratings.RatingRow(
-                        rating = rating,
-                        malScore = state.malLink?.takeIf { state.showMalScore && it.malId > 0 }?.malScore,
-                        onClick = { ratingOpen = true },
-                    )
-                }
-                item(key = "resena") {
-                    com.mangamanhwa.app.ui.reviews.ReviewRow(review = review, onClick = { reviewOpen = true })
-                }
-                if (state.library != null && collections != null) {
-                    item(key = "colecciones") {
-                        com.mangamanhwa.app.ui.collections.WorkCollectionsRow(manualCollections) { collectionsOpen = true }
+                fun fichaItem(section: FichaSection, key: String, content: @Composable () -> Unit) =
+                    item(key = key) { FichaFold(section, section.name in fichaLook.collapsed, content) }
+                // M9: las secciones secundarias en el orden elegido (Ajustes › Apariencia › Fichas); plegadas u ocultas
+                // según lo elegido. Ninguna consulta de más: una sección plegada u oculta ni siquiera se compone.
+                val ended = state.endedUnmarked()
+                fichaLook.sections.forEach { section ->
+                    // Como antes de M9: la tarjeta de capítulos terminados sin marcar va justo antes de «Marcadores y notas»
+                    // (aunque esa sección esté oculta o movida).
+                    if (section == FichaSection.BOOKMARKS && ended.isNotEmpty() && endedDismissed != ended.size) {
+                        item { EndedUnmarkedCard(ended.size, onMark = viewModel::markEndedChaptersRead, onLater = { endedDismissed = ended.size }) }
                     }
-                }
-                if (state.malConnected && state.status != null) {
-                    item {
-                        val link = state.malLink
-                        // «Revisar después»: la propuesta se pliega en esta ficha (sigue en el panel de MyAnimeList).
-                        var later by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
-                        if (link != null && link.malId == 0 && link.proposedMalId > 0 && later != link.proposedMalId) {
-                            val shown = link.proposedMalId
-                            MalProposal(
-                                link,
-                                onConfirm = { viewModel.confirmMalProposal(shown) },
-                                onReject = { viewModel.rejectMalProposal(shown) },
-                                onChoose = { malDialog = true; viewModel.malOpen() },
-                                onLater = { later = shown },
-                                error = state.malError.takeIf { !malDialog },
-                            )
-                        } else {
-                            MalRow(link, showScore = state.showMalScore) {
-                                // M4.4 §5: vinculada → «Gestionar vinculación»; sin vincular → la búsqueda.
-                                if ((link?.malId ?: 0) > 0) {
-                                    malManage = true
-                                    viewModel.malManageOpen()
-                                } else {
-                                    malDialog = true
-                                    viewModel.malOpen()
+                    if (section.name in fichaLook.hidden && !showHidden) return@forEach
+                    when (section) {
+                        FichaSection.RATING -> {
+                            fichaItem(FichaSection.RATING, "valoracion") {
+                                com.mangamanhwa.app.ui.ratings.RatingRow(
+                                    rating = rating,
+                                    malScore = state.malLink?.takeIf { state.showMalScore && it.malId > 0 }?.malScore,
+                                    onClick = { ratingOpen = true },
+                                )
+                            }
+                        }
+                        FichaSection.REVIEW -> {
+                            fichaItem(FichaSection.REVIEW, "resena") {
+                                com.mangamanhwa.app.ui.reviews.ReviewRow(review = review, onClick = { reviewOpen = true })
+                            }
+                        }
+                        FichaSection.COLLECTIONS -> {
+                            if (state.library != null && collections != null) {
+                                fichaItem(FichaSection.COLLECTIONS, "colecciones") {
+                                    com.mangamanhwa.app.ui.collections.WorkCollectionsRow(manualCollections) { collectionsOpen = true }
+                                }
+                            }
+                        }
+                        FichaSection.MAL -> {
+                            if (state.malConnected && state.status != null) {
+                                fichaItem(FichaSection.MAL, "mal") {
+                                    val link = state.malLink
+                                    // «Revisar después»: la propuesta se pliega en esta ficha (sigue en el panel de MyAnimeList).
+                                    var later by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+                                    if (link != null && link.malId == 0 && link.proposedMalId > 0 && later != link.proposedMalId) {
+                                        val shown = link.proposedMalId
+                                        MalProposal(
+                                            link,
+                                            onConfirm = { viewModel.confirmMalProposal(shown) },
+                                            onReject = { viewModel.rejectMalProposal(shown) },
+                                            onChoose = { malDialog = true; viewModel.malOpen() },
+                                            onLater = { later = shown },
+                                            error = state.malError.takeIf { !malDialog },
+                                        )
+                                    } else {
+                                        MalRow(link, showScore = state.showMalScore) {
+                                            // M4.4 §5: vinculada → «Gestionar vinculación»; sin vincular → la búsqueda.
+                                            if ((link?.malId ?: 0) > 0) {
+                                                malManage = true
+                                                viewModel.malManageOpen()
+                                            } else {
+                                                malDialog = true
+                                                viewModel.malOpen()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        FichaSection.DESCRIPTION -> {
+                            fichaItem(FichaSection.DESCRIPTION, "descripcion") { Description(manga) }
+                        }
+                        FichaSection.PUBLICATION -> {
+                            state.publication?.let { work ->
+                                fichaItem(FichaSection.PUBLICATION, "publicacion") {
+                                    val context = androidx.compose.ui.platform.LocalContext.current
+                                    PublicationSection(
+                                        work,
+                                        onSetStatus = viewModel::setPublicationStatus,
+                                        onSetSchedule = viewModel::setPublicationSchedule,
+                                        onDiagnose = { viewModel.diagnosePublication(com.mangamanhwa.app.data.update.PublicationNotifier.permitted(context)) },
+                                        catalogs = state.catalogs,
+                                        dateSources = state.dateSources,
+                                        pendingDateSources = state.pendingDateSources,
+                                        dateSearch = state.dateSearch?.takeIf { it.workId == work.workId },
+                                        scheduleReview = state.scheduleReview,
+                                        onReviewSchedule = viewModel::reviewSchedule,
+                                        onSearchOther = { otherDialog = true; viewModel.searchOtherSources() },
+                                        tracking = state.trackingRow,
+                                        onSetReturnDate = viewModel::setReturnDate,
+                                        onSetNotices = viewModel::setWorkNotices,
+                                    )
+                                }
+                            }
+                        }
+                        FichaSection.STATS -> {
+                            if (state.identity != null) {
+                                fichaItem(FichaSection.STATS, "estadisticas") {
+                                    // Capítulos de esta fuente sin leer (cada número una vez); null mientras llega la lista. Solo se
+                                    // cuenta con la sección desplegada: abrir la ficha no recorre la lista.
+                                    WorkStatsSection(
+                                        pending = {
+                                            state.takeIf { !it.chaptersLoading && it.chapters.isNotEmpty() }?.let { st ->
+                                                val all = st.chapters.mapTo(HashSet()) { it.numberValue ?: it.id }
+                                                val done = st.chapters.filter { st.progress[it.id]?.completed == true }.mapTo(HashSet()) { it.numberValue ?: it.id }
+                                                (all - done).size
+                                            }
+                                        },
+                                        load = viewModel::workStats,
+                                    )
+                                }
+                            }
+                        }
+                        FichaSection.TECHNICAL -> {
+                            state.identity?.let { identity ->
+                                fichaItem(FichaSection.TECHNICAL, "tecnica") { TechnicalInfo(identity, state.diagnosing, onDiagnose = viewModel::diagnose, onOpening = { openingReport = FichaOpening.report() }) }
+                            }
+                        }
+                        FichaSection.BOOKMARKS -> {
+                            if (bookmarks.isNotEmpty() || chapterNotes.isNotEmpty()) {
+                                fichaItem(FichaSection.BOOKMARKS, "marcadores") {
+                                    androidx.compose.material3.OutlinedButton(
+                                        onClick = { bookmarksOpen = true },
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("abrir-marcadores"),
+                                    ) {
+                                        Text(
+                                            listOfNotNull(
+                                                bookmarks.size.takeIf { it > 0 }?.let { if (it == 1) "1 marcador" else "$it marcadores" },
+                                                chapterNotes.size.takeIf { it > 0 }?.let { if (it == 1) "1 nota" else "$it notas" },
+                                            ).joinToString(" · ", prefix = "Marcadores y notas: "),
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                item { Description(manga) }
-                state.publication?.let { work ->
-                    item {
-                        val context = androidx.compose.ui.platform.LocalContext.current
-                        PublicationSection(
-                            work,
-                            onSetStatus = viewModel::setPublicationStatus,
-                            onSetSchedule = viewModel::setPublicationSchedule,
-                            onDiagnose = { viewModel.diagnosePublication(com.mangamanhwa.app.data.update.PublicationNotifier.permitted(context)) },
-                            catalogs = state.catalogs,
-                            dateSources = state.dateSources,
-                            pendingDateSources = state.pendingDateSources,
-                            dateSearch = state.dateSearch?.takeIf { it.workId == work.workId },
-                            scheduleReview = state.scheduleReview,
-                            onReviewSchedule = viewModel::reviewSchedule,
-                            onSearchOther = { otherDialog = true; viewModel.searchOtherSources() },
-                            tracking = state.trackingRow,
-                            onSetReturnDate = viewModel::setReturnDate,
-                            onSetNotices = viewModel::setWorkNotices,
-                        )
-                    }
-                }
-                if (state.identity != null) {
-                    item(key = "estadisticas") {
-                        // Capítulos de esta fuente sin leer (cada número una vez); null mientras llega la lista. Solo se
-                        // cuenta con la sección desplegada: abrir la ficha no recorre la lista.
-                        WorkStatsSection(
-                            pending = {
-                                state.takeIf { !it.chaptersLoading && it.chapters.isNotEmpty() }?.let { st ->
-                                    val all = st.chapters.mapTo(HashSet()) { it.numberValue ?: it.id }
-                                    val done = st.chapters.filter { st.progress[it.id]?.completed == true }.mapTo(HashSet()) { it.numberValue ?: it.id }
-                                    (all - done).size
-                                }
-                            },
-                            load = viewModel::workStats,
-                        )
-                    }
-                }
-                state.identity?.let { identity ->
-                    item { TechnicalInfo(identity, state.diagnosing, onDiagnose = viewModel::diagnose, onOpening = { openingReport = FichaOpening.report() }) }
-                }
-                val ended = state.endedUnmarked()
-                if (ended.isNotEmpty() && endedDismissed != ended.size) {
-                    item { EndedUnmarkedCard(ended.size, onMark = viewModel::markEndedChaptersRead, onLater = { endedDismissed = ended.size }) }
-                }
-                if (bookmarks.isNotEmpty() || chapterNotes.isNotEmpty()) {
-                    item(key = "marcadores") {
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = { bookmarksOpen = true },
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("abrir-marcadores"),
-                        ) {
-                            Text(
-                                listOfNotNull(
-                                    bookmarks.size.takeIf { it > 0 }?.let { if (it == 1) "1 marcador" else "$it marcadores" },
-                                    chapterNotes.size.takeIf { it > 0 }?.let { if (it == 1) "1 nota" else "$it notas" },
-                                ).joinToString(" · ", prefix = "Marcadores y notas: "),
-                            )
+                if (fichaLook.hidden.isNotEmpty()) {
+                    item(key = "ocultas") {
+                        TextButton(onClick = { showHidden = !showHidden }, modifier = Modifier.padding(horizontal = 8.dp).testTag("ficha-hidden-toggle")) {
+                            Text(if (showHidden) "Volver a ocultar secciones" else "Ver secciones ocultas (${fichaLook.hidden.size})")
                         }
                     }
                 }
@@ -1585,4 +1626,29 @@ internal fun trackRise(running: () -> Boolean, onFirstFrame: () -> Unit, onStart
         }
     }
     return settled
+}
+
+/** M9: una sección de la ficha que empieza plegada (se abre con un toque; abierta, se ve igual que siempre). */
+@Composable
+private fun FichaFold(section: FichaSection, startCollapsed: Boolean, content: @Composable () -> Unit) {
+    if (!startCollapsed) {
+        content()
+        return
+    }
+    var open by androidx.compose.runtime.saveable.rememberSaveable(section.name) { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { open = !open }
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .testTag("ficha-fold:${section.name}"),
+    ) {
+        Text(section.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Icon(
+            if (open) androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp else androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown,
+            contentDescription = if (open) "Plegar ${section.label}" else "Desplegar ${section.label}",
+        )
+    }
+    if (open) content()
 }

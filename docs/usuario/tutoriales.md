@@ -1,6 +1,6 @@
 # Tutoriales de Shiori
 
-Shiori incluye un **centro de tutoriales** con 159 temas en 12 categorías. Está dentro de la app y funciona sin conexión:
+Shiori incluye un **centro de tutoriales** con 161 temas en 12 categorías. Está dentro de la app y funciona sin conexión:
 
 - En **Inicio**, el botón del birrete (🎓) de arriba.
 - En **Ajustes › Tutoriales y ayuda** (la primera opción).
@@ -231,8 +231,9 @@ de fuente sola para completar un capítulo.
 12. **Cómo llegan y horas de silencio** — Individuales, agrupados o un resumen al día
 13. **Avisos de una obra y fecha de regreso** — Excepciones en la ficha
 14. **Obras sin fuente** — Buscar dónde leerlas, sin cambiar nada
-15. **Recordatorios de objetivos** — Opcionales y sin presión
-16. **Diagnóstico de publicaciones** — Por qué una obra sale (o no) en un día
+15. **Probar notificaciones** — Ver cómo llegan sin esperar un capítulo
+16. **Recordatorios de objetivos** — Opcionales y sin presión
+17. **Diagnóstico de publicaciones** — Por qué una obra sale (o no) en un día
 
 ### Copias de seguridad
 
@@ -253,10 +254,11 @@ de fuente sola para completar un capítulo.
 
 1. **Tema claro y oscuro** — Temas listos
 2. **Colores disponibles** — La rueda de color
-3. **Cuadrículas** — Biblioteca, Explorar y Descargas
-4. **Preferencias del lector** — Modo, leídos y datos
-5. **Almacenamiento** — Caché y descargas
-6. **Red** — Wi-Fi, datos y ahorro
+3. **Personalizar Shiori** — Tarjetas, Inicio, fichas, animaciones y perfiles
+4. **Cuadrículas** — Biblioteca, Explorar y Descargas
+5. **Preferencias del lector** — Modo, leídos y datos
+6. **Almacenamiento** — Caché y descargas
+7. **Red** — Wi-Fi, datos y ahorro
 
 ### Solución de problemas
 

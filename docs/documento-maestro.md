@@ -30,7 +30,7 @@ requisitos no se reducen por los límites de uso; si algo queda pendiente o bloq
 | M6 | AniList (y corrección de la búsqueda manual de MyAnimeList) | **Evaluación de viabilidad completada; integración de AniList descartada** por las condiciones actuales del proveedor (`docs/m6-viabilidad-anilist.md`). Correcciones de MyAnimeList publicadas; cierre administrativo tras verificarlas en el teléfono |
 | M7 | Estadísticas y objetivos de lectura (con el cierre de M6.1) | **Implementado** (pendiente de comprobar en el móvil; especificación y matriz en `docs/m7-especificacion.md`, rendimiento en `docs/m7-rendimiento.md`, revisión en `docs/m7-informe-plugins.md`) |
 | M8 | Calendario y notificaciones avanzadas (con la corrección M7.1) | **Implementado** (pendiente de comprobar en el móvil; especificación y matriz en `docs/m8-especificacion.md`, rendimiento en `docs/m8-rendimiento.md`, revisión en `docs/m8-informe-plugins.md`) |
-| M9 | Personalización | Sin autorizar |
+| M9 | Personalización (con la corrección M8.1) | **Implementado** (pendiente de comprobar en el móvil; especificación y matriz en `docs/m9-especificacion.md`, rendimiento en `docs/m9-rendimiento.md`, revisión en `docs/m9-informe-plugins.md`; correcciones de M8.1 en `docs/m81-correcciones.md`) |
 | M10 | Bienvenida y centro de tutoriales | Adelantado en la revisión de la v1.0.89 (hecho para las funciones actuales); en adelante, al día según la regla permanente de mantenimiento (abajo) |
 | M11 | Presentación pública en GitHub | Adelantado en la revisión de la v1.0.89 (README y guías); en adelante, mantenerlo al día |
 | — | Auditoría final | — |

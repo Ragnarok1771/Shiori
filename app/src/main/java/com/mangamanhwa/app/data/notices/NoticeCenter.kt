@@ -5,6 +5,8 @@ import com.mangamanhwa.app.data.calendar.PubStatus
 import com.mangamanhwa.app.data.local.AppDatabase
 import com.mangamanhwa.app.data.update.PublicationEventEntity
 import com.mangamanhwa.app.data.update.PublicationLog
+import com.mangamanhwa.app.data.update.PublicationNotifier
+import kotlinx.coroutines.sync.withLock
 
 /**
  * M8: el historial de avisos (centro de notificaciones). Todo lo que avisa (capítulos, cambios editoriales, de
@@ -15,7 +17,11 @@ import com.mangamanhwa.app.data.update.PublicationLog
 class NoticeCenter(private val db: AppDatabase) {
     private val dao get() = db.noticeDao()
 
-    fun observe() = dao.observe()
+    fun observePage(kind: String?, unread: Boolean, limit: Int) = dao.observePage(kind, unread, limit)
+
+    fun observeCount(kind: String?, unread: Boolean) = dao.observeCount(kind, unread)
+
+    fun observeKinds() = dao.observeKinds()
 
     fun observeUnread() = dao.observeUnread()
 
@@ -32,13 +38,75 @@ class NoticeCenter(private val db: AppDatabase) {
 
     suspend fun markUnread(id: String) = dao.markUnread(id)
 
-    /** M8 §2.10: leíste todos los capítulos avisados de la obra: sus avisos de capítulos pasan a leídos. */
-    suspend fun markChaptersRead(workId: String, now: Long = System.currentTimeMillis()) = dao.markChaptersRead(workId, now)
+    /**
+     * M8.1 §1.1: los avisos de capítulos de [workId] cuyos capítulos ya leíste todos pasan a leídos; los que aún tienen
+     * alguno sin leer se quedan (y dicen cuáles, ver [pendingKeys]). Devuelve los que pasaron a leídos.
+     */
+    suspend fun resolveChapters(workId: String, now: Long = System.currentTimeMillis()): List<String> {
+        val open = dao.unreadChapterNotices(workId)
+        if (open.isEmpty()) return emptyList()
+        val pending = pendingKeys(open)
+        val done = open.filter { pending[it.id].isNullOrEmpty() }.map { it.id }
+        markRead(done, now)
+        return done
+    }
+
+    /**
+     * M8.1 §1.1: de cada aviso de capítulos de [notices], las claves que aún no has leído (en orden). Un capítulo cuyo
+     * registro ya no existe (resuelto y olvidado hace más de [PublicationLog.KEEP_DAYS] días) no cuenta como pendiente.
+     */
+    suspend fun pendingKeys(notices: List<NoticeEntity>): Map<String, List<String>> {
+        val ofChapters = notices.filter { it.hasChapters && it.workId != null && !NoticeTest.isTest(it) }
+        val tests = notices.filter { it.hasChapters && NoticeTest.isTest(it) }.associate { it.id to it.chapterKeys }
+        if (ofChapters.isEmpty()) return tests
+        val ids = ofChapters.flatMap { n -> n.chapterKeys.map { "${n.workId}|$it" } }.distinct()
+        val events = ids.chunked(500).flatMap { db.publicationEventDao().byIds(it) }.associateBy { it.id }
+        return tests + ofChapters.associate { n ->
+            n.id to n.chapterKeys.filter { k -> events["${n.workId}|$k"]?.let { it.state != PublicationLog.SEEN } == true }
+        }
+    }
 
     suspend fun markAllRead(now: Long = System.currentTimeMillis()) = dao.markAllRead(now)
 
+    /**
+     * Quita avisos del historial. M8.1 §1.4: los capítulos de un aviso que aún no había salido (en espera) quedan como no
+     * avisados, con el motivo: ni salen después, ni se agrupan con otros, ni se quedan pendientes para siempre. No cambia
+     * el progreso ni los demás capítulos, y lo ya detectado no se vuelve a avisar.
+     */
     suspend fun delete(ids: List<String>) {
-        if (ids.isNotEmpty()) dao.delete(ids)
+        if (ids.isEmpty()) return
+        // Con el cerrojo del reparto: si una pasada ya había leído este aviso en espera, no llega a mostrarlo.
+        PublicationNotifier.lock.withLock {
+            ids.chunked(500).forEach { chunk ->
+                skipUnsent(dao.unsentChaptersIn(chunk))
+                dao.delete(chunk)
+            }
+        }
+    }
+
+    /** M8.1 §1.3: borra todos los que cumplen los filtros (todo el historial, no solo lo cargado). */
+    suspend fun deleteWhere(kind: String?, unread: Boolean): Int = PublicationNotifier.lock.withLock {
+        skipUnsent(dao.unsentChaptersWhere(kind, unread))
+        dao.deleteWhere(kind, unread)
+    }
+
+    private suspend fun skipUnsent(notices: List<NoticeEntity>) {
+        val events = notices.flatMap { n -> n.workId?.let { w -> n.chapterKeys.map { "$w|$it" } }.orEmpty() }
+        if (events.isNotEmpty()) PublicationLog(db).markSkippedIds(events, PublicationLog.NOTE_DELETED)
+    }
+
+    /**
+     * M8.1 §1.4: repara capítulos en espera (QUEUED) sin un aviso que los vaya a sacar, como los que dejó borrar un aviso
+     * en espera en la v1.0.229. Solo esos: un capítulo en espera con su aviso nuevo o en espera no se toca. La llama el
+     * repartidor, con su cerrojo, antes de apuntar nada. Devuelve cuántos reparó.
+     */
+    suspend fun repairOrphans(): Int {
+        val queued = db.publicationEventDao().inState(PublicationLog.QUEUED)
+        if (queued.isEmpty()) return 0
+        val covered = dao.unsent().flatMapTo(HashSet()) { n -> n.workId?.let { w -> n.chapterKeys.map { "$w|$it" } }.orEmpty() }
+        val orphans = queued.map { it.id }.filter { it !in covered }
+        if (orphans.isNotEmpty()) PublicationLog(db).markSkippedIds(orphans, PublicationLog.NOTE_DELETED)
+        return orphans.size
     }
 
     /** M8 §2.10: lo más antiguo que la conservación elegida se olvida, y nunca más de [NoticePrefs.MAX_NOTICES]. */

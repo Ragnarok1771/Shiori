@@ -26,14 +26,14 @@ está en [docs/documento-maestro.md](../documento-maestro.md) y [docs/hoja-de-ru
 | MyAnimeList | Importar la lista y sincronizar estados y capítulos (opcional) |
 | Metadatos | MyAnimeList y MangaUpdates (sin cuenta) con su procedencia |
 | Copias de seguridad | Automáticas y manuales, restauración sin perder datos |
-| Ayuda | **Bienvenida** en la primera instalación y **centro de tutoriales** con 159 temas |
+| Personalización | Temas, colores por categoría, tarjetas, Inicio, Calendario, fichas, animaciones, tamaño del texto y perfiles de apariencia (M9) |
+| Ayuda | **Bienvenida** en la primera instalación y **centro de tutoriales** con 161 temas |
 
 ## Más adelante (sin empezar)
 
 | Bloque | Idea |
 |---|---|
 | AniList | **No se integra**: sus condiciones de uso no permiten su servicio en apps de listas o seguimiento como Shiori (revisado en M6) |
-| Personalización | Más opciones de apariencia |
 | Búsqueda por autor o dibujante | Se retiró en M4.1 (la búsqueda vuelve a ser por títulos). Podría volver más adelante; no forma parte de M5 |
 
 Los tutoriales y esta documentación se actualizan en cada versión junto con las funciones que cambian.

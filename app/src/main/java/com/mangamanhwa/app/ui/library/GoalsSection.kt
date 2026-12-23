@@ -30,6 +30,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.border
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -93,6 +98,14 @@ internal fun GoalsSection(viewModel: LibraryViewModel) {
     var deleting by remember { mutableStateOf<ReadingGoalEntity?>(null) }
     var finishing by remember { mutableStateOf<ReadingGoalEntity?>(null) }
 
+    // M8.1 §1.6: el objetivo de un aviso se muestra y se señala un momento.
+    val focus by LibraryTabs.goal.collectAsStateWithLifecycle()
+    LaunchedEffect(focus, list) {
+        val id = focus ?: return@LaunchedEffect
+        if (id.isNotEmpty() && list.any { it.id == id }) kotlinx.coroutines.delay(2_500)
+        LibraryTabs.goal.compareAndSet(id, null)
+    }
+
     val current = list.filter { it.state != GoalState.FINISHED.name && !Goals.expired(it, today) }
         .sortedBy { it.createdAt }
     val ended = list.filter { it !in current }.sortedByDescending { it.finishedAt ?: it.updatedAt }
@@ -107,7 +120,8 @@ internal fun GoalsSection(viewModel: LibraryViewModel) {
     ) {
         Text(
             "Objetivos opcionales: tú decides si quieres alguno. Cuentan solo la lectura real (en el lector), no lo " +
-                "marcado a mano ni lo importado. Sin avisos ni notificaciones.",
+                "marcado a mano ni lo importado. Los recordatorios también son opcionales (Ajustes › Calendario y avisos; " +
+                "apagados de serie).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -120,7 +134,7 @@ internal fun GoalsSection(viewModel: LibraryViewModel) {
             val type = GoalType.valueOf(g.type)
             val p = remember(g, today, daily) { Goals.progress(g, today, daily) }
             Card(g.name) {
-                Column(Modifier.testTag(goalTag(g.id))) {
+                Column(Modifier.focusedGoal(g.id == focus).testTag(goalTag(g.id))) {
                     Text(
                         goalText(g) + if (g.state == GoalState.PAUSED.name) " · En pausa" else "",
                         style = MaterialTheme.typography.bodyMedium,
@@ -132,6 +146,7 @@ internal fun GoalsSection(viewModel: LibraryViewModel) {
                         LinearProgressIndicator(
                             progress = { p.fraction },
                             modifier = Modifier.fillMaxWidth().semantics { contentDescription = summary },
+                            color = com.mangamanhwa.app.ui.theme.categoryColor(com.mangamanhwa.app.ui.theme.ThemeColor.PROGRESS),
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(summary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
@@ -172,7 +187,7 @@ internal fun GoalsSection(viewModel: LibraryViewModel) {
                 ended.forEach { g ->
                     val type = GoalType.valueOf(g.type)
                     val past = remember(g, today, daily) { Goals.history(g, today, daily, day.zone) }
-                    Column(Modifier.padding(vertical = 6.dp).testTag(goalTag(g.id))) {
+                    Column(Modifier.focusedGoal(g.id == focus).padding(vertical = 6.dp).testTag(goalTag(g.id))) {
                         Text(g.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
                             goalText(g) + " · " + (if (g.state == GoalState.FINISHED.name) "finalizado" else "intervalo terminado") +
@@ -336,4 +351,18 @@ internal fun GoalDialog(initial: ReadingGoalEntity?, today: LocalDate, onDismiss
             DateRangePicker(state, Modifier.weight(1f), title = { Text("Días del objetivo", Modifier.padding(start = 24.dp, top = 16.dp)) })
         }
     }
+}
+
+/** M8.1 §1.6: el objetivo que abrió un aviso: se desplaza hasta él y se resalta con un borde. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.focusedGoal(focused: Boolean): Modifier {
+    if (!focused) return this
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { requester.bringIntoView() }
+    return this
+        .bringIntoViewRequester(requester)
+        .border(2.dp, MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+        .padding(6.dp)
+        .semantics { stateDescription = "Objetivo del aviso" }
 }

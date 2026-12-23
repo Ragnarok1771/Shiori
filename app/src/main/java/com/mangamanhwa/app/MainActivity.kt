@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.map
 import androidx.compose.ui.graphics.luminance
 import com.mangamanhwa.app.ui.theme.ThemeColor
 import com.mangamanhwa.app.ui.theme.ThemeColors
+import com.mangamanhwa.app.ui.theme.forSystem
 import com.mangamanhwa.app.ui.downloads.DownloadsScreen
 import com.mangamanhwa.app.ui.downloads.DownloadsViewModel
 import android.Manifest
@@ -154,13 +155,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val settings = appContainer.settings
         // Los colores guardados se leen antes de dibujar nada (así no parpadea el tema por defecto).
-        val initialColors = runCatching {
-            kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(400) { settings.current().themeColors } }
-        }.getOrNull().orEmpty()
-        val themeFlow = settings.settings.map { it.themeColors }.distinctUntilChanged()
+        val initial = runCatching {
+            kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(400) { settings.current().let { it.themeColors to it.appearance } } }
+        }.getOrNull() ?: ("" to com.mangamanhwa.app.data.Appearance())
+        val themeFlow = settings.settings.map { it.themeColors to it.appearance }.distinctUntilChanged()
         setContent {
-            val saved by themeFlow.collectAsStateWithLifecycle(initialValue = initialColors)
-            val colors = remember(saved) { ThemeColors.parse(saved) }
+            val (saved, look) = themeFlow.collectAsStateWithLifecycle(initialValue = initial).value
+            // M9: con «Seguir el modo del teléfono», en modo claro se usa el tema claro elegido.
+            val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val colors = remember(saved, look.followSystem, look.lightTheme, systemDark) {
+                ThemeColors.parse(saved).forSystem(look.followSystem, systemDark, look.lightTheme)
+            }
+            com.mangamanhwa.app.ui.components.NavGuard.motion = look.motion
+            com.mangamanhwa.app.ui.components.NavGuard.fichaTransition = look.fichaTransition
             val dark = colors[ThemeColor.BACKGROUND].luminance() <= 0.5f
             LaunchedEffect(dark) {
                 // Iconos de la barra de estado claros u oscuros según el fondo elegido.
@@ -171,7 +178,7 @@ class MainActivity : ComponentActivity() {
                 }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
-            MangaTheme(colors) { App() }
+            MangaTheme(colors, look) { App() }
         }
         handleLink(intent)
         runProbeIfAsked(intent)
@@ -184,7 +191,8 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         val id = intent.getStringExtra(com.mangamanhwa.app.data.update.PublicationNotifier.EXTRA_NOTICE)
         if (id != null) {
-            com.mangamanhwa.app.ui.notices.NoticeLinks.pending.value = id to intent.getBooleanExtra(com.mangamanhwa.app.data.update.PublicationNotifier.EXTRA_READ, false)
+            com.mangamanhwa.app.ui.notices.NoticeLinks.pending.value =
+                com.mangamanhwa.app.ui.notices.NoticeLinks.Request(id, intent.getBooleanExtra(com.mangamanhwa.app.data.update.PublicationNotifier.EXTRA_READ, false))
             intent.removeExtra(com.mangamanhwa.app.data.update.PublicationNotifier.EXTRA_NOTICE)
         }
         if (intent.getBooleanExtra(com.mangamanhwa.app.data.update.PublicationNotifier.EXTRA_OPEN_CENTER, false)) {
@@ -293,7 +301,6 @@ private fun App() {
         }
     }
     // M8 §2.11: adónde lleva un aviso tocado (con la app abierta, en segundo plano o cerrada).
-    val noticeTarget by com.mangamanhwa.app.ui.notices.NoticeLinks.pending.collectAsStateWithLifecycle()
     val noticeCenter by com.mangamanhwa.app.ui.notices.NoticeLinks.openCenter.collectAsStateWithLifecycle()
     var unavailable by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(noticeCenter) {
@@ -302,25 +309,37 @@ private fun App() {
             if (navController.currentBackStackEntry?.destination?.hasRoute(NoticesRoute::class) != true) navController.navigate(NoticesRoute)
         }
     }
-    LaunchedEffect(noticeTarget) {
-        val (id, read) = noticeTarget ?: return@LaunchedEffect
-        com.mangamanhwa.app.ui.notices.NoticeLinks.pending.value = null
-        val notice = container.repository.notices.get(id)
-        if (notice == null) {
-            unavailable = "Ese aviso ya no está en el historial (se borró o pasó el tiempo que se conserva)."
-            return@LaunchedEffect
-        }
-        when (val target = com.mangamanhwa.app.ui.notices.NoticeTargets.resolve(container.repository, notice, read)) {
-            is com.mangamanhwa.app.ui.notices.NoticeTargets.Target.Reader -> navController.navigate(ReaderRoute(target.ref, target.chapterId))
-            is com.mangamanhwa.app.ui.notices.NoticeTargets.Target.Detail -> {
-                navController.navigate(DetailRoute(target.workId))
-                target.note?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+    // M8.1 §1.5: la petición se atiende entera y solo entonces se quita (sin pausa entre ir al destino y quitarla). Si un
+    // giro o el cierre de la pantalla corta la espera (base de datos lenta, lista de capítulos), la siguiente composición
+    // la retoma; dos toques seguidos: vale el último.
+    LaunchedEffect(Unit) {
+        com.mangamanhwa.app.ui.notices.NoticeLinks.pending.collect { request ->
+            request ?: return@collect
+            val notice = container.repository.notices.get(request.id)
+            val target = if (notice == null) {
+                com.mangamanhwa.app.ui.notices.NoticeTargets.Target.Unavailable("Ese aviso ya no está en el historial (se borró o pasó el tiempo que se conserva).")
+            } else {
+                com.mangamanhwa.app.ui.notices.NoticeTargets.resolve(container.repository, notice, request.read, request.fromHistory)
             }
-            com.mangamanhwa.app.ui.notices.NoticeTargets.Target.Goals -> {
-                navController.goToTab(LibraryRoute)
-                com.mangamanhwa.app.ui.library.LibraryTabs.request.value = com.mangamanhwa.app.ui.library.LibraryTabs.SUMMARY
+            // En el hilo principal y sin pausas entre quitar la petición e ir al destino. Si mientras se resolvía llegó otro
+            // toque, ese manda.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                if (!com.mangamanhwa.app.ui.notices.NoticeLinks.pending.compareAndSet(request, null)) return@withContext
+                unavailable = null // la explicación de un toque anterior no tapa el destino de este
+                when (target) {
+                    is com.mangamanhwa.app.ui.notices.NoticeTargets.Target.Reader -> navController.navigate(ReaderRoute(target.ref, target.chapterId))
+                    is com.mangamanhwa.app.ui.notices.NoticeTargets.Target.Detail -> {
+                        navController.navigate(DetailRoute(target.workId))
+                        target.note?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+                    }
+                    is com.mangamanhwa.app.ui.notices.NoticeTargets.Target.Goals -> {
+                        navController.goToTab(LibraryRoute)
+                        com.mangamanhwa.app.ui.library.LibraryTabs.goal.value = target.goalId ?: ""
+                        com.mangamanhwa.app.ui.library.LibraryTabs.request.value = com.mangamanhwa.app.ui.library.LibraryTabs.SUMMARY
+                    }
+                    is com.mangamanhwa.app.ui.notices.NoticeTargets.Target.Unavailable -> unavailable = target.why
+                }
             }
-            is com.mangamanhwa.app.ui.notices.NoticeTargets.Target.Unavailable -> unavailable = target.why
         }
     }
     unavailable?.let { why ->
@@ -528,7 +547,7 @@ private fun App() {
                     center = container.repository.notices,
                     library = container.repository.observeLibrary(),
                     onBack = { NavGuard.back(navController, entry) },
-                    onOpen = { com.mangamanhwa.app.ui.notices.NoticeLinks.pending.value = it.id to false },
+                    onOpen = { notice, read -> com.mangamanhwa.app.ui.notices.NoticeLinks.pending.value = com.mangamanhwa.app.ui.notices.NoticeLinks.Request(notice.id, read, fromHistory = true) },
                 )
             }
             composable<DownloadsRoute> { entry ->

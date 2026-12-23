@@ -785,6 +785,7 @@ private fun CollectionDetail(
                         },
                         onStatusChange = { viewModel.setStatus(id, it) },
                         onCoverError = viewModel::reportCoverError,
+                        style = com.mangamanhwa.app.ui.theme.LocalAppearance.current.library,
                     )
                 }
             }

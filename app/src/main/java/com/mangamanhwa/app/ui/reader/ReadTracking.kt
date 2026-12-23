@@ -29,6 +29,15 @@ class ChapterReadTracker(private val total: Int) {
     /** Página en la que aterrizó el último salto (desde ahí hay que avanzar leyendo). */
     private var landedAt: Int? = null
 
+    /**
+     * M8.1 §1.12: tras el salto, la última página que ya se veía al aterrizar y la más lejana a la que el usuario ha
+     * llegado después pasando páginas o deslizando. Lo leído tras el salto es la diferencia: en doble página el salto
+     * al último par ya muestra la última página, así que no queda nada por leer y sigue siendo un salto (antes se
+     * contaba desde la primera página del par y con 3, 5 o 7 páginas parecía lectura).
+     */
+    private var landedLast = 0
+    private var reach = 0
+
     /** Ahora mismo se ve el final (para avisar una sola vez por llegada). */
     private var atEnd = false
 
@@ -75,14 +84,23 @@ class ChapterReadTracker(private val total: Int) {
         if (seek != null && bySeek) {
             seekTarget = null
             landedAt = first
+            landedLast = page
+            reach = page
         }
         // Tras un salto, volver atrás a mano y leer desde ahí: se cuenta desde donde se retoma (antes
         // contaba siempre desde el salto, y llegar al final leyendo seguía siendo «un salto»).
-        landedAt?.let { if (userDriven && !bySeek && first < it) landedAt = first }
-        val advancedEnough = landedAt?.let { lastIndex - it >= minAfterJump(total) } ?: true
+        landedAt?.let {
+            if (userDriven && !bySeek && first < it) {
+                landedAt = first
+                landedLast = page
+                reach = page
+            }
+        }
         // Se mide desde la primera página que se ve ahora (en doble página se ven dos a la vez; con una sola
         // página es la misma).
         val step = continuous || before == null || first - before <= EndOfChapter.maxStep(total)
+        if (userDriven && !bySeek && step && page > reach) reach = page
+        val advancedEnough = landedAt == null || readAfterJump() >= minAfterJump(total)
         val natural = before != null && userDriven && !bySeek && page >= before && advancedEnough && step
         if (page >= lastIndex && natural) sawLastPage = true
         if (!endVisible) {
@@ -102,10 +120,10 @@ class ChapterReadTracker(private val total: Int) {
     /** Lectura por páginas: se intentó pasar más allá de la última (el gesto de «he terminado»). */
     fun onPastEnd(): Arrival? {
         if (total <= 0) return null
-        // La misma regla que [onView]: tras un salto hay que avanzar leyendo unas páginas. Antes solo se miraba
-        // `landedAt == lastIndex` y en doble página el salto aterriza en la primera del último par (M7.1 §1.4): saltar
-        // al final y pasar a la tarjeta contaba como leído.
-        val bySeek = landedAt?.let { lastIndex - it < minAfterJump(total) } ?: false
+        // La misma regla que [onView]: tras un salto hay que haber avanzado leyendo unas páginas, contadas por lo que
+        // hizo el usuario (M8.1 §1.12), no por la posición de la página en la que aterrizó. Un salto pedido que aún no
+        // se ha visto llegar también es un salto.
+        val bySeek = seekTarget != null || (landedAt != null && readAfterJump() < minAfterJump(total))
         if (reachedNaturally) return null
         return if (!bySeek) {
             reachedNaturally = true
@@ -114,6 +132,9 @@ class ChapterReadTracker(private val total: Int) {
             Arrival.JUMP
         }
     }
+
+    /** Páginas que el usuario ha avanzado por su cuenta desde el último salto. */
+    private fun readAfterJump() = reach - landedLast
 
     companion object {
         /** Tras un salto, páginas que hay que avanzar leyendo para que llegar al final cuente como leer. */

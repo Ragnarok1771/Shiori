@@ -143,6 +143,13 @@ interface HistoryDao {
     @Query("DELETE FROM history WHERE mangaId = :mangaId")
     suspend fun deleteForManga(mangaId: String)
 
+    /** M8.1 §1.11: lo último abierto de obras de la Biblioteca (para los avisos de prueba). */
+    @Query("SELECT h.* FROM history h JOIN library l ON l.mangaId = h.mangaId ORDER BY h.readAt DESC LIMIT :limit")
+    suspend fun latestInLibrary(limit: Int): List<HistoryEntity>
+
+    @Query("SELECT * FROM history WHERE mangaId = :mangaId ORDER BY readAt DESC LIMIT 1")
+    suspend fun latestOf(mangaId: String): HistoryEntity?
+
     @Query("SELECT COUNT(*) FROM history WHERE mangaId = :mangaId")
     suspend fun countForManga(mangaId: String): Int
 

@@ -120,7 +120,10 @@ de confirmar» (en Otros › «Estado por confirmar») y se sigue comprobando; l
 - Un aviso por obra y capítulo, venga de donde venga la detección (revisión periódica o manual, la ficha,
   otra fuente vinculada o al volver la conexión). Varios capítulos de una obra van juntos: «Hay 5
   capítulos nuevos disponibles».
-- Abrir la ficha **no** quita un aviso (ni el de Android ni el del historial). Leer el capítulo sí.
+- Abrir la ficha **no** quita un aviso (ni el de Android ni el del historial). Leer el capítulo sí, y
+  **solo ese capítulo**: si el aviso decía 101 y 102 y lees el 101, el 102 sigue pendiente (el historial lo
+  dice en «Pendientes») y el aviso de Android se actualiza; cuando no queda nada por leer, se quita.
+- Abrir un aviso desde el historial lo marca como consultado.
 - Si lees **ese mismo capítulo** antes de que salga el aviso (por ejemplo, durante las horas de silencio),
   el aviso sobra y no sale (queda apuntado el motivo). Leer otro capítulo u otra obra no suprime nada.
 - El registro, la etiqueta NUEVO, la descarga automática y tu progreso son independientes del aviso.
@@ -136,7 +139,24 @@ silenciada, tipo desactivado…). Se puede filtrar (Sin leer, Todos o por tipo),
 leer, marcar todos y borrar. Tocar un aviso lleva a la ficha, al capítulo («Leer»), a Biblioteca ›
 Resumen (recordatorios) o, si ya no existe, explica qué pasó y ofrece una alternativa. Borrar solo lo quita
 del historial: no cambia tu progreso ni hace que vuelva a avisar. Se conserva 30, 90 (de serie), 180 o 365
-días, y como mucho 5.000 avisos.
+días, y como mucho 5.000 avisos (la lista se carga por partes, así que los contadores y «Marcar todos»
+abarcan el historial entero, no solo lo que se ve). Borrar un aviso que esperaba a salir (horas de silencio o
+resumen diario) también cancela su envío.
+
+<p align="center"><img src="../img/capturas/avisos-pendientes.webp" width="300" alt="Aviso con los capítulos que siguen pendientes"></p>
+
+«Leer» abre el primer capítulo pendiente disponible en tu fuente elegida (nunca la cambia). Si un aviso de
+traducción completada no tiene capítulos, solo abre la ficha. Cada tipo tiene su canal en Android y, si lo
+silencias allí, los avisos agrupados de ese canal tampoco salen.
+
+### Probar notificaciones
+
+En Ajustes › Calendario y avisos › Probar notificaciones puedes mandar un aviso de prueba individual, uno
+agrupado, un recordatorio de objetivo o uno dentro de un minuto (para probarlo con Shiori cerrada). Son avisos
+de ejemplo: no consultan ningún servicio, no tocan MyAnimeList, descargas, estadísticas ni el historial normal,
+no piden permisos y se quitan con «Borrar avisos de prueba». Siguen las mismas reglas que un aviso real: si
+no saldría (permiso de Android, tipo desactivado, obra silenciada, categoría apagada en Android, horas de silencio
+o resumen diario), no se muestra y se explica por qué.
 
 ### Tipos de aviso
 

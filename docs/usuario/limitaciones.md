@@ -30,6 +30,11 @@
   catálogo integrado publica fechas oficiales de regreso; la fecha de regreso la pones tú en la ficha y no avisa. Los
   cambios de programación son estimados, y los avisos de fuentes encontradas y los recordatorios de objetivos están
   desactivados de serie. El historial de avisos no va en las copias de seguridad.
+- Avisos (M8.1): un aviso que ya salió en Android se queda allí aunque lo borres del historial (al tocarlo, Shiori
+  dice que ya no está). Si una obra tiene varios capítulos sin ver, su aviso de Android los nombra juntos.
+- Personalización (M9): probada automáticamente y en simulación, no todavía en el teléfono. Las páginas de las obras
+  se ven siempre como son, sobre el fondo negro del lector, sea cual sea el tema. El tamaño del texto se suma al de Android
+  (no lo sustituye). Los perfiles solo guardan preferencias visuales.
 - MyAnimeList (M6.1): siguen pendientes de comprobar en el teléfono el uso prolongado con «Sincronizar sola» apagada
   y las comprobaciones contra el servicio real descritas en la entrega de M6.1.
 - Las valoraciones y reseñas de Shiori son privadas y locales: no se envían a MyAnimeList ni a ningún sitio, y

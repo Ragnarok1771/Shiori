@@ -132,6 +132,7 @@ class LibraryViewModel(
                 rating = f.ratings[id],
                 sourceChapters = f.chapters[id]?.takeIf { it.ref == entry.sourceId },
                 credits = index.byWork[id].orEmpty(),
+                sourceName = entry.sourceId?.let(repository::sourceLabel),
             )
         }
     }.map { it to LibraryCounts.of(it) }

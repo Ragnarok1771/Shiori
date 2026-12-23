@@ -8,6 +8,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.room.Room
 import com.mangamanhwa.app.data.local.AppDatabase
@@ -17,6 +19,8 @@ import com.mangamanhwa.app.data.notices.Evidence
 import com.mangamanhwa.app.data.notices.NoticeCenter
 import com.mangamanhwa.app.data.notices.NoticeEntity
 import com.mangamanhwa.app.data.notices.NoticeKind
+import com.mangamanhwa.app.data.update.PublicationEventEntity
+import com.mangamanhwa.app.data.update.PublicationLog
 import com.mangamanhwa.app.ui.theme.MangaTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -54,6 +58,9 @@ class NoticesM8UiTest {
             createdAt = now - ago, readAt = if (read) now else null, delivery = delivery.name, note = note,
         )
 
+    private fun event(work: String, n: Double, state: String) =
+        PublicationEventEntity("$work|${n.toInt()}", work, "x", "${n.toInt()}", n, null, now, PublicationLog.VIA_PERIODIC, state, null)
+
     @Before fun setUp() = runBlocking {
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         center = NoticeCenter(db)
@@ -65,9 +72,19 @@ class NoticesM8UiTest {
                 notice("n4", NoticeKind.ENDED, "w:roble", "El Bosque de Roble", "Finalizada", 90_000_000, read = true, evidence = Evidence.CONFIRMED),
             ),
         )
+        // M8.1: el 42 ya se leyó (el aviso dice cuáles quedan); el 12 no salió en Android y sigue sin leer.
+        db.publicationEventDao().upsertAll(
+            listOf(41.0 to PublicationLog.DELIVERED, 42.0 to PublicationLog.SEEN, 43.0 to PublicationLog.DELIVERED).map { (n, state) -> event("w:luna", n, state) } +
+                event("w:mar", 12.0, PublicationLog.SKIPPED),
+        )
     }
 
-    @After fun tearDown() = db.close()
+    @After fun tearDown() {
+        // La pantalla sigue observando la base de datos hasta que termina la regla: se espera a que se calme antes de cerrarla.
+        rule.waitForIdle()
+        Thread.sleep(200)
+        db.close()
+    }
 
     private fun shot(name: String) {
         val dir = outDir ?: return
@@ -77,7 +94,7 @@ class NoticesM8UiTest {
 
     @Test fun historyFiltersMarksAndDeletes() {
         val library = flowOf(listOf(work("w:luna", "La Espada de la Luna"), work("w:faro", "El Último Faro"), work("w:mar", "Cartas desde el Mar")))
-        rule.setContent { MangaTheme { NoticesScreen(center, library, onBack = {}, onOpen = { opened += it.id }) } }
+        rule.setContent { MangaTheme { NoticesScreen(center, library, onBack = {}, onOpen = { n, _ -> opened += n.id }) } }
         rule.waitUntil(5_000) { rule.onAllNodesWithText("La Espada de la Luna").fetchSemanticsNodes().isNotEmpty() }
         shot("avisos")
 
@@ -91,13 +108,28 @@ class NoticesM8UiTest {
 
         // Marcar todos como leídos.
         rule.onNodeWithContentDescription("Marcar todos como leídos").performClick()
-        rule.waitUntil(5_000) { runBlocking { center.observe().first() }.all { it.readAt != null } }
+        rule.waitUntil(5_000) { runBlocking { center.observePage(null, false, 1_000).first() }.all { it.readAt != null } }
 
         // Borrar con el filtro «Fin»: pide confirmación y solo quita ese.
         rule.onNodeWithText(NoticeKind.ENDED.short).performClick()
         rule.onNodeWithText("Borrar").performClick()
-        rule.onNodeWithText("¿Borrar 1 avisos?").assertExists()
+        rule.onNodeWithText("¿Borrar 1 aviso?").assertExists()
         rule.onAllNodesWithText("Borrar")[1].performClick()
-        rule.waitUntil(5_000) { runBlocking { center.observe().first() }.map { it.id }.sorted() == listOf("n1", "n2", "n3") }
+        rule.waitUntil(5_000) { runBlocking { center.observePage(null, false, 1_000).first() }.map { it.id }.sorted() == listOf("n1", "n2", "n3") }
+    }
+
+    /** M8.1 §1.1/§1.7: el aviso dice qué capítulos quedan; tocarlo abre la ficha y «Leer», el capítulo. */
+    @Test fun pendingChaptersAndRead() {
+        val library = flowOf(listOf(work("w:luna", "La Espada de la Luna"), work("w:mar", "Cartas desde el Mar")))
+        val reads = mutableListOf<Pair<String, Boolean>>()
+        rule.setContent { MangaTheme { NoticesScreen(center, library, onBack = {}, onOpen = { n, read -> reads += n.id to read }) } }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Pendientes: 41, 43").fetchSemanticsNodes().isNotEmpty() }
+        shot("avisos-pendientes")
+        rule.onNodeWithTag("notice_read:n1").performClick()
+        rule.onNodeWithText("La Espada de la Luna").performClick()
+        assertEquals(listOf("n1" to true, "n1" to false), reads)
+        // Un aviso que no es de capítulos no tiene «Leer».
+        assertEquals(0, rule.onAllNodesWithTag("notice_read:n2").fetchSemanticsNodes().size)
+        rule.onNodeWithTag("notice_read:n3").assertExists()
     }
 }
