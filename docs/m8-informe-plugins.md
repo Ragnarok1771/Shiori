@@ -46,4 +46,19 @@ No se añadieron tablas, migraciones, dependencias ni permisos para estas correc
 
 ## Android CLI (análisis del APK de publicación)
 
-Pendiente de completar con el APK de publicación (ver más abajo).
+`android analyze --analysis=permissions,basic` sobre el APK de publicación compilado en local con el código de M8,
+comparado con el APK publicado de la v1.0.223:
+
+| | v1.0.223 | M8 |
+| --- | --- | --- |
+| Paquete | com.mangamanhwa.app | com.mangamanhwa.app |
+| Permisos declarados | 8 | Los mismos 8 (ninguno nuevo) |
+| Dex sin comprimir | 12,88 MB | 13,12 MB (+0,24 MB: historial de avisos, ajustes y reglas de M8) |
+| Tamaño del APK | 10,00 MB | 10,14 MB |
+
+La comprobación de la API compartida con las extensiones (2.896 clases públicas y 18.866 miembros) pasa igual que antes.
+
+**Lint de la compilación de publicación:** 0 errores, 36 avisos y 1 sugerencia. Los avisos del código son los mismos
+32 que en la v1.0.223, de los mismos tipos y en los mismos sitios. Hay 4 más de tipo «hay una versión más nueva de esta
+biblioteca» (core-ktx, activity-compose y coil). Salen porque esas versiones se publicaron después, no por el código de
+M8. No se han actualizado en este ciclo (no se cambian dependencias sin necesidad) ni se han ocultado.
