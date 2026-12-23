@@ -100,7 +100,11 @@ class NoticesM8UiTest {
 
         // Filtro por tipo: solo los regresos.
         rule.onNodeWithText(NoticeKind.RETURN.short).performClick()
-        rule.waitForIdle()
+        // La lista filtrada llega de Room en otro hilo: waitForIdle no la espera, así que se espera a que quede solo el regreso.
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithText("La Espada de la Luna").fetchSemanticsNodes().isEmpty() &&
+                rule.onAllNodesWithText("El Último Faro").fetchSemanticsNodes().isNotEmpty()
+        }
         assertEquals(0, rule.onAllNodesWithText("La Espada de la Luna").fetchSemanticsNodes().size)
         rule.onNodeWithText("El Último Faro").performClick()
         assertEquals(listOf("n2"), opened)
@@ -112,6 +116,7 @@ class NoticesM8UiTest {
 
         // Borrar con el filtro «Fin»: pide confirmación y solo quita ese.
         rule.onNodeWithText(NoticeKind.ENDED.short).performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("El Último Faro").fetchSemanticsNodes().isEmpty() }
         rule.onNodeWithText("Borrar").performClick()
         rule.onNodeWithText("¿Borrar 1 aviso?").assertExists()
         rule.onAllNodesWithText("Borrar")[1].performClick()
