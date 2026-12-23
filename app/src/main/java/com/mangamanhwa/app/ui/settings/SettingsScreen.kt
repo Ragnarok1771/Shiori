@@ -109,7 +109,7 @@ private enum class SettingsPage(val title: String, val subtitle: String, val ico
     APPEARANCE("Apariencia", "Colores de toda la app, con rueda de color", Icons.Outlined.Palette),
     READER("Lector", "Modo de lectura, capítulos leídos y ahorro de datos", Icons.AutoMirrored.Outlined.MenuBook),
     LIBRARY("Biblioteca", "Orden de las secciones, avisos de capítulos y pesos de las valoraciones", Icons.Outlined.CollectionsBookmark),
-    CALENDAR("Calendario y avisos", "Qué obras se siguen, fechas estimadas y frecuencia el día previsto", Icons.Outlined.CalendarMonth),
+    CALENDAR("Calendario y avisos", "Qué obras se siguen, tipos de aviso, horas de silencio, resumen y recordatorios", Icons.Outlined.CalendarMonth),
     DOWNLOADS("Descargas", "Capítulos guardados para leer sin internet", Icons.Outlined.Download),
     AUTO_DOWNLOADS("Descargas automáticas", "Modalidad y conexión de las obras que la tengan activada", Icons.Outlined.DownloadForOffline),
     MAL("MyAnimeList", "Sincroniza tu lista de lectura", Icons.Outlined.Sync),
@@ -474,13 +474,7 @@ internal fun CalendarPage(settings: Settings, repo: SettingsRepository) {
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
     )
     HorizontalDivider(Modifier.padding(vertical = 8.dp))
-    SwitchRow(
-        title = "Avisar de capítulos nuevos",
-        subtitle = "Notificación de Android al detectar capítulos nuevos de las obras que se siguen. Una fecha " +
-            "prevista nunca avisa por sí sola: solo un capítulo que de verdad ha salido.",
-        checked = settings.notifyNewChapters,
-        onChange = { scope.launch { repo.setNotifyNewChapters(it) } },
-    )
+    NoticeSettings(settings, repo)
 }
 
 @Composable
@@ -533,7 +527,7 @@ private fun LibraryPage(settings: Settings, repo: SettingsRepository) {
 }
 
 @Composable
-private fun RadioRow(title: String, subtitle: String?, selected: Boolean, onClick: () -> Unit) {
+internal fun RadioRow(title: String, subtitle: String?, selected: Boolean, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -1416,7 +1410,7 @@ private fun StatusText(text: String) {
 }
 
 @Composable
-private fun Section(title: String) {
+internal fun Section(title: String) {
     Text(
         title,
         style = MaterialTheme.typography.titleSmall,
@@ -1426,7 +1420,7 @@ private fun Section(title: String) {
 }
 
 @Composable
-private fun ActionRow(title: String, subtitle: String, onClick: () -> Unit) {
+internal fun ActionRow(title: String, subtitle: String, onClick: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -1489,7 +1483,7 @@ private fun openBackupFolder(context: android.content.Context, folder: String?):
 }
 
 @Composable
-private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

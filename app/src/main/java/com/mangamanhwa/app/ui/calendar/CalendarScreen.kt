@@ -92,6 +92,8 @@ enum class DayBadge(val label: String) {
     PENDING("Pendiente"),
     /** Un día pasado en que salió de verdad un capítulo (no es una previsión). */
     PUBLISHED("Publicado"),
+    /** M8: el regreso anunciado que pusiste en la ficha (no es una previsión del Calendario). */
+    ANNOUNCED("Regreso anunciado"),
 }
 
 data class CalendarItem(val work: TrackedWork, val badge: DayBadge)
@@ -289,26 +291,55 @@ class CalendarViewModel(
                     }
                     else -> dated.filter { occursOn(it, date, today) }.map { CalendarItem(it, badge(it, date, today, zone)) }
                 }
-                return CalendarDay(date, items)
+                // M8: el día del regreso anunciado (si no tiene ya su día por su ritmo).
+                val ids = items.mapTo(HashSet()) { it.work.workId }
+                val announced = if (date.isBefore(today)) emptyList() else {
+                    included.filter { it.returnDate == date && it.workId !in ids }.map { CalendarItem(it, DayBadge.ANNOUNCED) }
+                }
+                return CalendarDay(date, items + announced)
             }
             val weeks = WEEKS.associateWith { w -> (0..6).map { day(today.plusDays(7L * w + it)) } }
             val datedIds = dated.mapTo(HashSet()) { it.workId }
             val undated = included.filter { it.workId !in datedIds }
             val unchecked = undated.filter { !it.checked }
             val toConfirm = undated.filter { it.checked && it.inclusion.review }
-            val paused = undated.filter { it.pub.paused && it.checked && !it.inclusion.review }
-            val noDay = undated.filter { it.checked && !it.inclusion.review && it !in paused }
+            // M8 §2.1: cada situación en su grupo (no se mezclan). Un regreso anunciado por ti va aparte.
+            val announced = undated.filter { it.checked && it.returnDate != null && !it.returnDate.isBefore(today) }
+            val rest = undated.filter { it !in announced }
+            val paused = rest.filter { it.pub.paused && it.checked && !it.inclusion.review }
+            val noDay = rest.filter { it.checked && !it.inclusion.review && it !in paused }
             val others = listOf(
                 CalendarGroup(
-                    "En pausa o entre temporadas",
-                    "Se siguen, pero se comprueban menos (una vez al día). Sin fecha inventada.",
-                    paused.map { it to it.pub.label },
+                    "Próxima temporada anunciada",
+                    "Pusiste en la ficha la fecha de regreso (no es un dato de catálogo). Sale ese día en el Calendario.",
+                    announced.map { w -> w to "${w.pub.label} · vuelve el ${com.mangamanhwa.app.data.calendar.PublicationDiagnosis.date(w.returnDate!!)}" },
+                ),
+                CalendarGroup(
+                    "Hiatus o pausa indefinida",
+                    "Se siguen, pero se comprueban menos (una vez al día). Sin fecha de vuelta inventada: un tiempo largo " +
+                        "sin capítulos nunca se convierte solo en hiatus.",
+                    paused.filter { it.pub != PubStatus.SEASON_BREAK }.map { it to it.pub.label },
+                ),
+                CalendarGroup(
+                    "Entre temporadas",
+                    "Se siguen y se comprueban una vez al día; avisa cuando empiece la temporada nueva.",
+                    paused.filter { it.pub == PubStatus.SEASON_BREAK }.map { it to it.pub.label },
+                ),
+                CalendarGroup(
+                    "Publicación irregular",
+                    "Publica a intervalos que no siguen un patrón: no se da una fecha.",
+                    noDay.filter { it.frequency == Frequency.IRREGULAR }.map { w -> w to (w.noDay(prefs.showEstimated)?.first ?: w.scheduleReason) },
+                ),
+                CalendarGroup(
+                    "Sin datos suficientes",
+                    "Aún no hay bastantes publicaciones con fecha. En la ficha › Publicación, «Revisar programación» busca más.",
+                    noDay.filter { it.frequency == Frequency.UNKNOWN }.map { w -> w to (w.noDay(prefs.showEstimated)?.first ?: w.scheduleReason) },
                 ),
                 CalendarGroup(
                     "Sin día fijo",
-                    "Se siguen, pero no hay datos suficientes para dar una fecha (o es irregular). En la ficha › " +
-                        "Publicación, «Revisar programación» busca más fechas.",
-                    noDay.map { w -> w to (w.noDay(prefs.showEstimated)?.first ?: w.scheduleReason) },
+                    "Tiene ritmo, pero sin un día concreto que mostrar (p. ej. mensual sin fecha, o estimada oculta en Ajustes).",
+                    noDay.filter { it.frequency != Frequency.IRREGULAR && it.frequency != Frequency.UNKNOWN }
+                        .map { w -> w to (w.noDay(prefs.showEstimated)?.first ?: w.scheduleReason) },
                 ),
                 CalendarGroup(
                     "Estado por confirmar",
@@ -503,7 +534,7 @@ private fun BadgeLine(badge: DayBadge, work: TrackedWork) {
     val colors = MaterialTheme.colorScheme
     val (bg, fg) = when (badge) {
         DayBadge.AVAILABLE -> NewBadgeColor to com.mangamanhwa.app.ui.theme.contentOn(NewBadgeColor)
-        DayBadge.CONFIRMED, DayBadge.MANUAL, DayBadge.HABITUAL -> colors.primaryContainer to colors.onPrimaryContainer
+        DayBadge.CONFIRMED, DayBadge.MANUAL, DayBadge.HABITUAL, DayBadge.ANNOUNCED -> colors.primaryContainer to colors.onPrimaryContainer
         DayBadge.PENDING -> colors.tertiaryContainer to colors.onTertiaryContainer
         DayBadge.PUBLISHED -> colors.surfaceContainerHighest to colors.onSurface
         DayBadge.ESTIMATED -> colors.secondaryContainer to colors.onSecondaryContainer

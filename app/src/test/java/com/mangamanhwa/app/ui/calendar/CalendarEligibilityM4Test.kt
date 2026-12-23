@@ -134,14 +134,14 @@ class CalendarEligibilityM4Test {
         assertTrue(w.inclusion.included)
         assertEquals(CheckLevel.REDUCED, w.inclusion.level)
         assertNull(w.next)
-        assertEquals(listOf("w:e2"), calendar(w).group("En pausa o entre temporadas"))
+        assertEquals(listOf("w:e2"), calendar(w).group("Hiatus o pausa indefinida")) // M8 §2.1: grupos separados
     }
 
     @Test fun e03_betweenSeasonsStays() {
         val w = work("w:e3", catalogs = listOf(mu(PubStatus.SEASON_BREAK)))
         assertEquals(PubStatus.SEASON_BREAK, w.pub)
         assertTrue(w.inclusion.included)
-        assertEquals(listOf("w:e3"), calendar(w).group("En pausa o entre temporadas"))
+        assertEquals(listOf("w:e3"), calendar(w).group("Entre temporadas")) // M8 §2.1: grupos separados
     }
 
     @Test fun e04_indefinitePauseIsNotFinished() {
@@ -165,7 +165,7 @@ class CalendarEligibilityM4Test {
         val w = work("w:e4c", catalogs = listOf(mu(PubStatus.INDEFINITE_PAUSE)))
         assertEquals(PubStatus.INDEFINITE_PAUSE, w.pub)
         assertTrue(w.inclusion.included)
-        assertEquals(listOf("w:e4c"), calendar(w).group("En pausa o entre temporadas"))
+        assertEquals(listOf("w:e4c"), calendar(w).group("Hiatus o pausa indefinida")) // M8 §2.1: grupos separados
     }
 
     // ---- 5–6: terminada o cancelada sale, aunque la sigas leyendo ----
@@ -206,7 +206,7 @@ class CalendarEligibilityM4Test {
         assertFalse("w:e7" in state.dayIds())
         assertEquals(listOf("w:e7"), state.group("Estado por confirmar"))
         // No se mezcla con las que están en pausa ni con las que no tienen día fijo.
-        assertFalse("w:e7" in state.group("En pausa o entre temporadas") + state.group("Sin día fijo"))
+        assertFalse("w:e7" in state.others.flatMap { g -> g.items.map { it.first.workId }.takeIf { g.title != "Estado por confirmar" }.orEmpty() })
         // Sin revisar todavía: va a «Pendientes de revisar», no a sus días.
         val unchecked = TrackedWork.build(entry("w:e7b"), null, null, null, false, prefs, today)
         assertEquals(listOf("w:e7b"), calendar(unchecked).group("Pendientes de revisar"))
@@ -278,7 +278,7 @@ class CalendarEligibilityM4Test {
 
     @Test fun e10_returnFromHiatusComesBackOnItsDay() {
         val paused = work("w:e10", mal = "on_hiatus")
-        assertTrue("w:e10" in calendar(paused).group("En pausa o entre temporadas"))
+        assertTrue("w:e10" in calendar(paused).group("Hiatus o pausa indefinida"))
         val back = work("w:e10", mal = "currently_publishing")
         val state = calendar(back)
         assertTrue("w:e10" in state.dayIds())
@@ -297,7 +297,7 @@ class CalendarEligibilityM4Test {
         )
         assertFalse("w:fin" in state.otherIds())
         assertFalse("w:can" in state.otherIds())
-        assertEquals(listOf("w:hia"), state.group("En pausa o entre temporadas"))
+        assertEquals(listOf("w:hia"), state.group("Hiatus o pausa indefinida"))
         assertEquals(listOf("w:unk"), state.group("Estado por confirmar"))
         assertTrue("w:ong" in state.dayIds())
     }

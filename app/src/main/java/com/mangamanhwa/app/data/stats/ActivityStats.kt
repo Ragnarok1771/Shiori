@@ -102,7 +102,12 @@ class ActivityIndex(data: ActivityData, private val zone: ZoneId) {
         val done = HashMap<LocalDate, MutableSet<String>>()
         data.worksDone.forEach { done.getOrPut(dayOf(it.at, zone)) { HashSet() } += it.mangaId }
         val millis = data.timeByDay.filterValues { it > 0 }.mapKeys { LocalDate.ofEpochDay(it.key) }
-        daily = DailyActivity(chapters, millis, done)
+        daily = DailyActivity(
+            chapters, millis, done,
+            readsAt = (data.reads.map { it.at } + data.rereads.map { it.at }).sorted(),
+            doneAt = data.worksDone.map { it.mangaId to it.at },
+            zone = zone,
+        )
         rereadsByDay = rereads
         worksByDay = works
         this.readerPerWork = readerPerWork

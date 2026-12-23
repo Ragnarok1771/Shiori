@@ -209,7 +209,7 @@ class CalendarAcceptanceTest {
         assertEquals(CheckLevel.REDUCED, w.inclusion.level)
         assertNull(w.next)
         assertEquals(24, TrackingPolicy.intervalHours(w.inclusion.level, false, prefs))
-        assertTrue(calendar().others.single { it.title == "En pausa o entre temporadas" }.items.any { it.first.workId == a })
+        assertTrue(calendar().others.single { it.title == "Hiatus o pausa indefinida" }.items.any { it.first.workId == a })
     }
 
     @Test fun t05_seasonBreakIsNotTheEndOfTheWork() = runBlocking {

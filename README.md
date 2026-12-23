@@ -40,7 +40,7 @@ Lector y biblioteca de manga, manhwa y manhua para Android
 
 **📚 Biblioteca personal**<br>
 Cinco apartados arriba, cada uno con su icono (Biblioteca, Colecciones, Historial, Descargas y Resumen; mantén pulsado para ver su nombre). Cinco estados con su recuento, búsqueda también por títulos alternativos y alias, filtros combinables (estado, formato, publicación, pendientes, descargas, géneros y tu valoración), orden en los dos sentidos y vista en cuadrícula o lista con el estado de publicación, los capítulos por leer y los descargados.<br>
-**Estadísticas y objetivos** (Resumen): actividad por periodos comparada con el periodo anterior, gráficos con su valor exacto, rachas, clasificaciones, «Tus estadísticas» en cada ficha y objetivos opcionales sin avisos. Todo en el móvil.
+**Estadísticas y objetivos** (Resumen): actividad por periodos comparada con el periodo anterior, gráficos con su valor exacto, rachas, clasificaciones, «Tus estadísticas» en cada ficha y objetivos opcionales (recordatorios solo si los activas). Todo en el móvil.
 
 </td>
 <td width="50%" valign="top">
@@ -82,7 +82,7 @@ Actívalas en cada obra: se bajan sus capítulos pendientes (o la obra completa)
 <td valign="top">
 
 **📅 Calendario y avisos**<br>
-Qué se publicó cada día y cuándo se espera lo siguiente, con el origen de cada fecha, y un aviso por capítulo nuevo. Las obras finalizadas o canceladas salen solas.
+Qué se publicó cada día y cuándo se espera lo siguiente, con el origen de cada fecha. Avisos de capítulos, regresos, temporadas y finales con su evidencia, historial con campana, horas de silencio, resumen diario y silencio por obra. Las obras finalizadas o canceladas salen solas.
 
 </td>
 <td valign="top">
@@ -138,7 +138,7 @@ Las portadas no se pierden entre pantallas y puedes elegir otra sin cambiar de f
 <td valign="top">
 
 **🎓 Tutoriales completos**<br>
-153 temas en 12 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
+159 temas en 12 categorías dentro de la app, con pasos y capturas. Funcionan sin conexión.
 
 </td>
 <td valign="top">

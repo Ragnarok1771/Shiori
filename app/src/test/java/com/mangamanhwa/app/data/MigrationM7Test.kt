@@ -42,9 +42,9 @@ class MigrationM7Test {
             }
             close()
         }
-        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_28_29).build()
+        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_28_29, AppDatabase.MIGRATION_29_30).build()
         try {
-            assertEquals(29, migrated.openHelper.readableDatabase.version)
+            assertEquals(30, migrated.openHelper.readableDatabase.version)
             assertEquals("Obra Uno", migrated.libraryDao().get("w:1")!!.title)
             assertTrue(migrated.progressDao().get("c1")!!.completed)
             val read = migrated.statsDao().getRead("c1")!!

@@ -218,12 +218,12 @@ class BackupM4Test {
             }
             close()
         }
-        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29).build()
+        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29, AppDatabase.MIGRATION_29_30).build()
         try {
             assertEquals(DATABASE_VERSION, migrated.openHelper.readableDatabase.version)
             // M4.1 añade la v27 (solo columnas en mal_identify): la cadena 25 → 26 → 27 sigue sin tocar datos.
             // M4.4: la versión actual es la 28 (cadena de migraciones completa hasta ella).
-            assertEquals(29, DATABASE_VERSION)
+            assertEquals(30, DATABASE_VERSION) // M8: avisos (29→30)
             assertEquals("https://example.org/c.jpg", migrated.libraryDao().get("w:1")!!.coverUrl)
             assertTrue(migrated.progressDao().get("c1")!!.completed)
             assertTrue(migrated.collectionDao().all().isEmpty())
@@ -256,9 +256,9 @@ class BackupM4Test {
             }
             close()
         }
-        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29).build()
+        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29, AppDatabase.MIGRATION_29_30).build()
         try {
-            assertEquals(29, migrated.openHelper.readableDatabase.version)
+            assertEquals(30, migrated.openHelper.readableDatabase.version)
             val old = migrated.malIdentifyDao().get("w:1")!!
             assertEquals("NOT_FOUND", old.status)
             assertEquals("77", old.rejected)
@@ -286,9 +286,9 @@ class BackupM4Test {
             }
             close()
         }
-        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29).build()
+        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29, AppDatabase.MIGRATION_29_30).build()
         try {
-            assertEquals(29, migrated.openHelper.readableDatabase.version)
+            assertEquals(30, migrated.openHelper.readableDatabase.version)
             assertEquals("Obra Uno", migrated.libraryDao().get("w:1")!!.title)
             assertEquals(listOf("Obra Uno EN"), migrated.workTitleDao().of("w:1").map { it.title })
             assertTrue(migrated.workTitleRefDao().all().isEmpty())

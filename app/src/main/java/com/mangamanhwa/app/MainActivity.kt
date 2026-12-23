@@ -106,6 +106,8 @@ import kotlinx.serialization.Serializable
 @Serializable object SettingsRoute
 @Serializable object ExtensionsRoute
 @Serializable object DownloadsRoute
+/** M8 §2.6: el centro de avisos (desde la campana del Calendario). */
+@Serializable object NoticesRoute
 /** [downloaded]: se abre desde Descargas (empieza mostrando solo los capítulos descargados). */
 @Serializable data class DetailRoute(val mangaId: String, val downloaded: Boolean = false, val malSearch: Boolean = false)
 
@@ -174,6 +176,21 @@ class MainActivity : ComponentActivity() {
         handleLink(intent)
         runProbeIfAsked(intent)
         openDownloadsIfAsked(intent)
+        openNoticeIfAsked(intent)
+    }
+
+    /** M8 §2.11: se tocó un aviso de publicación (o el agrupado): lo atiende [App] cuando está lista. */
+    private fun openNoticeIfAsked(intent: android.content.Intent?) {
+        intent ?: return
+        val id = intent.getStringExtra(com.mangamanhwa.app.data.update.PublicationNotifier.EXTRA_NOTICE)
+        if (id != null) {
+            com.mangamanhwa.app.ui.notices.NoticeLinks.pending.value = id to intent.getBooleanExtra(com.mangamanhwa.app.data.update.PublicationNotifier.EXTRA_READ, false)
+            intent.removeExtra(com.mangamanhwa.app.data.update.PublicationNotifier.EXTRA_NOTICE)
+        }
+        if (intent.getBooleanExtra(com.mangamanhwa.app.data.update.PublicationNotifier.EXTRA_OPEN_CENTER, false)) {
+            com.mangamanhwa.app.ui.notices.NoticeLinks.openCenter.value = true
+            intent.removeExtra(com.mangamanhwa.app.data.update.PublicationNotifier.EXTRA_OPEN_CENTER)
+        }
     }
 
     /** Se tocó el aviso de las descargas: se abre Descargas. */
@@ -193,6 +210,7 @@ class MainActivity : ComponentActivity() {
         handleLink(intent)
         runProbeIfAsked(intent)
         openDownloadsIfAsked(intent)
+        openNoticeIfAsked(intent)
     }
 
     /**
@@ -273,6 +291,56 @@ private fun App() {
             com.mangamanhwa.app.data.download.DownloadNotifier.openDownloads.value = false
             if (navController.currentBackStackEntry?.destination?.hasRoute(DownloadsRoute::class) != true) navController.navigate(DownloadsRoute)
         }
+    }
+    // M8 §2.11: adónde lleva un aviso tocado (con la app abierta, en segundo plano o cerrada).
+    val noticeTarget by com.mangamanhwa.app.ui.notices.NoticeLinks.pending.collectAsStateWithLifecycle()
+    val noticeCenter by com.mangamanhwa.app.ui.notices.NoticeLinks.openCenter.collectAsStateWithLifecycle()
+    var unavailable by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(noticeCenter) {
+        if (noticeCenter) {
+            com.mangamanhwa.app.ui.notices.NoticeLinks.openCenter.value = false
+            if (navController.currentBackStackEntry?.destination?.hasRoute(NoticesRoute::class) != true) navController.navigate(NoticesRoute)
+        }
+    }
+    LaunchedEffect(noticeTarget) {
+        val (id, read) = noticeTarget ?: return@LaunchedEffect
+        com.mangamanhwa.app.ui.notices.NoticeLinks.pending.value = null
+        val notice = container.repository.notices.get(id)
+        if (notice == null) {
+            unavailable = "Ese aviso ya no está en el historial (se borró o pasó el tiempo que se conserva)."
+            return@LaunchedEffect
+        }
+        when (val target = com.mangamanhwa.app.ui.notices.NoticeTargets.resolve(container.repository, notice, read)) {
+            is com.mangamanhwa.app.ui.notices.NoticeTargets.Target.Reader -> navController.navigate(ReaderRoute(target.ref, target.chapterId))
+            is com.mangamanhwa.app.ui.notices.NoticeTargets.Target.Detail -> {
+                navController.navigate(DetailRoute(target.workId))
+                target.note?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+            }
+            com.mangamanhwa.app.ui.notices.NoticeTargets.Target.Goals -> {
+                navController.goToTab(LibraryRoute)
+                com.mangamanhwa.app.ui.library.LibraryTabs.request.value = com.mangamanhwa.app.ui.library.LibraryTabs.SUMMARY
+            }
+            is com.mangamanhwa.app.ui.notices.NoticeTargets.Target.Unavailable -> unavailable = target.why
+        }
+    }
+    unavailable?.let { why ->
+        AlertDialog(
+            onDismissRequest = { unavailable = null },
+            title = { Text("No se puede abrir") },
+            text = { Text(why) },
+            confirmButton = {
+                TextButton(onClick = {
+                    unavailable = null
+                    navController.navigate(NoticesRoute)
+                }) { Text("Ver los avisos") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    unavailable = null
+                    navController.goToTab(ExploreRoute)
+                }) { Text("Buscar en Explorar") }
+            },
+        )
     }
     if (showWelcome) {
         com.mangamanhwa.app.ui.tutorials.WelcomeScreen(
@@ -430,7 +498,10 @@ private fun App() {
                 }
             }
             composable<CalendarRoute> { entry ->
-                TabTop("Calendario") {
+                val unread by container.repository.notices.observeUnread().collectAsStateWithLifecycle(0)
+                TabTop("Calendario", actions = {
+                    com.mangamanhwa.app.ui.notices.NoticeBell(unread) { NavGuard.navigate(navController, entry, NoticesRoute) }
+                }) {
                     CalendarScreen(
                         viewModel = viewModel { CalendarViewModel(container.repository) },
                         onOpenManga = { NavGuard.navigate(navController, entry, DetailRoute(it)) },
@@ -451,6 +522,14 @@ private fun App() {
                         onOpenTutorials = { NavGuard.navigate(navController, entry, TutorialsRoute()) },
                     )
                 }
+            }
+            composable<NoticesRoute> { entry ->
+                com.mangamanhwa.app.ui.notices.NoticesScreen(
+                    center = container.repository.notices,
+                    library = container.repository.observeLibrary(),
+                    onBack = { NavGuard.back(navController, entry) },
+                    onOpen = { com.mangamanhwa.app.ui.notices.NoticeLinks.pending.value = it.id to false },
+                )
             }
             composable<DownloadsRoute> { entry ->
                 DownloadsScreen(

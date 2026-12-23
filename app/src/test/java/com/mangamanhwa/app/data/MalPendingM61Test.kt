@@ -466,4 +466,85 @@ class MalPendingM61Test : MalTestBase() {
         assertEquals("se perdió la pulsación", 1, sendsTo(9665))
         s.autoSync = true
     }
+
+    /** Espera a que termine la sincronización en marcha (y la que esperaba detrás). */
+    private suspend fun idleSync(s: MalSync, done: () -> Boolean = { true }) {
+        val start = System.currentTimeMillis()
+        delay(50)
+        while ((s.state.value.running || !done()) && System.currentTimeMillis() - start < 10_000) delay(20)
+    }
+
+    /**
+     * M7.1 §1.6: «Sincronizar ahora» autoriza lo que esperaba al pulsarlo. Una obra vinculada mientras se lee tu lista
+     * (respuesta retenida) sigue esperando y sale en la siguiente sincronización que pidas.
+     */
+    @Test fun aWorkLinkedDuringYourSyncWaitsForTheNextOne() = runBlocking {
+        val s = newSync(autoAdd = false)
+        s.autoSync = false
+        add("md-m71a", "Obra m71a").also { s.link(it, entry(9668)) }
+        val gate = java.util.concurrent.CountDownLatch(1)
+        listGate = gate
+        s.syncNow() // pulsas «Sincronizar ahora»
+        val start = System.currentTimeMillis()
+        while (!s.state.value.running && System.currentTimeMillis() - start < 5_000) delay(10)
+        assertTrue("no arrancó", s.state.value.running)
+        val b = add("md-m71b", "Obra m71b").also { s.link(it, entry(9669)) } // vinculada mientras tanto
+        listGate = null
+        gate.countDown()
+        idleSync(s) { sendsTo(9668) > 0 }
+        assertEquals("A, que esperaba al pulsar, sale", 1, sendsTo(9668))
+        assertEquals("B, vinculada después, no", 0, sendsTo(9669))
+        assertTrue("B sigue pendiente", db.malLinkDao().get(b)!!.dirty)
+        assertEquals(1, s.state.value.waiting)
+        s.syncAll() // la siguiente que pides
+        assertEquals(1, sendsTo(9669))
+        assertEquals("A no se repite", 1, sendsTo(9668))
+        s.autoSync = true
+    }
+
+    /** Lo mismo cuando tu sincronización espera detrás de otra (la de conectar la cuenta). */
+    @Test fun aWorkLinkedWhileYourSyncWaitsBehindAnotherWaitsForTheNextOne() = runBlocking {
+        val s = newSync(autoAdd = false)
+        s.autoSync = false
+        add("md-m71c", "Obra m71c").also { s.link(it, entry(9670)) }
+        val gate = java.util.concurrent.CountDownLatch(1)
+        listGate = gate
+        s.syncNow(userAsked = false) // otra operación en marcha
+        val start = System.currentTimeMillis()
+        while (!s.state.value.running && System.currentTimeMillis() - start < 5_000) delay(10)
+        s.syncNow() // la pulsas tú: espera detrás
+        add("md-m71d", "Obra m71d").also { s.link(it, entry(9671)) } // vinculada después de pulsar
+        listGate = null
+        gate.countDown()
+        idleSync(s) { sendsTo(9670) > 0 }
+        assertEquals(1, sendsTo(9670))
+        assertEquals("vinculada después de pulsar: no la autoriza esa pulsación", 0, sendsTo(9671))
+        s.syncAll()
+        assertEquals(1, sendsTo(9671))
+        s.autoSync = true
+    }
+
+    /** Una decisión posterior a pulsar (otro número) no se envía con la autorización de antes. */
+    @Test fun aChangeAfterPressingIsNotAuthorizedByThatPress() = runBlocking {
+        val s = newSync(autoAdd = false)
+        s.autoSync = false
+        val w = add("md-m71e", "Obra m71e").also { s.link(it, entry(9672)) }
+        val gate = java.util.concurrent.CountDownLatch(1)
+        listGate = gate
+        s.syncNow(userAsked = false)
+        val start = System.currentTimeMillis()
+        while (!s.state.value.running && System.currentTimeMillis() - start < 5_000) delay(10)
+        s.syncNow()
+        s.link(w, entry(9673)) // cambias de opinión mientras espera
+        listGate = null
+        gate.countDown()
+        idleSync(s)
+        delay(300)
+        assertEquals("el número anterior no se envía", 0, sendsTo(9672))
+        assertEquals("el nuevo espera a que lo pidas", 0, sendsTo(9673))
+        s.syncAll()
+        assertEquals(1, sendsTo(9673))
+        assertEquals(0, sendsTo(9672))
+        s.autoSync = true
+    }
 }

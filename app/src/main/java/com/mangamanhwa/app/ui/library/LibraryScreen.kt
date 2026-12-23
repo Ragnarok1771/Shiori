@@ -76,6 +76,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -114,6 +115,12 @@ private val TABS = listOf(
     "Resumen" to androidx.compose.material.icons.Icons.Outlined.SignalCellularAlt,
 )
 
+/** M8 §2.11: un aviso pide abrir una pestaña de la Biblioteca (p. ej. Resumen, donde están los objetivos). */
+object LibraryTabs {
+    const val SUMMARY = 4
+    val request = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
+}
+
 /** Etiqueta de prueba de cada pestaña de la Biblioteca. */
 internal fun libraryTabTag(label: String) = "library-tab:$label"
 
@@ -132,6 +139,12 @@ fun LibraryScreen(
 ) {
     val pagerState = rememberPagerState { TABS.size }
     val scope = rememberCoroutineScope()
+    val requested by LibraryTabs.request.collectAsStateWithLifecycle()
+    LaunchedEffect(requested) {
+        val page = requested ?: return@LaunchedEffect
+        LibraryTabs.request.value = null
+        pagerState.scrollToPage(page)
+    }
 
     Column(Modifier.fillMaxSize()) {
         // M5.1 §3: cinco iconos en espacios iguales (la tercera justo en el centro), sin desplazamiento.

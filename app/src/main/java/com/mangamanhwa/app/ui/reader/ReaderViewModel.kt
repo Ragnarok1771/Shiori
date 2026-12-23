@@ -208,14 +208,13 @@ class ReaderViewModel(
     private var auto = com.mangamanhwa.app.data.AutoMode.decide(null, emptyList(), null)
     private var firstOpen = true
 
-    // Tiempo de lectura: se cuenta el tiempo entre cambios de página, con un tope por si se deja el móvil.
-    private var activeSince: Long? = null
-    /** M7: tramos de lectura aún sin guardar (con su obra, para el tiempo por obra y el reparto a medianoche). */
-    private val pendingSpans = ArrayList<com.mangamanhwa.app.data.stats.ReadingSpan>()
+    /** Tiempo de lectura (M7.1 §1.2): cada pausa sin tocar nada cuenta como mucho 3 min desde la última interacción. */
+    private val readingTimer = com.mangamanhwa.app.data.stats.ReadingTimer(android.os.SystemClock::elapsedRealtime, System::currentTimeMillis)
+    /** Guardado periódico del tiempo mientras el lector se ve (M7.1 §1.3); se para al dejar de verse. */
+    private var checkpointJob: Job? = null
 
     /** M7: capítulo cuyo final se alcanzó leyendo, sin saltos; marcarlo leído cuenta como lectura real. */
     private var readToEnd: String? = null
-    private var pendingMillis = 0L
     private var loadJob: Job? = null
     private var requestedChapterId: String = initialChapterId
 
@@ -358,6 +357,7 @@ class ReaderViewModel(
                 alreadyRead = progress?.completed == true
                 finishedHere = false
                 tracker = ChapterReadTracker(pages.size)
+                readToEnd = null // cada apertura empieza de cero (M7.1 §1.4): lo leído en otra apertura no cuenta aquí
                 offsetNow = offset
                 remember(chapter.id, start, offset)
                 // Se guarda antes de mostrarlo: así no puede pisar una página que se pase justo después.
@@ -816,7 +816,8 @@ class ReaderViewModel(
         offsetNow = inPage
         if (pageChanged) _state.update { it.copy(currentPage = clamped) }
         remember(chapter.id, clamped, inPage)
-        if (pageChanged) markActive()
+        // Deslizar dentro de una misma imagen larga también es leer (antes solo contaba cambiar de página).
+        markActive()
         val total = s.pages.size
         saveJob?.cancel()
         if (arrival != null) {
@@ -1090,35 +1091,36 @@ class ReaderViewModel(
         }
     }.trimEnd()
 
-    /** La pantalla vuelve a verse: empieza a contar desde ahora. */
+    /** La pantalla vuelve a verse: empieza a contar desde ahora y guarda lo contado cada minuto. */
     fun onResume() {
-        activeSince = System.currentTimeMillis()
+        markActive()
+        checkpointJob?.cancel()
+        checkpointJob = viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(com.mangamanhwa.app.data.stats.ReadingTimer.CHECKPOINT_MS)
+                readingTimer.checkpoint()
+                flushReadingTime()
+            }
+        }
     }
 
-    /** La pantalla deja de verse: guarda el tiempo leído. */
+    /** La pantalla deja de verse (otra app, pantalla bloqueada): cierra el tramo y guarda el tiempo leído. */
     fun onPause() {
         flushProgress()
-        markActive()
-        activeSince = null
+        checkpointJob?.cancel()
+        checkpointJob = null
+        readingTimer.stop()
         flushReadingTime()
     }
 
-    private fun markActive() {
-        val now = System.currentTimeMillis()
-        activeSince?.let {
-            val spent = (now - it).coerceIn(0, MAX_IDLE_MS)
-            if (spent > 0) pendingSpans += com.mangamanhwa.app.data.stats.ReadingSpan(workId, now - spent, now)
-            pendingMillis += spent
-        }
-        activeSince = now
-        if (pendingMillis >= FLUSH_EVERY_MS) flushReadingTime()
-    }
+    /** Cualquier toque en el lector (deslizar, mover una imagen ampliada, tocar): es leer. */
+    fun onUserActivity() = markActive()
+
+    private fun markActive() = readingTimer.touch(workId)
 
     private fun flushReadingTime() {
-        if (pendingMillis <= 0) return
-        pendingMillis = 0
-        val spans = pendingSpans.toList()
-        pendingSpans.clear()
+        val spans = readingTimer.take()
+        if (spans.isEmpty()) return
         // Fuera de viewModelScope: también debe guardarse al cerrar el lector. Si la escritura falla se pierde ese
         // tramo (como mucho un minuto) sin cerrar la app.
         timeScope.launch { runCatching { repository.addReadingSpans(spans) } }
@@ -1127,7 +1129,8 @@ class ReaderViewModel(
     override fun onCleared() {
         flushProgress()
         writer.close()
-        markActive()
+        checkpointJob?.cancel()
+        readingTimer.stop()
         flushReadingTime()
         super.onCleared()
     }
@@ -1201,9 +1204,6 @@ class ReaderViewModel(
         private const val DOWNLOADED_SCHEME = "shiori-dl"
 
 
-        /** Tope por intervalo entre páginas (3 min): si se deja el móvil encendido no cuenta todo. */
-        private const val MAX_IDLE_MS = 3 * 60_000L
-        private const val FLUSH_EVERY_MS = 60_000L
         private const val SAVE_DELAY_MS = 1_500L
         private val timeScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
     }

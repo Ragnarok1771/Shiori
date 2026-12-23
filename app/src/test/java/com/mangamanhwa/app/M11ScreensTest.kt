@@ -163,7 +163,7 @@ class M11ScreensTest {
     @Test fun calendarOthersWithReasons() {
         val state = CalendarViewModel.build(works(), prefs, today, zone)
         rule.setContent { MaterialTheme { Surface { CalendarContent(state, 7, {}, null, {}, {}, {}) } } }
-        rule.onNodeWithText("En pausa o entre temporadas (1)").assertExists()
+        rule.onNodeWithText("Hiatus o pausa indefinida (1)").assertExists()
         // C9 de M4: sin estado de publicación conocido, van aparte («Estado por confirmar»), no a «Sin día fijo».
         rule.onNodeWithText("Estado por confirmar (2)").assertExists()
         shot("m11-3-calendario-otros")

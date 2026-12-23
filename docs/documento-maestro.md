@@ -11,7 +11,8 @@ complemento y la autorización de cierre). M3 se autorizó con «Aprobación fun
 del cierre M3-6». M4 se autorizó con su especificación, los complementos C1–C9 y «Auditoría previa al cierre de M4». M5 (con
 el cierre de M4.4 en el mismo ciclo) se autorizó completo, con su publicación final. M6 se autorizó con «Cierre de
 M5.1 e inicio de M6» y su cierre con «Cierre de M6» (alternativa A: AniList descartado por sus condiciones; ver M6). M7 se autorizó completo, con su publicación final,
-en la auditoría que aprueba M6.1. **M8 y los siguientes no se empiezan hasta recibir la autorización expresa**, después de la revisión en el teléfono y de la auditoría externa. Los
+en la auditoría que aprueba M6.1. M8 (con la corrección M7.1) se autorizó completo, con su publicación final, en la
+auditoría que acepta M7. **M9 y los siguientes no se empiezan hasta recibir la autorización expresa**, después de la revisión en el teléfono y de la auditoría externa. Los
 requisitos no se reducen por los límites de uso; si algo queda pendiente o bloqueado, se documenta.
 
 ## Orden de los bloques
@@ -28,7 +29,7 @@ requisitos no se reducen por los límites de uso; si algo queda pendiente o bloq
 | M5.1 | Corrección de M5: retirar Descubrir, cinco pestañas, iconos en la Biblioteca, panel MyAnimeList con tres operaciones y apertura de fichas | **Implementado** (pendiente de comprobar en el móvil; matriz en `docs/m5.1-matriz-cumplimiento.md`, rendimiento en `docs/m5.1-rendimiento.md`) |
 | M6 | AniList (y corrección de la búsqueda manual de MyAnimeList) | **Evaluación de viabilidad completada; integración de AniList descartada** por las condiciones actuales del proveedor (`docs/m6-viabilidad-anilist.md`). Correcciones de MyAnimeList publicadas; cierre administrativo tras verificarlas en el teléfono |
 | M7 | Estadísticas y objetivos de lectura (con el cierre de M6.1) | **Implementado** (pendiente de comprobar en el móvil; especificación y matriz en `docs/m7-especificacion.md`, rendimiento en `docs/m7-rendimiento.md`, revisión en `docs/m7-informe-plugins.md`) |
-| M8 | Calendario y notificaciones avanzadas (lo que no entra en M1.1) | Sin autorizar |
+| M8 | Calendario y notificaciones avanzadas (con la corrección M7.1) | **Implementado** (pendiente de comprobar en el móvil; especificación y matriz en `docs/m8-especificacion.md`, rendimiento en `docs/m8-rendimiento.md`, revisión en `docs/m8-informe-plugins.md`) |
 | M9 | Personalización | Sin autorizar |
 | M10 | Bienvenida y centro de tutoriales | Adelantado en la revisión de la v1.0.89 (hecho para las funciones actuales); en adelante, al día según la regla permanente de mantenimiento (abajo) |
 | M11 | Presentación pública en GitHub | Adelantado en la revisión de la v1.0.89 (README y guías); en adelante, mantenerlo al día |
@@ -690,6 +691,32 @@ plugins: `docs/m5.1-informe-plugins.md`.
   `reading_goals`; migración desde la v28 que solo añade. Las copias incluyen todo; las antiguas se restauran;
   restaurar dos veces no duplica.
 - Todo local: sin cuentas, servidores, analíticas, AniList ni envío de estadísticas a MyAnimeList.
+
+## M8 — Calendario y notificaciones avanzadas (con la corrección M7.1)
+
+- **M7.1:** tiempo de lectura desde la última interacción y con reloj monotónico, guardado periódico; los saltos con
+  la barra no cuentan; pausa de objetivos inmediata y finalizar conservando el resultado; los envíos a MyAnimeList
+  usan la autorización vigente al pedir la sincronización.
+- **Calendario:** «Otros» separa hiatus o pausa indefinida, entre temporadas, próxima temporada anunciada (fecha de
+  regreso puesta a mano en la ficha, marcada como tuya), publicación irregular, sin datos suficientes, sin día fijo,
+  estado por confirmar y pendientes de revisar. Las finalizadas o canceladas confirmadas siguen fuera, con todo lo
+  demás intacto. La corrección manual manda.
+- **Avisos con evidencia:** capítulos nuevos (agrupados por obra y revisión), traducidos pendientes (obra terminada,
+  intermedios que faltaban, traducción completa), regresos, temporadas, finales y cancelaciones (solo con un catálogo
+  de identidad confirmada; la primera observación solo se apunta; nunca por un tiempo sin capítulos), cambios de
+  ritmo fiables (estimados, desactivados de serie), fuentes encontradas para obras sin fuente (solo se proponen) y
+  recordatorios de objetivos (desactivados de serie, sin presión).
+- **Historial (tabla `notices`):** campana en el Calendario; portada, tipo, fecha, capítulos, fuente, evidencia,
+  leído/sin leer y por qué no salió en Android; filtros, marcar todo, borrar (sin tocar el progreso ni reenviar) y
+  conservación de 30 a 365 días (máximo 5.000).
+- **Entrega:** un único repartidor para todas las vías; individuales, agrupados o resumen diario; horas de silencio
+  (también cruzando la medianoche, con la zona y los cambios de horario del teléfono); excepciones y silencio por
+  obra; los capítulos ya leídos se quitan antes de salir; abrir la ficha no quita un aviso, leer el capítulo sí; sin
+  avalanchas tras restaurar o migrar. Accesos directos a la ficha, el capítulo, Objetivos o una explicación.
+- **Base de datos v30:** tabla `notices` y columnas `lastPub`, `gaps`, `returnDate`, `noticeMode` y `mutedUntil` en
+  `work_tracking`; migración desde la v29 que solo añade. Las preferencias y excepciones van en las copias.
+- Todo local: sin permisos nuevos, sin servidores ni cuentas, sin tareas nuevas por obra (reutiliza la revisión
+  periódica; un temporizador único solo si hay avisos en espera o recordatorios activos).
 
 ## M10 — Bienvenida y centro de tutoriales (adelantado en la revisión de la v1.0.89)
 

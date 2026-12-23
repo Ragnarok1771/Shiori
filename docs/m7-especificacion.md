@@ -13,10 +13,15 @@ relaciona cada requisito con su prueba; la columna «Resultado» se rellena al c
 | `history` | Última vez que se abrió cada capítulo. | Las aperturas anteriores. |
 | Biblioteca | Estado de lectura, sin fecha de cambio. | Cuándo terminaste una obra. |
 
-Detección de inactividad del lector (se conserva): solo cuenta mientras el lector se ve; entre dos
-cambios de página cuenta como mucho 3 minutos; al salir, apagar la pantalla o pasar a segundo plano,
-deja de contar. Si el sistema cierra Shiori de golpe se pierde como mucho el último minuto (nunca se
-cuenta de más).
+Detección de inactividad del lector (se conserva, corregida en M7.1): solo cuenta mientras el lector se ve;
+cualquier interacción (pasar página, deslizar dentro de una misma imagen, mover una imagen ampliada, tocar) es
+leer, y una pausa sin tocar nada cuenta como mucho 3 minutos **desde la última interacción** (antes se contaban
+hacia el final de la pausa: una pausa de 23:58 a 00:10 caía entera en el día siguiente). La duración se mide con
+el reloj monotónico del sistema (no salta al cambiar la hora, la zona o el horario de verano) y el reparto entre
+días con la fecha local. Al salir, bloquear la pantalla o pasar a segundo plano deja de contar. Mientras el lector
+se ve se guarda lo contado cada minuto aunque no se toque nada (sin contar la espera como interacción), así que en
+el uso normal un cierre de golpe pierde aproximadamente el último minuto; si falla la escritura en el
+almacenamiento, ese tramo se pierde (nunca se cuenta de más). El lector no tiene desplazamiento automático.
 
 ## 2. Qué no se inventa
 
@@ -75,7 +80,11 @@ Una importación de 200 capítulos de MyAnimeList **no** crea actividad.
 - Valoraciones: las de M3 (la principal elegida en cada obra); las obras sin valorar no cuentan en
   medias; se muestra cuántas obras hay detrás de cada media.
 - Objetivos: el progreso es el del periodo natural en curso (toda la semana, aunque lo crees el
-  miércoles). Un periodo en que el objetivo estuvo pausado entero no aparece en el historial. «Días de
+  miércoles). Pausar y reanudar tienen efecto en el momento (M7.1; antes la pausa empezaba al día siguiente) y
+  finalizar congela el resultado en ese momento. Los capítulos y las obras terminadas tienen su hora; el tiempo se
+  guarda por días, así que la pausa apunta el tiempo leído ese día al pausar y al reanudar. Las pausas hechas en la
+  v1.0.223 se siguen leyendo por días (empezaban al día siguiente) y un objetivo finalizado en la v1.0.223 cuenta
+  todo el día en que se finalizó. Un periodo en que el objetivo estuvo pausado entero no aparece en el historial. «Días de
   lectura» no admite periodo diario. Ningún objetivo viene creado de serie. Sin notificaciones (M8).
 - Rendimiento: todo se calcula fuera del hilo principal a partir de unas pocas consultas agregadas;
   ninguna consulta por tarjeta.
@@ -105,14 +114,16 @@ Una importación de 200 capítulos de MyAnimeList **no** crea actividad.
 | 6 | Clasificaciones (reglas M3, muestra) que abren la ficha | `StatsM7Test.rankingsOpenWorksAndShowSamples`, `StatsM7UiTest.activityChartHasExactValuesAndRankingsOpenTheFicha` | Pasa (automática) |
 | 7 | Estadísticas por obra: resultados conocidos y sin consultas al abrir la ficha | `WorkStatsM7Test.*`, `StatsM7UiTest.workStatsLoadOnlyWhenExpanded` | Pasa (automática) |
 | 8 | Objetivos: tipos y periodos, simultáneos, pausados, historial, final anticipado, intervalo personalizado, sin actividad = 0 | `GoalsM7Test.*` (incluye `daysInPauseDoNotCount`) | Pasa (automática) |
+| 8b | Pausa, reanudación y final en el momento (M7.1 §1.5): 10 + pausa + 5 + reanudar + 3 = 13 de 30 (actividad general 18); minutos, días y obras; varias pausas en un día; pausa que cruza el fin de un periodo; finalizar congela; pausas de la v1.0.223; copia restaurada dos veces | `GoalsPauseM71Test` (10) | Pasa (automática) |
 | 8 | Objetivos en la interfaz: crear (con validación), pausar, reanudar, finalizar y eliminar con confirmación; ninguno por defecto; los datos de lectura no cambian | `GoalsM7UiTest.createPauseResumeFinishAndDelete`, `ActivityM7Test.deletingAGoalKeepsReadingData` | Pasa (automática) |
 | 9 | Sesión de 10 min desde las 23:55 → 5 + 5 min | `ReadingTimeM7Test.sessionAcrossMidnightIsSplit` | Pasa (automática) |
 | 9 | Cambio de hora de Chile (abril y septiembre) y fin de año | `ReadingTimeM7Test.chileSpringForwardMidnightDoesNotExist`, `ReadingTimeM7Test.chileFallBackRepeatedHourCountsRealTime`, `ReadingTimeM7Test.newYearSessionGoesToBothYears`, `ReadingTimeM7Test.multiDaySpanIsSplitPerDay` | Pasa (automática) |
 | 9 | Importar capítulos de MyAnimeList no crea actividad | `ActivityM7Test.malImportIsNotActivity` | Pasa (automática) |
 | 9 | Origen: lector, a mano, MyAnimeList, copia, relectura, sin conexión | `ActivityM7Test.readerReadsAreActivityAndCountOnce`, `manualMarksAreNotActivityAndReaderWinsLater`, `rereadsAreCountedApart`, `markingReadAfterAJumpIsByHandNotActivity`, `downloadedChaptersAreMarkedOffline`, `oldBackupProgressIsMarkedAsRestoredNotActivity` | Pasa (automática) |
+| 9b | Saltos con la barra en todos los modos, recorrido completo desde el lector (M7.1 §1.4) | `ReaderJumpM71Test` (8): doble página con 21 páginas (último par 19–20) saltando al final y pasando a la tarjeta → «Marcar como leído» queda a mano y «Siguiente» no lo marca; leer par a par (impar, par y con una panorámica sola) cuenta; última página sola en capítulos pares; salto cerca del final en horizontal; avanzar tras un salto vuelve a contar; vertical con la barra; reabrir un capítulo olvida la lectura de la apertura anterior. Antes de la corrección fallaban 4 | Pasa (automática). En el teléfono: A |
 | 9 | Reabrir, cambiar de fuente o restaurar no duplica | `ActivityM7Test.readerReadsAreActivityAndCountOnce`, `noDuplicatesAfterSourceChange`, `backupRoundTripRestoresTwiceWithoutDuplicates` | Pasa (automática) |
 | 9 | Obra terminada solo por decisión tuya, deshecha el mismo día | `ActivityM7Test.workDoneOnlyByYouAndUndoneTheSameDay` | Pasa (automática) |
-| 9 | Cierre inesperado o inactividad: no cuenta de más | Revisión de código (`ReaderViewModel.markActive`: cada pausa entre interacciones cuenta como mucho 3 min; lo guardado se vacía antes de guardarse, así que nunca se suma dos veces; se guarda cada minuto, así que un cierre pierde como mucho el último minuto) | Sin prueba automática: el lector usa el reloj real. Pendiente en el teléfono (D) |
+| 9 | Cierre inesperado o inactividad: no cuenta de más | `ReadingTimerM71Test` (reloj controlable, M7.1): pausa 23:58→00:10 = 2 + 1 min, margen desde la última interacción, desplazamiento dentro de una imagen, guardado cada minuto sin repetir ni pasar del margen, pantalla bloqueada, cambio de obra, cambios del reloj del teléfono y de hora de Chile | OK (JVM). Cierre de golpe real: pendiente en el teléfono |
 | 10 | Migración 28 → 29 conserva todo y solo añade | `MigrationM7Test.migration28To29OnlyAdds` y las pruebas de migración anteriores (v18 → 29) | Pasa (automática) |
 | 10 | Copias nuevas, antiguas y restauración repetida | `ActivityM7Test.backupRoundTripRestoresTwiceWithoutDuplicates`, `ActivityM7Test.oldBackupProgressIsMarkedAsRestoredNotActivity`, `BackupM4Test` | Pasa (automática) |
 | 10 | Borrar los datos de una obra | `ActivityM7Test.eraseWorkRemovesItsActivityButKeepsOlderDailyTime`, `ActivityM7Test.eraseNeverTakesTimeFromOtherWorks` | Pasa (automática) |

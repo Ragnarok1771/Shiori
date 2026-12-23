@@ -29,6 +29,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -1007,6 +1008,39 @@ class MalSyncTest {
         assertEquals("SUGGESTED", check.outcome)
         assertEquals("ext:7:/buena", check.suggestion!!.id)
         assertTrue("comparó las dos", providers.chapterCalls.containsAll(listOf("ext:7:/alta", "ext:7:/buena")))
+    }
+
+    /** M8 §2.5: una obra «Sin fuente» vinculada con MyAnimeList: la fuente encontrada se propone y avisa, nunca se asigna. */
+    @Test fun unsourcedWorkGetsASuggestionNeverASwitch() = runBlocking {
+        put(LibraryEntity(MalIds.of(800), "Obra S", null, "ko", ReadingStatus.READING.name, 5, 10))
+        db.malLinkDao().upsert(MalLinkEntity(w(MalIds.of(800)), 800, "Obra S", 0, 1, syncedStatus = "READING", account = 1))
+        db.malMetaDao().upsert(com.mangamanhwa.app.data.mal.MalMetaEntity(800, "Obra S", "", "manhwa", "", "white", "", 30, null, 1L))
+        providers.extension["Obra S"] = listOf(work("ext:7:/s", "Obra S"))
+        providers.chapters["ext:7:/s"] = chapters("ext:7:/s", 30)
+
+        assertTrue(importer.suggestSourceForOne())
+
+        assertNull("no se cambia de fuente sola", lib(MalIds.of(800))!!.sourceId)
+        val notice = db.noticeDao().all().single()
+        assertEquals("SOURCE", notice.kind)
+        assertEquals("SUGGESTED", db.sourceCheckDao().get(w(MalIds.of(800)))!!.outcome)
+        // La misma semana no se vuelve a buscar (sin consultas masivas) ni se repite el aviso.
+        assertFalse(importer.suggestSourceForOne())
+        assertEquals(1, db.noticeDao().all().size)
+    }
+
+    /** M8 §2.5: una coincidencia dudosa (otro título) no se propone ni avisa. */
+    @Test fun doubtfulMatchForAnUnsourcedWorkIsNotNotified() = runBlocking {
+        put(LibraryEntity(MalIds.of(801), "Obra D", null, "ko", ReadingStatus.READING.name, 5, 10))
+        db.malLinkDao().upsert(MalLinkEntity(w(MalIds.of(801)), 801, "Obra D", 0, 1, syncedStatus = "READING", account = 1))
+        db.malMetaDao().upsert(com.mangamanhwa.app.data.mal.MalMetaEntity(801, "Obra D", "", "manhwa", "", "white", "", 30, null, 1L))
+        providers.extension["Obra D"] = listOf(work("ext:7:/x", "Otra historia distinta"))
+        providers.chapters["ext:7:/x"] = chapters("ext:7:/x", 30)
+
+        assertFalse(importer.suggestSourceForOne())
+
+        assertTrue(db.noticeDao().all().isEmpty())
+        assertNull(lib(MalIds.of(801))!!.sourceId)
     }
 
     /** Sin fuente, se para en la primera que basta (no se piden más obras de las necesarias). */

@@ -335,7 +335,7 @@ interface ProgressDao {
  * ([PreMigrationCopy]): hasta M4 la copia usaba un número propio que se quedó en 21, así que las migraciones de
  * M2 y M3 (22 a 25) se hicieron sin copia previa (siguieron protegidas por su transacción).
  */
-const val DATABASE_VERSION = 29
+const val DATABASE_VERSION = 30
 
 @Database(
     entities = [
@@ -378,6 +378,7 @@ const val DATABASE_VERSION = 29
         com.mangamanhwa.app.data.stats.ReadingTimeWorkEntity::class,
         com.mangamanhwa.app.data.stats.ActivityEventEntity::class,
         com.mangamanhwa.app.data.stats.ReadingGoalEntity::class,
+        com.mangamanhwa.app.data.notices.NoticeEntity::class,
     ],
     version = DATABASE_VERSION,
     exportSchema = false,
@@ -413,6 +414,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun collectionDao(): com.mangamanhwa.app.data.collections.CollectionDao
     abstract fun malIdentifyDao(): com.mangamanhwa.app.data.mal.MalIdentifyDao
     abstract fun activityDao(): com.mangamanhwa.app.data.stats.ActivityDao
+    abstract fun noticeDao(): com.mangamanhwa.app.data.notices.NoticeDao
 
     companion object {
         /** Todas las migraciones, de la v1 a la actual (la app y la recuperación de copias protegidas). */
@@ -426,6 +428,7 @@ abstract class AppDatabase : RoomDatabase() {
                 MIGRATION_26_27,
                 MIGRATION_27_28,
                 MIGRATION_28_29,
+                MIGRATION_29_30,
             )
         }
 
@@ -529,6 +532,30 @@ abstract class AppDatabase : RoomDatabase() {
                         "`at` INTEGER NOT NULL, `kind` TEXT NOT NULL, `malId` INTEGER NOT NULL, `detail` TEXT NOT NULL)",
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_mal_history_workId` ON `mal_history` (`workId`)")
+            }
+        }
+
+        /**
+         * v30 (solo añade; M8): el historial de avisos (`notices`, vacío), lo necesario para detectar cambios de estado
+         * editorial y capítulos intermedios, la fecha de regreso anunciada y las excepciones de avisos por obra
+         * (`work_tracking`, columnas vacías) y el tipo de capítulo detectado (`publication_events.kind`, vacío = nuevo).
+         * No cambia ni borra ningún dato.
+         */
+        val MIGRATION_29_30 = object : Migration(29, 30) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `notices` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `workId` TEXT, `title` TEXT NOT NULL, " +
+                        "`body` TEXT NOT NULL, `chapters` TEXT, `origin` TEXT, `evidence` TEXT, `createdAt` INTEGER NOT NULL, `readAt` INTEGER, " +
+                        "`delivery` TEXT NOT NULL, `deliveredAt` INTEGER, `note` TEXT, `goalId` TEXT, PRIMARY KEY(`id`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_notices_createdAt` ON `notices` (`createdAt`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_notices_workId` ON `notices` (`workId`)")
+                addColumnIfMissing(db, "work_tracking", "lastPub", "TEXT")
+                addColumnIfMissing(db, "work_tracking", "gaps", "TEXT")
+                addColumnIfMissing(db, "work_tracking", "returnDate", "INTEGER")
+                addColumnIfMissing(db, "work_tracking", "noticeMode", "TEXT")
+                addColumnIfMissing(db, "work_tracking", "mutedUntil", "INTEGER")
+                addColumnIfMissing(db, "publication_events", "kind", "TEXT")
             }
         }
 

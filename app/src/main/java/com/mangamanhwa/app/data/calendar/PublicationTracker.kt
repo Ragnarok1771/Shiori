@@ -1,5 +1,8 @@
 package com.mangamanhwa.app.data.calendar
 
+import androidx.room.withTransaction
+import kotlinx.coroutines.flow.first
+
 import com.mangamanhwa.app.data.Chapter
 import com.mangamanhwa.app.data.extensions.ExtIds
 import com.mangamanhwa.app.data.ReadingStatus
@@ -47,6 +50,8 @@ data class TrackedWork(
     val scheduleChange: String? = null,
     /** Ritmo puesto a mano, o de confianza alta con la última publicación dentro de tres periodos. */
     val liveRhythm: Boolean = false,
+    /** M8: regreso anunciado, puesto por ti (no es un dato de catálogo). */
+    val returnDate: LocalDate? = null,
 ) {
     val workId: String get() = entry.mangaId
 
@@ -199,6 +204,7 @@ data class TrackedWork(
                 pubNote = resolution.note,
                 scheduleChange = tracking?.scheduleChange,
                 liveRhythm = alive,
+                returnDate = tracking?.returnDate?.let(LocalDate::ofEpochDay),
             )
         }
     }
@@ -459,6 +465,10 @@ class PublicationTracker(
         } else {
             TranslationState.from(current.translation) to current.translationDetail
         }
+        // Cambiar de zona horaria (un viaje) mueve los días de todas las obras: no es un cambio de la publicación.
+        val zoneMoved = current.zone != null && current.zone != zone.id
+        val change = if (zoneMoved) null else PublicationPattern.change(stored, pattern, now, zone)
+        runCatching { noticesAfterRefresh(workId, current, stored, pattern, change, translation, detail, now.toEpochMilli()) }
         dao.upsert(
             listOf(
                 current.copy(
@@ -473,11 +483,74 @@ class PublicationTracker(
                     zone = zone.id,
                     translation = translation.name,
                     translationDetail = detail,
-                    scheduleChange = PublicationPattern.change(stored, pattern, now, zone) ?: current.scheduleChange,
+                    scheduleChange = change ?: current.scheduleChange,
                 ),
             ),
         )
         return pattern
+    }
+
+    /**
+     * M8 §2.3–2.4: avisos que salen de recalcular una obra. Un cambio de ritmo solo si es fiable (antes con días o
+     * mensual y confianza media o alta; ahora con días y confianza alta) y no lo pusiste tú. La traducción
+     * completa, solo si antes faltaban capítulos (no en la primera comprobación).
+     */
+    private suspend fun noticesAfterRefresh(
+        workId: String,
+        current: WorkTrackingEntity,
+        before: PatternResult,
+        after: PatternResult,
+        change: String?,
+        translation: TranslationState,
+        detail: String?,
+        now: Long,
+    ) {
+        val reliable = change != null && !current.scheduleManual && current.computedAt != null &&
+            (before.confidence == Confidence.HIGH || before.confidence == Confidence.MEDIUM) &&
+            after.confidence == Confidence.HIGH && (after.frequency.hasDays || after.frequency == Frequency.MONTHLY)
+        val complete = current.translation == TranslationState.PENDING.name && translation == TranslationState.COMPLETE
+        if (!reliable && !complete) return
+        val title = db.libraryDao().get(workId)?.title ?: return
+        com.mangamanhwa.app.data.notices.NoticeCenter(db).add(
+            listOfNotNull(
+                if (reliable) com.mangamanhwa.app.data.notices.NoticeCenter.schedule(workId, title, change!!, after.samples, now) else null,
+                if (complete) com.mangamanhwa.app.data.notices.NoticeCenter.translationComplete(workId, title, detail ?: "", now) else null,
+            ),
+        )
+    }
+
+    /**
+     * M8 §2.3: compara el estado editorial de cada obra de la Biblioteca con el último observado y apunta los avisos de
+     * los cambios confirmados (regreso, temporada nueva, fin o cancelación). Sin peticiones y sin una consulta por
+     * obra. La primera observación de una obra solo se apunta (no avisa): una actualización, una restauración o una
+     * migración no provocan una avalancha. Devuelve cuántos avisos apuntó.
+     */
+    suspend fun observeEditorial(library: List<LibraryEntity>, now: Long = System.currentTimeMillis()): Int {
+        val rows = dao.all()
+        val byWork = rows.associateBy { it.workId }
+        val mal = db.workDao().observeMalStatuses().first()
+        val catalogs = runCatching { db.externalMetaDao().all() }.getOrDefault(emptyList())
+        val resolved = resolutions(rows, mal, catalogs)
+        val notices = ArrayList<com.mangamanhwa.app.data.notices.NoticeEntity>()
+        val changed = ArrayList<Pair<String, String>>()
+        for (entry in library) {
+            val r = resolved[entry.mangaId] ?: continue
+            val key = com.mangamanhwa.app.data.notices.NoticeCenter.pubKey(r.status, r.origin)
+            val before = byWork[entry.mangaId]?.lastPub
+            if (before == key) continue
+            com.mangamanhwa.app.data.notices.NoticeCenter.editorial(entry.mangaId, entry.title, before, r.status, r.origin, now)?.let(notices::add)
+            changed += entry.mangaId to key
+        }
+        // Los avisos antes que el estado visto: si Android cierra la app entre las dos escrituras, la próxima pasada
+        // vuelve a avisar (el id lleva el día: no se duplica) en vez de perder el aviso.
+        com.mangamanhwa.app.data.notices.NoticeCenter(db).add(notices)
+        // Solo la columna lastPub: lo que se guardó en la fila mientras se calculaba (un silencio, una fecha, el
+        // ritmo de una revisión) no se pisa con la copia leída al principio.
+        if (changed.isNotEmpty()) db.withTransaction {
+            dao.insertMissing(changed.filter { it.first !in byWork }.map { WorkTrackingEntity(it.first) })
+            changed.forEach { (id, key) -> dao.setLastPub(id, key) }
+        }
+        return notices.size
     }
 
     /** Lo que dice la ficha de la fuente activa (MangaDex o la extensión) sobre la publicación. */
@@ -505,6 +578,18 @@ class PublicationTracker(
                 },
             ),
         )
+    }
+
+    /** M8: fecha de regreso anunciada (puesta a mano; null = quitarla). */
+    suspend fun setReturnDate(workId: String, date: LocalDate?) {
+        val current = dao.get(workId) ?: WorkTrackingEntity(workId)
+        dao.upsert(listOf(current.copy(returnDate = date?.toEpochDay())))
+    }
+
+    /** M8 §2.7: excepción de avisos de la obra y silencio (null = la general / sin silenciar). */
+    suspend fun setNoticePrefs(workId: String, mode: com.mangamanhwa.app.data.notices.WorkNoticeMode?, mutedUntil: Long?) {
+        val current = dao.get(workId) ?: WorkTrackingEntity(workId)
+        dao.upsert(listOf(current.copy(noticeMode = mode?.name, mutedUntil = mutedUntil)))
     }
 
     /** Lo encontrado en otra fuente vinculada (o nada: se borra). */
@@ -545,7 +630,17 @@ class PublicationTracker(
         tracking: List<WorkTrackingEntity>,
         mal: List<com.mangamanhwa.app.data.works.MalStatusRow>,
         catalogs: List<com.mangamanhwa.app.data.meta.ExternalMetaEntity>,
-    ): Map<String, PubStatus> {
+    ): Map<String, PubStatus> = resolutions(tracking, mal, catalogs).mapValues { (_, r) ->
+        // M4.1 §5: «terminada» sin un origen que lo confirme sale como en el Calendario y la ficha (por confirmar).
+        if (r.status.ended && !TrackingPolicy.endConfirmed(r.origin)) PubStatus.UNKNOWN else r.status
+    }
+
+    /** El estado que manda de cada obra, con su procedencia (lo mismo que [pubStatus], de todas a la vez). */
+    internal fun resolutions(
+        tracking: List<WorkTrackingEntity>,
+        mal: List<com.mangamanhwa.app.data.works.MalStatusRow>,
+        catalogs: List<com.mangamanhwa.app.data.meta.ExternalMetaEntity>,
+    ): Map<String, PubResolution> {
         val byWork = tracking.associateBy { it.workId }
         val malByWork = mal.groupBy { it.workId }.mapValues { (_, rows) ->
             rows.sortedWith(compareByDescending<com.mangamanhwa.app.data.works.MalStatusRow> { it.priority }.thenBy { it.addedAt }).first()
@@ -554,11 +649,9 @@ class PublicationTracker(
         return (byWork.keys + malByWork.keys + claims.keys).associateWith { workId ->
             val t = byWork[workId]
             val malClaim = PubStatus.fromMal(malByWork[workId]?.status)?.let { StatusClaim(Origin.MAL, it, Confidence.HIGH) }
-            val r = PubStatusResolver.resolveAll(
+            PubStatusResolver.resolveAll(
                 t?.manualStatus, listOfNotNull(malClaim) + claims[workId].orEmpty(), t?.sourceStatus, Origin.from(t?.sourceOrigin),
             )
-            // M4.1 §5: «terminada» sin un origen que lo confirme sale como en el Calendario y la ficha (por confirmar).
-            if (r.status.ended && !TrackingPolicy.endConfirmed(r.origin)) PubStatus.UNKNOWN else r.status
         }
     }
 
@@ -651,8 +744,14 @@ class PublicationTracker(
     // ---- Copias de seguridad ----
 
     /** Solo lo que no se puede recalcular: correcciones y programaciones del usuario, y el historial. */
-    suspend fun exportManual(): List<WorkTrackingEntity> = dao.all().filter { it.manualStatus != null || it.scheduleManual }
-        .map { WorkTrackingEntity(it.workId, manualStatus = it.manualStatus, manualStatusAt = it.manualStatusAt, scheduleManual = it.scheduleManual, manualFrequency = it.manualFrequency, manualDays = it.manualDays, manualReference = it.manualReference) }
+    suspend fun exportManual(): List<WorkTrackingEntity> = dao.all().filter { it.manualStatus != null || it.scheduleManual || it.returnDate != null || it.noticeMode != null || it.mutedUntil != null }
+        .map {
+            WorkTrackingEntity(
+                it.workId, manualStatus = it.manualStatus, manualStatusAt = it.manualStatusAt, scheduleManual = it.scheduleManual,
+                manualFrequency = it.manualFrequency, manualDays = it.manualDays, manualReference = it.manualReference,
+                returnDate = it.returnDate, noticeMode = it.noticeMode, mutedUntil = it.mutedUntil,
+            )
+        }
 
     suspend fun exportReleases(): List<ReleaseEntity> = dao.allReleases()
 
@@ -669,6 +768,9 @@ class PublicationTracker(
                 manualFrequency = if (current.scheduleManual) current.manualFrequency else m.manualFrequency,
                 manualDays = if (current.scheduleManual) current.manualDays else m.manualDays,
                 manualReference = if (current.scheduleManual) current.manualReference else m.manualReference,
+                returnDate = current.returnDate ?: m.returnDate,
+                noticeMode = current.noticeMode ?: m.noticeMode,
+                mutedUntil = current.mutedUntil ?: m.mutedUntil,
             )
             if (merged != current) {
                 dao.upsert(listOf(merged))

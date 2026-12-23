@@ -518,13 +518,17 @@ object Tutorials {
             image("estadisticas-obra", "«Tus estadísticas» desplegada (datos de ejemplo).")
             go(LIBRARY)
         }
-        topic("objetivos", "Objetivos de lectura", "Metas opcionales de capítulos, minutos, días u obras") {
-            p("En Biblioteca › Resumen › Objetivos creas metas tuyas. No hay ninguna puesta de serie, no hay avisos ni notificaciones y no pasa nada si no la cumples.")
+        topic(
+            "objetivos", "Objetivos de lectura", "Metas opcionales de capítulos, minutos, días u obras",
+            revision = 2,
+            changes = "Recordatorios opcionales (desactivados de serie) en Ajustes › Calendario y avisos.",
+        ) {
+            p("En Biblioteca › Resumen › Objetivos creas metas tuyas. No hay ninguna puesta de serie y no pasa nada si no la cumples. Los recordatorios están desactivados de serie: si los quieres, actívalos en Ajustes › Calendario y avisos › Tipos de aviso › Recordatorios de objetivos (mira «Recordatorios de objetivos» en Calendario y notificaciones).")
             steps(
                 "Toca «Nuevo objetivo». Elige qué contar: capítulos, minutos leyendo, días con lectura u obras terminadas.",
                 "Elige cuánto y cada cuánto: cada día, cada semana, cada mes, cada año o unas fechas concretas. Ponle nombre si quieres (si no, se le pone uno).",
                 "Cada objetivo dice cuánto llevas, cuánto falta, las fechas y los días que quedan, y los resultados de los periodos anteriores.",
-                "Editar cambia la meta y recalcula su historial. Pausar deja de contar desde mañana hasta que lo reanudes: lo de hoy sigue contando (los periodos pausados enteros no salen en el historial). Finalizar lo cierra hoy y lo pasa al historial; no se puede reanudar.",
+                "Editar cambia la meta y recalcula su historial. Pausar deja de contar en ese mismo momento y Reanudar vuelve a contar desde que lo pulsas: lo que leas mientras está en pausa sigue en tu actividad, pero no en el objetivo (los periodos pausados enteros no salen en el historial). Finalizar lo cierra en ese momento con lo hecho hasta entonces y lo pasa al historial; no se puede reanudar.",
                 "Eliminar pide confirmación y borra el objetivo y su historial; tus lecturas, tiempos y estadísticas no cambian.",
             )
             p("Un objetivo de días necesita un periodo de más de un día (no se puede pedir «3 días» en un solo día). Un objetivo de fechas concretas termina solo tras su último día.")
@@ -538,7 +542,7 @@ object Tutorials {
                 "Marcarlo a mano cuenta como leído, pero no como actividad de ese día; también «Marcar como leído» en el lector si llegaste al final de un salto. Si después lo lees en el lector, ese día sí cuenta.",
                 "Lo que trae MyAnimeList (por ejemplo, importar 200 capítulos) cuenta como leído pero nunca como actividad de un día: no llena tu gráfico ni tus rachas.",
                 "Volver a leer un capítulo ya leído en el lector es una relectura: va aparte.",
-                "El tiempo se cuenta solo mientras lees y la pantalla está en uso (si la dejas quieta, deja de contar); una sesión que pasa de medianoche se reparte entre los dos días.",
+                "El tiempo se cuenta solo mientras el lector se ve: pasar página, deslizar o tocar es leer; si lo dejas quieto, cuenta como mucho 3 minutos desde el último toque y luego se detiene. Al bloquear la pantalla o salir deja de contar. Una sesión que pasa de medianoche se reparte entre los dos días.",
             )
             p("Los datos de antes de esta versión se conservan tal cual: había un tiempo por día y los capítulos leídos con su hora. Lo que no se guardaba (de qué obra era el tiempo, qué capítulos marcaste a mano, qué obras terminaste) no se reconstruye ni se estima; por eso las obras terminadas no se comparan con periodos de antes de esta versión.")
             tip("Nada de esto sale del teléfono: no se envía a MyAnimeList ni a ningún servidor.")
@@ -1195,10 +1199,20 @@ object Tutorials {
         }
         topic(
             "sin-dia", "Obras sin día fijo", "Cuando no hay patrón",
-            revision = 4,
-            changes = "Con solo 2 o 3 publicaciones la obra queda «Sin datos suficientes» (no «irregular»), y los avisos o extras sin número no rompen un ritmo.",
+            revision = 5,
+            changes = "La pestaña Otros separa cada situación en su grupo: hiatus o pausa, entre temporadas, próxima temporada anunciada, irregular, sin datos suficientes, sin día fijo y estado por confirmar.",
         ) {
-            p("Una sola publicación no es un patrón. Sin datos suficientes, la obra queda «Sin día fijo» en la pestaña Otros, con el motivo (por ejemplo «Publica a intervalos irregulares» o «Solo hay 1 publicación»). Si además no se sabe si sigue publicándose, va a «Estado por confirmar».")
+            p("La pestaña Otros reúne las obras que se siguen pero no tienen un día que mostrar, cada situación en su grupo:")
+            steps(
+                "Próxima temporada anunciada: pusiste en la ficha la fecha de regreso. Ese día sale también en el Calendario con la marca «Regreso anunciado».",
+                "Hiatus o pausa indefinida: se comprueban una vez al día; nunca se inventa la fecha de vuelta.",
+                "Entre temporadas: igual, y avisa cuando empiece la temporada nueva.",
+                "Publicación irregular: publica a intervalos sin patrón.",
+                "Sin datos suficientes: aún hay pocas publicaciones con fecha.",
+                "Sin día fijo: tiene ritmo, pero sin un día concreto (p. ej. mensual, o la fecha estimada está oculta en Ajustes).",
+                "Estado por confirmar y Pendientes de revisar.",
+            )
+            p("Una sola publicación no es un patrón. Cada obra lleva el motivo (por ejemplo «Publica a intervalos irregulares» o «Solo hay 1 publicación»). Si además no se sabe si sigue publicándose, va a «Estado por confirmar».")
             p("«Sin día fijo» (irregular) solo se dice cuando el historial lo es de verdad. Con 2 o 3 publicaciones la obra queda «Sin datos suficientes», a la espera de más. Los capítulos sin número (avisos, extras) subidos en un día suelto no cuentan para el ritmo si la obra tiene al menos 3 capítulos numerados.")
             p("En la ficha › Publicación, el diagnóstico dice también qué falta para tener día (más publicaciones con fecha, un ritmo estable, que vuelva de un hiatus…) y cuándo se vuelve a comprobar.")
             p("En la ficha › Publicación, «Revisar programación» (o «Ampliar búsqueda de fechas») consulta otras fuentes vinculadas y muestra qué fuentes se revisaron, cuáles faltan y qué fechas se encontraron.")
@@ -1216,20 +1230,82 @@ object Tutorials {
             p("Actualizar la Biblioteca a mano revisa todas las obras.")
             go(SETTINGS_CALENDAR)
         }
-        topic("preferencias", "Preferencias", "Qué se sigue y cómo") {
+        topic(
+            "preferencias", "Preferencias", "Qué se sigue y cómo",
+            revision = 2,
+            changes = "Nuevos apartados de avisos: tipos, cómo llegan, horas de silencio, recordatorios, obras sin fuente e historial.",
+        ) {
             steps(
                 "Incluir obras en pausa e Incluir Plan para leer.",
                 "Mirar en otras fuentes vinculadas: para fechas cuando la activa no las da.",
                 "Mostrar fechas estimadas.",
                 "Consultar MangaUpdates.",
-                "Avisar de capítulos nuevos.",
+                "Tipos de aviso, Cómo llegan, Horas de silencio, Recordatorios, Obras sin fuente e Historial (mira los temas de avisos de esta sección).",
             )
-            p("Un día previsto nunca avisa por sí solo: solo avisa un capítulo que de verdad ha salido.")
+            p("Un día previsto nunca avisa por sí solo: solo avisa un capítulo que de verdad ha salido. Al actualizar Shiori se conservan tus preferencias (si tenías apagado «Avisar de capítulos nuevos», sigue apagado).")
             go(SETTINGS_CALENDAR)
         }
-        topic("nuevo", "Etiqueta Nuevo", "Hasta la medianoche") {
+        topic(
+            "nuevo", "Etiqueta Nuevo", "Hasta la medianoche",
+            revision = 2,
+            changes = "Abrir la ficha ya no quita el aviso de un capítulo; leerlo sí.",
+        ) {
             p("Cuando se detectan capítulos nuevos, la obra lleva «NUEVO · N» hasta la medianoche de tu zona horaria, aunque la abras o la leas.")
-            p("Se avisa una vez por obra y capítulo, venga de donde venga la detección. Si abres ese mismo capítulo antes del aviso, el aviso ya no sale.")
+            p("Se avisa una vez por obra y capítulo, venga de donde venga la detección (la revisión, la ficha, otra fuente vinculada o al volver la conexión). Abrir la ficha no quita el aviso; leer el capítulo sí, y si lo lees antes de que salga el aviso, ya no sale.")
+        }
+        topic("avisos-centro", "Historial de avisos", "La campana del Calendario") {
+            p("La campana de arriba en el Calendario abre el historial de avisos, con un número si hay avisos sin leer. Ahí queda todo lo que Shiori detectó, aunque Android no lo mostrara (permiso retirado, horas de silencio, obra silenciada…): cada aviso dice por qué.")
+            steps(
+                "Cada aviso lleva la portada, el tipo, la fecha y la hora, los capítulos, la fuente y si es un dato confirmado, observado o estimado.",
+                "Las fichas de arriba filtran: Sin leer, Todos o un tipo.",
+                "Tocar un aviso lo abre (la ficha, el capítulo con «Leer», o Biblioteca › Resumen en los recordatorios) y lo marca como leído.",
+                "El botón de opciones (⋮) de cada aviso lo marca como leído o sin leer, o lo borra.",
+                "Arriba a la derecha: el botón de marcar todos como leídos y «Borrar», que quita los avisos que se ven con el filtro elegido (pide confirmación).",
+            )
+            p("Borrar un aviso solo lo quita del historial: no cambia tu progreso ni hace que vuelva a salir. Si la obra ya no está en tu Biblioteca, el aviso lo explica y te deja buscarla en Explorar.")
+            image("avisos", "Historial de avisos con obras de ejemplo.")
+            go(CALENDAR)
+        }
+        topic("avisos-tipos", "Tipos de aviso", "Qué avisa y con qué evidencia") {
+            steps(
+                "Capítulos nuevos (activado de serie): en tu fuente, o en otra vinculada (lo dice). Varios a la vez se agrupan: «Hay 5 capítulos nuevos disponibles».",
+                "Capítulos traducidos pendientes (activado): de una obra cuyo original ya terminó, capítulos intermedios que faltaban y la traducción completa.",
+                "Regresos de hiatus, Nuevas temporadas y Finalizaciones y cancelaciones (activados): solo cuando lo confirma un catálogo con la identidad comprobada (MyAnimeList, MangaUpdates o MangaDex).",
+                "Cambios de programación (desactivado): el ritmo estimado cambia de días con confianza alta. Es una estimación y lo dice.",
+                "Nuevas fuentes encontradas (desactivado) y Recordatorios de objetivos (desactivado).",
+            )
+            p("Un tiempo largo sin capítulos nunca se convierte solo en hiatus ni en cancelación. Capítulos antiguos subidos de golpe no son un regreso. Si los catálogos se contradicen, no avisa. La primera vez que Shiori ve el estado de una obra (al actualizar, restaurar o añadirla) solo lo apunta.")
+            go(SETTINGS_CALENDAR)
+        }
+        topic("avisos-llegada", "Cómo llegan y horas de silencio", "Individuales, agrupados o un resumen al día") {
+            steps(
+                "Individuales: un aviso por obra (de serie).",
+                "Agrupados: un solo aviso con todas las novedades de cada revisión.",
+                "Resumen diario: todo junto a la hora que elijas.",
+                "Horas de silencio (desactivadas de serie): por ejemplo de 23:00 a 08:00. Lo que llega de noche espera y sale después, junto.",
+            )
+            p("Antes de salir, un aviso en espera quita los capítulos que ya leíste; si los leíste todos, no sale. Las horas son las de tu teléfono y siguen los cambios de horario de verano e invierno. Android puede retrasar unos minutos lo programado para ahorrar batería: la hora no es exacta.")
+            go(SETTINGS_CALENDAR)
+        }
+        topic("avisos-obra", "Avisos de una obra y fecha de regreso", "Excepciones en la ficha") {
+            steps(
+                "Abre la ficha › Publicación y pulsa «Avisos de esta obra».",
+                "Elige «Como el resto», «Todos los avisos de esta obra» o «Solo capítulos».",
+                "Para silenciarla: 7 días, 30 días o «Hasta que lo reactive». Silenciada, los avisos siguen en el historial; solo no salen en Android.",
+                "«Fecha de regreso anunciada» guarda el día que sabes que vuelve (por ejemplo, un anuncio de la editorial). Se marca como puesta por ti, no como dato de catálogo.",
+            )
+            p("Las excepciones se ven y se quitan también en Ajustes › Calendario y avisos › Excepciones por obra, y viajan en las copias de seguridad.")
+            image("ficha-publicacion", "Ficha › Publicación.")
+        }
+        topic("sin-fuente", "Obras sin fuente", "Buscar dónde leerlas, sin cambiar nada") {
+            p("Si lo activas (Ajustes › Calendario y avisos › Obras sin fuente), en cada revisión Shiori busca, de una en una y como mucho una vez por semana cada obra, una fuente para las obras vinculadas con MyAnimeList que no tienen dónde leerse. Usa solo tus extensiones activas (y MangaDex si lo tienes); no es obligatorio ningún proveedor.")
+            p("Si encuentra una comprobada (mismo título, autores y país), la propone en la ficha y, si activas «Nuevas fuentes encontradas», avisa. Nunca cambia la fuente sola ni vincula una coincidencia dudosa.")
+            go(SETTINGS_CALENDAR)
+        }
+        topic("recordatorios", "Recordatorios de objetivos", "Opcionales y sin presión") {
+            p("Están desactivados de serie. Si activas «Recordatorios de objetivos» en Tipos de aviso, eliges cada día o cada semana (los lunes) y la hora. Solo recuerdan objetivos activos que aún no has cumplido en su periodo, con un texto neutro: «Llevas 2 capítulos de 5; queda hoy».")
+            p("Nunca para objetivos en pausa, finalizados, cumplidos o borrados, y no salen en las horas de silencio.")
+            go(SETTINGS_CALENDAR)
         }
         topic("diagnostico", "Diagnóstico de publicaciones", "Por qué una obra sale (o no) en un día") {
             p("En la ficha › Publicación › «Diagnóstico de publicaciones» se ve de dónde sale cada fecha, con qué precisión (día, hora con zona o sin zona confirmada), con qué confianza, las fuentes consultadas y las pendientes. El texto se puede copiar.")

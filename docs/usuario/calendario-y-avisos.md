@@ -11,10 +11,22 @@ MangaDex o de una extensión.
 
 El Calendario sigue las obras de tu biblioteca que estás **Leyendo** (y, si lo activas en Ajustes,
 las de **Plan para leer** y las pausadas) cuya obra **sigue publicándose, está en hiatus o entre
-temporadas**. En la pestaña **Otros** están las que se siguen pero no tienen día: «En pausa o entre
-temporadas», «Sin día fijo» (no hay datos suficientes o publica de forma irregular), «Estado por
-confirmar» y «Pendientes de revisar». Las obras que no se siguen (Completado, Abandonado…) no aparecen
-en el Calendario; siguen en tu Biblioteca como siempre.
+temporadas**. En la pestaña **Otros** están las que se siguen pero no tienen día, cada situación en su
+grupo (desde M8):
+
+| Grupo | Qué significa |
+|---|---|
+| Próxima temporada anunciada | Pusiste en la ficha › Publicación la fecha de regreso. Ese día sale también en el Calendario con la marca «Regreso anunciado» (puesta por ti, no es un dato de catálogo). |
+| Hiatus o pausa indefinida | Se comprueban una vez al día. Nunca se inventa la fecha de vuelta. |
+| Entre temporadas | Igual; avisa cuando empiece la temporada nueva. |
+| Publicación irregular | Publica a intervalos sin patrón. |
+| Sin datos suficientes | Aún hay pocas publicaciones con fecha. |
+| Sin día fijo | Tiene ritmo, pero no un día concreto (p. ej. mensual, o la fecha estimada está oculta). |
+| Estado por confirmar | No se sabe con seguridad si sigue publicándose. |
+| Pendientes de revisar | Aún no se han revisado. |
+
+Las obras que no se siguen (Completado, Abandonado…) no aparecen en el Calendario; siguen en tu Biblioteca
+como siempre.
 
 ### Obras terminadas o canceladas (complemento C9 de M4)
 
@@ -40,7 +52,7 @@ ritmo real de capítulos se queda en su día (el Calendario muestra cuándo lleg
 ### Corrección M4.1
 
 - Una obra solo cuenta como **terminada o cancelada** si lo dice MyAnimeList (vinculada y
-  confirmada), MangaUpdates, AniList, MangaDex o tú. Si solo lo dice la fuente de lectura, queda en
+  confirmada), MangaUpdates, MangaDex o tú (AniList quedó descartado en M6 y no se consulta). Si solo lo dice la fuente de lectura, queda en
   «Estado por confirmar».
 - Un ritmo ya comprobado (días fijos o mensual, con confianza media o alta) se mantiene aunque una
   revisión traiga menos datos (un fallo temporal, una respuesta incompleta). Deja de valer si pasa
@@ -105,11 +117,65 @@ de confirmar» (en Otros › «Estado por confirmar») y se sigue comprobando; l
 
 ## Avisos
 
-- Un aviso por obra y capítulo, venga de donde venga la detección.
-- Abrir la ficha no quita un aviso pendiente.
-- Si abres en el lector **ese mismo capítulo** antes del aviso, el aviso sobra y no sale (queda
-  apuntado el motivo). Leer otro capítulo u otra obra no suprime nada.
+- Un aviso por obra y capítulo, venga de donde venga la detección (revisión periódica o manual, la ficha,
+  otra fuente vinculada o al volver la conexión). Varios capítulos de una obra van juntos: «Hay 5
+  capítulos nuevos disponibles».
+- Abrir la ficha **no** quita un aviso (ni el de Android ni el del historial). Leer el capítulo sí.
+- Si lees **ese mismo capítulo** antes de que salga el aviso (por ejemplo, durante las horas de silencio),
+  el aviso sobra y no sale (queda apuntado el motivo). Leer otro capítulo u otra obra no suprime nada.
 - El registro, la etiqueta NUEVO, la descarga automática y tu progreso son independientes del aviso.
+
+### Historial de avisos (la campana)
+
+<p align="center"><img src="../img/capturas/avisos.webp" width="300" alt="Historial de avisos con obras de ejemplo"></p>
+
+La campana de arriba en el Calendario abre el historial, con un número si hay avisos sin leer. Cada aviso
+muestra la portada, el tipo, la fecha y la hora, los capítulos, la fuente, si el dato es **confirmado**,
+**observado** o **estimado**, y, si Android no lo mostró, por qué (sin permiso, horas de silencio, obra
+silenciada, tipo desactivado…). Se puede filtrar (Sin leer, Todos o por tipo), marcar como leído o sin
+leer, marcar todos y borrar. Tocar un aviso lleva a la ficha, al capítulo («Leer»), a Biblioteca ›
+Resumen (recordatorios) o, si ya no existe, explica qué pasó y ofrece una alternativa. Borrar solo lo quita
+del historial: no cambia tu progreso ni hace que vuelva a avisar. Se conserva 30, 90 (de serie), 180 o 365
+días, y como mucho 5.000 avisos.
+
+### Tipos de aviso
+
+| Tipo | Cuándo | Evidencia | De serie |
+|---|---|---|---|
+| Capítulos nuevos | En la fuente elegida (o en otra vinculada, diciéndolo). | Observada | Activado |
+| Capítulos traducidos pendientes | Obra cuyo original terminó, capítulos intermedios que faltaban y traducción completa. | Observada | Activado |
+| Regresos de hiatus | De hiatus o pausa indefinida a «En publicación». | Confirmada por un catálogo | Activado |
+| Nuevas temporadas | De «Entre temporadas» a «En publicación». | Confirmada | Activado |
+| Finalizaciones y cancelaciones | Pasa a «Finalizada» o «Cancelada». | Confirmada | Activado |
+| Cambios de programación | El ritmo estimado cambia de días con confianza alta. | Estimada | Desactivado |
+| Nuevas fuentes encontradas | La búsqueda opcional para obras sin fuente encuentra una comprobada. | Observada | Desactivado |
+| Recordatorios de objetivos | A tu hora, si un objetivo activo aún no se ha cumplido. | — | Desactivado |
+
+Solo confirma un catálogo con la identidad comprobada (MyAnimeList, MangaUpdates o MangaDex). Nunca avisa
+de un estado solo porque lo diga una extensión, si los catálogos se contradicen o por tu propia corrección.
+Un tiempo largo sin capítulos **no** se convierte en hiatus ni en cancelación, y unos capítulos antiguos
+subidos de golpe no son un regreso. La primera vez que Shiori ve el estado de una obra (tras actualizar,
+restaurar una copia o añadirla) solo lo apunta: no hay avalanchas.
+
+### Cómo llegan
+
+- **Individuales** (de serie), **agrupados** (uno con todo lo de cada revisión) o **resumen diario** a la
+  hora que elijas.
+- **Horas de silencio** (desactivadas de serie): por ejemplo de 23:00 a 08:00; lo de la noche espera y sale
+  después, junto. Las horas son las del teléfono (zona y cambios de horario incluidos). Android puede
+  retrasar unos minutos lo programado: la hora no es exacta.
+- **Por obra** (ficha › Publicación › «Avisos de esta obra»): como el resto, todos los avisos o solo
+  capítulos; silenciar 7 días, 30 días o hasta que la reactives. Silenciada, todo sigue en el historial.
+  Las excepciones se ven y se quitan en Ajustes › Calendario y avisos › Excepciones por obra.
+- **Obras sin fuente** (opcional): en cada revisión se busca, de una en una y como mucho una vez por semana
+  cada obra, una fuente para obras vinculadas con MyAnimeList que no tienen dónde leerse, solo en tus
+  proveedores activos. Si se encuentra una comprobada, se propone en la ficha; nunca se cambia sola.
+- **Recordatorios de objetivos**: desactivados de serie; cada día o cada semana (lunes) a tu hora, solo de
+  objetivos activos sin cumplir, con un texto neutro. Nunca en pausa, finalizados, cumplidos ni borrados.
+
+Sin permisos nuevos: si Android no deja avisar, Shiori funciona igual y todo queda en el historial. No se
+cambian los ajustes generales del teléfono. Las preferencias y excepciones viajan en las copias de seguridad
+y se conservan al actualizar.
 
 ## Tras actualizar Shiori
 

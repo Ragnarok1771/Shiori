@@ -100,12 +100,12 @@ class PublicationsTest {
         assertNotNull(shown(b))
         assertNotNull(shown(a))
         assertEquals(2, repository.publications.recent().size)
-        // Abrir la ficha de B (ya avisado) quita su aviso; el de A sigue.
+        // M8 §2.10: abrir la ficha de B (ya avisado) NO quita su aviso (antes, en M1.1, sí).
         var cancelled: String? = null
         repository.onSeen = { cancelled = it }
         repository.markSeen("md-b", 11.0, (1..11).map { chapter("md-b", "$it") })
-        assertEquals(b, cancelled)
-        assertEquals(PublicationLog.SEEN, repository.publications.recent().single { it.workId == b }.state)
+        assertNull(cancelled)
+        assertEquals(PublicationLog.DELIVERED, repository.publications.recent().single { it.workId == b }.state)
         assertEquals(PublicationLog.DELIVERED, repository.publications.recent().single { it.workId == a }.state)
     }
 
@@ -148,7 +148,7 @@ class PublicationsTest {
         assertEquals(2, deliver())
         assertTrue(PublicationNotifier.idFor(a) != PublicationNotifier.idFor(b))
         assertEquals("Capítulo 4 nuevo", shown(a)!!.extras.getCharSequence("android.text").toString())
-        assertEquals("2 capítulos nuevos: 4, 5", shown(b)!!.extras.getCharSequence("android.text").toString())
+        assertEquals("Hay 2 capítulos nuevos disponibles: 4, 5", shown(b)!!.extras.getCharSequence("android.text").toString())
         assertNotNull(notifications.getNotification(PublicationNotifier.SUMMARY_ID))
     }
 
@@ -183,7 +183,7 @@ class PublicationsTest {
         feeds["md-a"] = feeds["md-a"]!! + ("5" to null)
         repository.checkUpdates(via = PublicationLog.VIA_PERIODIC)
         deliver()
-        assertEquals("2 capítulos nuevos: 4, 5", shown(a)!!.extras.getCharSequence("android.text").toString())
+        assertEquals("Hay 2 capítulos nuevos disponibles: 4, 5", shown(a)!!.extras.getCharSequence("android.text").toString())
         assertNotNull(shown(b))
     }
 
