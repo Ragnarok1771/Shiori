@@ -23,6 +23,9 @@ import com.mangamanhwa.app.data.works.NarrativeKey
 class PublicationLog(private val db: AppDatabase) {
     private val dao get() = db.publicationEventDao()
 
+    /** La base de datos (el repartidor de avisos escribe en el historial de la misma). */
+    val database: AppDatabase get() = db
+
     /**
      * Apunta los capítulos de la historia de [chapters] posteriores a [previousLatest] de la obra
      * [workId]. Los ya apuntados no cambian (ni vuelven a pendientes). [seen]: se detectaron con la
@@ -40,9 +43,13 @@ class PublicationLog(private val db: AppDatabase) {
         foundIn: String? = null,
     ): List<PublicationEventEntity> {
         val added = NewLabel.added(chapters, previousLatest)
-        if (added.isEmpty()) return emptyList()
+        // M8: los intermedios que faltaban solo se comparan con la misma fuente activa (no con otra vinculada ni tras
+        // cambiar de fuente, que tendría otros huecos).
+        val filled = if (foundIn == null) gapsFilled(workId, chapters) else emptyList()
+        if (added.isEmpty() && filled.isEmpty()) return emptyList()
         val keys = NarrativeKey.keys(chapters)
-        val byKey = added.groupBy { keys[it.id] ?: it.numberValue.toString() }
+        val gapIds = filled.mapTo(HashSet()) { it.id }
+        val byKey = (added + filled).groupBy { keys[it.id] ?: it.numberValue.toString() }
         val events = byKey.map { (key, list) ->
             PublicationEventEntity(
                 id = "$workId|$key",
@@ -56,6 +63,7 @@ class PublicationLog(private val db: AppDatabase) {
                 state = if (seen) SEEN else PENDING,
                 deliveredAt = null,
                 foundIn = foundIn,
+                kind = if (list.any { it.id in gapIds }) KIND_GAP else null,
             )
         }
         val existing = dao.byIds(events.map { it.id }).mapTo(HashSet()) { it.id }
@@ -64,32 +72,70 @@ class PublicationLog(private val db: AppDatabase) {
         return fresh
     }
 
+    /**
+     * M8: capítulos de la historia de [chapters] que faltaban en medio la última vez que se vio esta misma fuente, y
+     * apunta los que faltan ahora. La primera vez (o con otra fuente) solo se apunta: no hay intermedios que avisar.
+     */
+    private suspend fun gapsFilled(workId: String, chapters: List<Chapter>): List<Chapter> {
+        val source = chapters.firstOrNull()?.mangaId ?: return emptyList()
+        val tracking = db.trackingDao()
+        val row = tracking.get(workId)
+        val before = row?.gaps?.takeIf { it.substringBefore('#') == source }
+            ?.substringAfter('#')?.split(',')?.mapNotNull { it.toIntOrNull() }?.toHashSet()
+        val now = gapsOf(chapters)
+        val stored = now?.let { "$source#${it.joinToString(",")}" }
+        if (stored != row?.gaps) {
+            if (row == null) tracking.insertMissing(listOf(com.mangamanhwa.app.data.calendar.WorkTrackingEntity(workId)))
+            tracking.setGaps(workId, stored)
+        }
+        if (before.isNullOrEmpty()) return emptyList()
+        val keys = NarrativeKey.keys(chapters)
+        // Un capítulo que ya consta leído (en el lector, a mano, por MyAnimeList o una copia), quitado y vuelto a subir
+        // por la fuente, no es uno que faltaba.
+        val read = db.progressDao().completedFor(workId).mapNotNullTo(HashSet()) { it.chapterNumber?.toDoubleOrNull() }
+        return com.mangamanhwa.app.data.works.ChapterClassifier.classify(chapters)
+            .filter { it.kind.narrative }
+            .map { it.chapter }
+            .filter { c -> c.numberValue?.let { it % 1.0 == 0.0 && it.toInt() in before && it !in read } == true }
+            .distinctBy { keys[it.id] ?: it.numberValue.toString() }
+    }
+
     /** Pendientes de avisar, por obra (las más antiguas primero). */
     suspend fun pending(): Map<String, List<PublicationEventEntity>> = dao.inState(PENDING).groupBy { it.workId }
 
     /** Los avisados o pendientes de una obra que el usuario aún no ha visto (lo que dice su aviso). */
-    suspend fun unseen(workId: String): List<PublicationEventEntity> = dao.ofWork(workId, listOf(PENDING, DELIVERED))
+    suspend fun unseen(workId: String): List<PublicationEventEntity> = dao.ofWork(workId, listOf(PENDING, QUEUED, DELIVERED))
 
     suspend fun markDelivered(events: List<PublicationEventEntity>, at: Long = System.currentTimeMillis()) {
-        if (events.isNotEmpty()) dao.setState(events.map { it.id }, DELIVERED, at)
+        markDeliveredIds(events.map { it.id }, at)
     }
+
+    /** Como [markDelivered], con los ids («obra|clave»), en tandas (límite de parámetros de SQLite). */
+    suspend fun markDeliveredIds(ids: List<String>, at: Long = System.currentTimeMillis()) {
+        ids.chunked(500).forEach { dao.setState(it, listOf(PENDING, QUEUED), DELIVERED, at) }
+    }
+
+    suspend fun markSkippedIds(ids: List<String>, note: String?) {
+        ids.chunked(500).forEach { dao.setState(it, listOf(PENDING, QUEUED), SKIPPED, null, note) }
+    }
+
+    suspend fun markQueued(events: List<PublicationEventEntity>) {
+        events.map { it.id }.chunked(500).forEach { dao.setState(it, listOf(PENDING), QUEUED, null) }
+    }
+
+    /** M8: los eventos [ids] que siguen en [state] (para saber si un aviso en espera aún sirve). */
+    suspend fun byIds(ids: List<String>): List<PublicationEventEntity> = ids.chunked(500).flatMap { dao.byIds(it) }
 
     suspend fun markSkipped(events: List<PublicationEventEntity>, note: String? = null) {
-        if (events.isNotEmpty()) dao.setState(events.map { it.id }, SKIPPED, null, note)
+        markSkippedIds(events.map { it.id }, note)
     }
-
-    /**
-     * El usuario abrió la ficha: lo ya avisado de esa obra está visto (se quita el aviso). Lo pendiente
-     * se queda pendiente. Devuelve si había algo avisado.
-     */
-    suspend fun markSeen(workId: String): Boolean = dao.setStateForWork(workId, listOf(DELIVERED), SEEN) > 0
 
     /**
      * El usuario abrió en el lector el capítulo [number] de [workId]: su aviso ya sobra (se apunta por qué).
      * Los demás capítulos de la obra se siguen avisando aunque el lector esté abierto. Devuelve si cambió algo.
      */
     suspend fun markRead(workId: String, number: Double): Boolean =
-        dao.setStateForNumber(workId, number, listOf(PENDING, DELIVERED), SEEN, NOTE_READING) > 0
+        dao.setStateForNumber(workId, number, listOf(PENDING, QUEUED, DELIVERED), SEEN, NOTE_READING) > 0
 
     /** Lo que se sabe de los últimos avisos de una obra (para el diagnóstico). */
     suspend fun latestOf(workId: String, limit: Int = 5): List<PublicationEventEntity> = dao.latestOf(workId, limit)
@@ -104,7 +150,7 @@ class PublicationLog(private val db: AppDatabase) {
         val mapped = events.map { e ->
             val workId = ids[e.workId] ?: e.workId
             val restored = e.copy(id = "$workId|${e.chapterKey}", workId = workId)
-            if (restored.state == PENDING) restored.copy(state = SKIPPED, note = NOTE_RESTORED) else restored
+            if (restored.state == PENDING || restored.state == QUEUED) restored.copy(state = SKIPPED, note = NOTE_RESTORED) else restored
         }
         val existing = mapped.map { it.id }.chunked(500).flatMap { dao.byIds(it) }.mapTo(HashSet()) { it.id }
         val fresh = mapped.filter { it.id !in existing }
@@ -120,8 +166,32 @@ class PublicationLog(private val db: AppDatabase) {
     companion object {
         const val PENDING = "PENDING"
         const val DELIVERED = "DELIVERED"
+
+        /** M8: en el historial, esperando a salir en Android (horas de silencio o resumen diario). */
+        const val QUEUED = "QUEUED"
         const val SEEN = "SEEN"
         const val SKIPPED = "SKIPPED"
+
+        /** M8: capítulo intermedio que faltaba (no posterior al último conocido). */
+        const val KIND_GAP = "GAP"
+
+        /** Como mucho, cuántos huecos se apuntan (más suele ser numeración por tomos: no se compara). */
+        const val MAX_GAPS = 300
+
+        /**
+         * Capítulos enteros que faltan entre el primero y el último de la historia (los decimales y especiales no son
+         * huecos). null = demasiados para fiarse.
+         */
+        fun gapsOf(chapters: List<Chapter>): List<Int>? {
+            val numbers = com.mangamanhwa.app.data.works.ChapterClassifier.narrativeNumbers(chapters)
+            if (numbers.isEmpty()) return emptyList()
+            val present = numbers.filter { it % 1.0 == 0.0 }.mapTo(HashSet()) { it.toInt() }
+            val first = kotlin.math.ceil(numbers.min()).toInt()
+            val last = numbers.max().toInt()
+            if (last - first > 20_000) return null
+            val gaps = (first..last).filter { it !in present }
+            return gaps.takeIf { it.size <= MAX_GAPS }
+        }
 
         const val VIA_PERIODIC = "PERIODIC"
         const val VIA_MANUAL = "MANUAL"

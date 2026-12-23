@@ -1484,7 +1484,7 @@ class MangaRepository(
             if (at != entry.newMarkAt || count != entry.newMarkCount) db.libraryDao().setNewMark(workId, at, count)
         }
         // Lo que vio la ficha antes que la revisión queda apuntado como pendiente de avisar (M1.1 §22: abrir
-        // una ficha no hace perder avisos) y lo ya avisado de la obra pasa a visto (se quita su aviso).
+        // una ficha no hace perder avisos). M8 §2.10: abrir la ficha tampoco quita un aviso ya mostrado; leer el capítulo sí.
         if (entry != null && previous != null && chapters.isNotEmpty()) {
             runCatching {
                 publications.record(workId, entry.title, chapters, previous, com.mangamanhwa.app.data.update.PublicationLog.VIA_DETAIL)
@@ -1493,7 +1493,6 @@ class MangaRepository(
                 tracking.refresh(workId, chapters, tracking.originalChapters(workId), tracking.pubStatus(workId), now)
             }
         }
-        if (runCatching { publications.markSeen(workId) }.getOrDefault(false)) onSeen?.invoke(workId)
         if (latestNumber != null) db.libraryDao().markSeenUpTo(workId, latestNumber) else db.libraryDao().markSeen(workId)
     }
 
@@ -1964,7 +1963,7 @@ class MangaRepository(
     }
 
     /** Nombre de una fuente de lectura (null = extensión no instalada). */
-    private fun sourceLabel(ref: String): String? =
+    fun sourceLabel(ref: String): String? =
         if (ExtIds.isExt(ref)) ExtIds.sourceId(ref)?.let { extensions.sourceName(it) } else "MangaDex"
 
     /**
@@ -2001,7 +2000,44 @@ class MangaRepository(
         return com.mangamanhwa.app.data.calendar.PublicationDiagnosis.text(input)
     }
 
-    /** Por qué no se avisa de una obra de la biblioteca (el Calendario no la sigue); null = se avisa. */
+    /**
+     * M8: lo que el repartidor de avisos necesita de cada obra de la Biblioteca (las que no están, no salen). De una
+     * vez para toda la pasada: el seguimiento se calcula para todas a la vez, no una consulta completa por obra.
+     */
+    suspend fun noticeInfos(): Map<String, com.mangamanhwa.app.data.update.PublicationNotifier.WorkInfo> {
+        val rows = db.trackingDao().all().associateBy { it.workId }
+        return tracking.tracked(libraryEntries(), java.time.LocalDate.now()).associate { work ->
+            val row = rows[work.workId]
+            work.workId to com.mangamanhwa.app.data.update.PublicationNotifier.WorkInfo(
+                notFollowed = work.inclusion.reason.takeUnless { work.inclusion.included || work.inclusion.level == com.mangamanhwa.app.data.calendar.CheckLevel.TRANSLATION },
+                context = com.mangamanhwa.app.data.notices.NoticeCenter.Companion.WorkContext(
+                    pub = work.pub,
+                    ended = work.pub.ended && com.mangamanhwa.app.data.calendar.TrackingPolicy.endConfirmed(work.pubOrigin),
+                ),
+                mode = com.mangamanhwa.app.data.notices.WorkNoticeMode.from(row?.noticeMode),
+                mutedUntil = row?.mutedUntil,
+            )
+        }
+    }
+
+    /**
+     * M8 §2.11: el capítulo de un aviso, en la fuente activa de la obra (con la lista en memoria o la guardada en el
+     * móvil; sin red). null = ya no está (o aún no hay lista): entonces se abre la ficha.
+     */
+    suspend fun noticeChapter(workId: String, key: String): Pair<String, String>? {
+        val ref = readingRef(workId) ?: return null
+        val list = chapterCache[ref] ?: chapterLists?.let { store ->
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.load(ref)?.chapters }
+        } ?: return null
+        val keys = com.mangamanhwa.app.data.works.NarrativeKey.keys(list)
+        return list.firstOrNull { keys[it.id] == key }?.let { ref to it.id }
+    }
+
+    /** El historial de avisos (M8). */
+    val notices by lazy { com.mangamanhwa.app.data.notices.NoticeCenter(db) }
+
+    suspend fun libraryEntries(): List<LibraryEntity> = db.libraryDao().getAll()
+
     suspend fun notFollowedReason(workId: String): String? {
         val entry = db.libraryDao().get(workId) ?: return null
         val work = tracking.tracked(listOf(entry), java.time.LocalDate.now()).single()
@@ -2280,6 +2316,8 @@ class MangaRepository(
                 if (runCatching { publications.markRead(workId, number) }.getOrDefault(false) &&
                     runCatching { publications.unseen(workId).isEmpty() }.getOrDefault(false)
                 ) {
+                    // M8: leído todo lo avisado de la obra: fuera su aviso de Android y, en el historial, marcado como leído.
+                    runCatching { notices.markChaptersRead(workId) }
                     onSeen?.invoke(workId)
                 }
             }

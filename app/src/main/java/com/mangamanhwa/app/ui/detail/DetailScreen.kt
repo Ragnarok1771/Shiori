@@ -457,6 +457,9 @@ fun DetailScreen(
                             scheduleReview = state.scheduleReview,
                             onReviewSchedule = viewModel::reviewSchedule,
                             onSearchOther = { otherDialog = true; viewModel.searchOtherSources() },
+                            tracking = state.trackingRow,
+                            onSetReturnDate = viewModel::setReturnDate,
+                            onSetNotices = viewModel::setWorkNotices,
                         )
                     }
                 }

@@ -210,7 +210,20 @@ implementa hasta que lo autorice el usuario.** Este documento no sustituye al do
     desde la v28 sin perder datos). Corrección de M6.1 incluida: lectura inicial de la lista de MyAnimeList después de
     autorizar los envíos manuales. Tutoriales (153 temas). Ver `docs/m7-especificacion.md` (especificación y matriz),
     `docs/m7-rendimiento.md` y `docs/m7-informe-plugins.md`.
-    - **Pendiente de verificar en el teléfono:** todo M7. M8 sigue sin autorizar.
+    - M7 queda aceptado funcionalmente con las correcciones de M7.1 (tiempo de lectura desde la última interacción y
+      con reloj monotónico, saltos con la barra que no cuentan, pausa de objetivos inmediata, autorización de
+      MyAnimeList ligada al momento de pedir la sincronización).
+23. **M8: calendario y notificaciones avanzadas** (con M7.1, en la misma publicación): estados del Calendario separados
+    en «Otros» (hiatus o pausa indefinida, entre temporadas, próxima temporada anunciada, irregular, sin datos
+    suficientes, sin día fijo, estado por confirmar); fecha de regreso puesta a mano en la ficha; historial de avisos
+    con campana en el Calendario (leídos, filtros, borrar, conservación configurable); tipos de aviso con evidencia
+    (capítulos, traducciones, regresos, temporadas, finales, cambios de ritmo, fuentes encontradas, recordatorios);
+    individuales, agrupados o resumen diario; horas de silencio que cruzan la medianoche; excepciones y silencio por
+    obra; búsqueda opcional de fuente para obras sin fuente (solo propone); recordatorios de objetivos desactivados de
+    serie; accesos desde cada aviso. Base de datos v30 (una tabla y cinco columnas nuevas, sin perder datos). Sin
+    permisos nuevos ni tareas nuevas por obra. Tutoriales (159 temas). Ver `docs/m8-especificacion.md`,
+    `docs/m8-rendimiento.md` y `docs/m8-informe-plugins.md`.
+    - **Pendiente de verificar en el teléfono:** todo M8. M9 sigue sin autorizar.
 
 ### Comprobaciones pendientes de la etapa C (no se borran)
 
@@ -411,11 +424,7 @@ Limitaciones que quedan: ver `docs/auditoria-v1.0.62.md`.
 
 ### Calendario y avisos
 
-- Calendario inteligente: obras sin día de publicación conocido, pausas, temporadas, obra terminada
-  o cancelada.
-- Avisos avanzados: nuevas temporadas, regreso de hiatus, traducciones nuevas, fuente encontrada para
-  obras sin fuente; tipos y frecuencia configurables, horas de silencio, historial de avisos y enlace
-  directo. Nunca inventar eventos.
+- Calendario inteligente y avisos avanzados: **hechos en M8** (ver el punto 23 de «Siguiente paso»).
 
 ### Personalización
 

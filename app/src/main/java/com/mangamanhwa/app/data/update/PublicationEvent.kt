@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
  * Un capítulo nuevo detectado de una obra de la biblioteca (auditoría v1.0.74 §3), venga de donde
  * venga la detección (la revisión periódica, la manual o abrir la ficha). Uno por obra y capítulo de
  * la historia ([chapterKey]: las partes de un capítulo partido y otras traducciones son el mismo).
- * Estados: PENDING (detectado, sin avisar), DELIVERED (avisado), SEEN (el usuario ya lo vio en la
+ * Estados: PENDING (detectado, sin avisar), QUEUED (M8: en el historial, esperando a salir), DELIVERED (avisado), SEEN (el usuario ya lo vio en la
  * ficha: no hace falta avisar), SKIPPED (avisos desactivados o sin permiso).
  */
 @Serializable
@@ -37,6 +37,8 @@ data class PublicationEventEntity(
     val note: String? = null,
     /** Se encontró primero en otra fuente vinculada (su nombre); null = en la fuente activa. */
     val foundIn: String? = null,
+    /** M8: null = capítulo nuevo; [com.mangamanhwa.app.data.update.PublicationLog.KIND_GAP] = intermedio que faltaba. */
+    val kind: String? = null,
 )
 
 @Dao
@@ -62,8 +64,9 @@ interface PublicationEventDao {
     @Query("UPDATE publication_events SET state = :state, note = :note WHERE workId = :workId AND chapterNumber = :number AND state IN (:from)")
     suspend fun setStateForNumber(workId: String, number: Double, from: List<String>, state: String, note: String?): Int
 
-    @Query("UPDATE publication_events SET state = :state, deliveredAt = :at, note = :note WHERE id IN (:ids)")
-    suspend fun setState(ids: List<String>, state: String, at: Long?, note: String? = null)
+    /** Solo cambia los que siguen en [from]: un capítulo leído mientras se repartía (SEEN) no vuelve atrás. */
+    @Query("UPDATE publication_events SET state = :state, deliveredAt = :at, note = :note WHERE id IN (:ids) AND state IN (:from)")
+    suspend fun setState(ids: List<String>, from: List<String>, state: String, at: Long?, note: String? = null)
 
     @Query("SELECT * FROM publication_events WHERE workId = :workId ORDER BY detectedAt DESC LIMIT :limit")
     suspend fun latestOf(workId: String, limit: Int): List<PublicationEventEntity>
@@ -72,6 +75,6 @@ interface PublicationEventDao {
     suspend fun all(): List<PublicationEventEntity>
 
     /** Limpieza de los ya resueltos y antiguos (no toca los pendientes). */
-    @Query("DELETE FROM publication_events WHERE state != 'PENDING' AND detectedAt < :before")
+    @Query("DELETE FROM publication_events WHERE state NOT IN ('PENDING', 'QUEUED') AND detectedAt < :before")
     suspend fun pruneResolved(before: Long): Int
 }

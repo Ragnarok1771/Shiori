@@ -34,6 +34,11 @@ class LibraryUpdateWorker(context: Context, params: WorkerParameters) : Coroutin
         runCatching { deliver(applicationContext) }
         // Catálogos públicos caducados de las obras que se siguen (pocas por vuelta, espaciadas).
         runCatching { repository.refreshCatalogs(repository.followedIds(), max = CATALOGS_PER_RUN) }
+        // M8: cambios de estado editorial confirmados (regresos, temporadas, finales) con lo ya guardado.
+        runCatching { repository.tracking.observeEditorial(repository.libraryEntries()) }
+        // M8 §2.5: obras sin fuente (si lo activaste): como mucho una por vuelta; se propone, nunca se cambia.
+        if (container.settings.current().notices.trackUnsourced) runCatching { container.malSync.suggestSourceForOne() }
+        runCatching { deliver(applicationContext) }
         // Descargas automáticas: lo pausado por espacio y las obras que no están en la biblioteca (las de la
         // biblioteca ya se pusieron en cola al revisarlas, con o sin notificaciones).
         runCatching { container.autoDownloads.reconcileOutsideLibrary() }
@@ -61,13 +66,25 @@ class LibraryUpdateWorker(context: Context, params: WorkerParameters) : Coroutin
                 .enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
 
-        /** Avisa de lo pendiente con las preferencias de ahora. */
-        suspend fun deliver(context: Context): Int {
+        /**
+         * Avisa de lo pendiente con las preferencias de ahora (M8: un solo repartidor para capítulos, cambios
+         * editoriales, fuentes y recordatorios) y deja programada la próxima entrega con hora, si hace falta.
+         */
+        suspend fun deliver(context: Context, reminders: Boolean = false): Int {
             val container = context.appContainer
             val repository = container.repository
-            return PublicationNotifier.deliverPending(context, repository.publications, container.settings.current().notifyNewChapters) {
-                repository.notFollowedReason(it)
+            val prefs = container.settings.current().notices
+            if (reminders) runCatching { com.mangamanhwa.app.data.notices.NoticeWorker.addReminders(context, prefs) }
+            // Se calcula solo si hay algo que repartir, y una vez para todas las obras.
+            var infos: Map<String, PublicationNotifier.WorkInfo>? = null
+            val posted = PublicationNotifier.deliver(context, repository.publications, repository.notices, prefs, info = { id ->
+                (infos ?: repository.noticeInfos().also { infos = it })[id]
+            })
+            runCatching { repository.notices.prune(prefs.retentionDays, System.currentTimeMillis()) }
+            runCatching {
+                com.mangamanhwa.app.data.notices.NoticeWorker.schedule(context, prefs, repository.publications.database.noticeDao().waitingCount() > 0)
             }
+            return posted
         }
     }
 }

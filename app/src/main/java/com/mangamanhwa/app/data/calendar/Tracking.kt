@@ -4,6 +4,8 @@ import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
@@ -243,6 +245,16 @@ data class WorkTrackingEntity(
     val extendedAt: Long? = null,
     /** M4.1 §5: el último cambio o pérdida de un ritmo con días (cuándo, de qué a qué y por qué), para la ficha. */
     val scheduleChange: String? = null,
+    /** M8: último estado editorial observado, «ESTADO|PROCEDENCIA» (para avisar de cambios; null = aún no observado). */
+    val lastPub: String? = null,
+    /** M8: capítulos enteros que faltaban en medio, «fuente#4,7,9» (para avisar de los intermedios que lleguen). */
+    val gaps: String? = null,
+    /** M8: fecha de regreso anunciada (día de época), puesta a mano. */
+    val returnDate: Long? = null,
+    /** M8: excepción de avisos de la obra ([com.mangamanhwa.app.data.notices.WorkNoticeMode]; null = la general). */
+    val noticeMode: String? = null,
+    /** M8: silenciada hasta (epoch ms; [com.mangamanhwa.app.data.notices.NoticePolicy.MUTED_FOREVER] = hasta reactivarla). */
+    val mutedUntil: Long? = null,
 )
 
 /** El día civil de la fecha si no tiene hora (o no tiene zona confirmada): no se convierte de zona. */
@@ -381,6 +393,18 @@ interface TrackingDao {
 
     @Upsert
     suspend fun upsert(items: List<WorkTrackingEntity>)
+
+    /** Crea las filas que faltan sin tocar las que ya están (para cambiar solo una columna después). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissing(items: List<WorkTrackingEntity>)
+
+    /** M8: solo el último estado editorial observado (no pisa lo que se guardó entretanto en la fila). */
+    @Query("UPDATE work_tracking SET lastPub = :value WHERE workId = :workId")
+    suspend fun setLastPub(workId: String, value: String)
+
+    /** M8: solo los capítulos que faltan en medio. */
+    @Query("UPDATE work_tracking SET gaps = :value WHERE workId = :workId")
+    suspend fun setGaps(workId: String, value: String?)
 
     @Query("SELECT * FROM release_history WHERE workId = :workId")
     suspend fun releases(workId: String): List<ReleaseEntity>

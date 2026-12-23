@@ -210,7 +210,7 @@ class CalendarM41Test {
         val paused = TrackedWork.build(entry("w:h1"), weekly("w:h1", "HIGH", 3), "on_hiatus", 1L, false, prefs, today)
         assertEquals(null, paused.next)
         val state = CalendarViewModel.build(listOf(done, paused), prefs, today)
-        assertTrue(state.others.first { it.title == "En pausa o entre temporadas" }.items.any { it.first.workId == "w:h1" })
+        assertTrue(state.others.first { it.title == "Hiatus o pausa indefinida" }.items.any { it.first.workId == "w:h1" })
         assertTrue(state.others.none { g -> g.items.any { it.first.workId == "w:f1" } })
         assertTrue(paused.noDay(prefs.showEstimated)!!.first.contains("no se inventa"))
     }
@@ -226,8 +226,10 @@ class CalendarM41Test {
         val fine = TrackedWork.build(entry("w:ok"), weekly("w:ok", "HIGH", 3), "currently_publishing", 1L, false, prefs, today)
         assertEquals(null, fine.noDay(prefs.showEstimated))
         val calendar = CalendarViewModel.build(listOf(irregular, few, fine), prefs, today)
-        val noDay = calendar.others.first { it.title == "Sin día fijo" }.items.toMap()
-        assertTrue(noDay.keys.map { it.workId }.containsAll(listOf("w:i1", "w:u1")))
-        assertEquals("Publica a intervalos irregulares", noDay.entries.first { it.key.workId == "w:i1" }.value)
+        // M8 §2.1: irregular y sin datos suficientes, cada una en su grupo.
+        val irregularGroup = calendar.others.first { it.title == "Publicación irregular" }.items.toMap()
+        assertEquals(listOf("w:i1"), irregularGroup.keys.map { it.workId })
+        assertEquals("Publica a intervalos irregulares", irregularGroup.values.single())
+        assertEquals(listOf("w:u1"), calendar.others.first { it.title == "Sin datos suficientes" }.items.map { it.first.workId })
     }
 }

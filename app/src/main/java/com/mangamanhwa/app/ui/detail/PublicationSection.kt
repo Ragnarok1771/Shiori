@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -88,10 +90,16 @@ internal fun PublicationSection(
     scheduleReview: String? = null,
     onReviewSchedule: () -> Unit = {},
     onSearchOther: () -> Unit = {},
+    /** M8: la fila de seguimiento de la obra (fecha de regreso y excepciones de avisos). */
+    tracking: com.mangamanhwa.app.data.calendar.WorkTrackingEntity? = null,
+    onSetReturnDate: (LocalDate?) -> Unit = {},
+    onSetNotices: (com.mangamanhwa.app.data.notices.WorkNoticeMode?, Long?) -> Unit = { _, _ -> },
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     var statusDialog by remember { mutableStateOf(false) }
     var scheduleDialog by remember { mutableStateOf(false) }
+    var returnDialog by remember { mutableStateOf(false) }
+    var noticesDialog by remember { mutableStateOf(false) }
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -150,6 +158,10 @@ internal fun PublicationSection(
                             modifier = Modifier.testTag("publication_schedule_change"),
                         )
                     }
+                    tracking?.returnDate?.let { day ->
+                        Line("Regreso anunciado", PublicationDiagnosis.date(LocalDate.ofEpochDay(day)) + " · puesto por ti (no es un dato de catálogo)")
+                    }
+                    noticeExceptionText(tracking)?.let { Line("Avisos de esta obra", it) }
                     work.altSource?.let { source ->
                         Text(
                             "Encontrado en otra fuente vinculada: capítulo ${work.altChapter?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "?"} en $source (la fuente activa no cambia).",
@@ -165,6 +177,10 @@ internal fun PublicationSection(
                         if (work.manualSchedule) {
                             TextButton(onClick = { onSetSchedule(null, emptySet(), null) }) { Text("Volver a automático") }
                         }
+                        TextButton(onClick = { returnDialog = true }, modifier = Modifier.testTag("publication_return")) {
+                            Text(if (tracking?.returnDate != null) "Cambiar fecha de regreso" else "Fecha de regreso anunciada")
+                        }
+                        TextButton(onClick = { noticesDialog = true }, modifier = Modifier.testTag("publication_notices")) { Text("Avisos de esta obra") }
                     }
                     DateSearchBlock(work, dateSources, pendingDateSources, dateSearch, scheduleReview, onReviewSchedule, onSearchOther)
                     OutlinedButton(onClick = onDiagnose, modifier = Modifier.testTag("publication_diagnose")) {
@@ -181,6 +197,26 @@ internal fun PublicationSection(
             onChoose = {
                 statusDialog = false
                 onSetStatus(it)
+            },
+        )
+    }
+    if (returnDialog) {
+        ReturnDateDialog(
+            current = tracking?.returnDate?.let(LocalDate::ofEpochDay),
+            onDismiss = { returnDialog = false },
+            onSave = {
+                returnDialog = false
+                onSetReturnDate(it)
+            },
+        )
+    }
+    if (noticesDialog) {
+        WorkNoticesDialog(
+            tracking = tracking,
+            onDismiss = { noticesDialog = false },
+            onSave = { mode, muted ->
+                noticesDialog = false
+                onSetNotices(mode, muted)
             },
         )
     }
@@ -366,4 +402,79 @@ internal fun catalogLine(c: com.mangamanhwa.app.data.meta.ExternalMetaEntity): S
     val status = com.mangamanhwa.app.data.calendar.PubStatus.from(c.status)?.label ?: "estado no indicado"
     return "$name: $status ($identity" + (c.totalChapters?.let { ", $it capítulos" } ?: "") + "). " +
         if (c.service == com.mangamanhwa.app.data.calendar.Origin.MANGAUPDATES.name) com.mangamanhwa.app.data.meta.MangaUpdatesApi.ATTRIBUTION + "." else ""
+}
+
+/** M8 §2.7: cómo avisa esta obra (null = como todas). */
+internal fun noticeExceptionText(t: com.mangamanhwa.app.data.calendar.WorkTrackingEntity?, now: Long = System.currentTimeMillis()): String? {
+    t ?: return null
+    val parts = listOfNotNull(
+        com.mangamanhwa.app.data.notices.WorkNoticeMode.from(t.noticeMode)?.label,
+        t.mutedUntil?.takeIf { it > now }?.let {
+            com.mangamanhwa.app.data.notices.NoticePolicy.blockedReason(com.mangamanhwa.app.data.notices.NoticeKind.CHAPTERS, com.mangamanhwa.app.data.notices.NoticePrefs(), null, it, now)
+        },
+    )
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+}
+
+/** M8: fecha de regreso que tú sabes (anuncio de la editorial, por ejemplo). Se marca como puesta por ti. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun ReturnDateDialog(current: LocalDate?, onDismiss: () -> Unit, onSave: (LocalDate?) -> Unit) {
+    val state = androidx.compose.material3.rememberDatePickerState(
+        initialSelectedDateMillis = current?.atStartOfDay(java.time.ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
+    )
+    androidx.compose.material3.DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                onSave(state.selectedDateMillis?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDate() })
+            }) { Text("Guardar") }
+        },
+        dismissButton = {
+            Row {
+                if (current != null) TextButton(onClick = { onSave(null) }) { Text("Quitar") }
+                TextButton(onClick = onDismiss) { Text("Cancelar") }
+            }
+        },
+    ) {
+        androidx.compose.material3.DatePicker(state, title = { Text("Regreso anunciado", Modifier.padding(16.dp)) })
+    }
+}
+
+/** M8 §2.7: excepción de avisos de la obra y silencio temporal o hasta que la reactives. */
+@Composable
+private fun WorkNoticesDialog(
+    tracking: com.mangamanhwa.app.data.calendar.WorkTrackingEntity?,
+    onDismiss: () -> Unit,
+    onSave: (com.mangamanhwa.app.data.notices.WorkNoticeMode?, Long?) -> Unit,
+) {
+    val now = remember { System.currentTimeMillis() }
+    var mode by remember { mutableStateOf(com.mangamanhwa.app.data.notices.WorkNoticeMode.from(tracking?.noticeMode)) }
+    var muted by remember { mutableStateOf(tracking?.mutedUntil?.takeIf { it > now }) }
+    val day = 24 * 3_600_000L
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Avisos de esta obra") },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                ChoiceRow("Como el resto (Ajustes)", mode == null) { mode = null }
+                com.mangamanhwa.app.data.notices.WorkNoticeMode.entries.forEach { m -> ChoiceRow(m.label, mode == m) { mode = m } }
+                Spacer(Modifier.height(8.dp))
+                Text("Silenciar", style = MaterialTheme.typography.titleSmall)
+                ChoiceRow("No", muted == null) { muted = null }
+                ChoiceRow("7 días", muted != null && muted != com.mangamanhwa.app.data.notices.NoticePolicy.MUTED_FOREVER && muted!! <= now + 8 * day) { muted = now + 7 * day }
+                ChoiceRow("30 días", muted != null && muted != com.mangamanhwa.app.data.notices.NoticePolicy.MUTED_FOREVER && muted!! > now + 8 * day) { muted = now + 30 * day }
+                ChoiceRow("Hasta que lo reactive", muted == com.mangamanhwa.app.data.notices.NoticePolicy.MUTED_FOREVER) {
+                    muted = com.mangamanhwa.app.data.notices.NoticePolicy.MUTED_FOREVER
+                }
+                Text(
+                    "Silenciada, todo se sigue comprobando y apuntando en el historial de avisos; solo no sale en Android.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(mode, muted) }) { Text("Guardar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
 }

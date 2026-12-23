@@ -967,6 +967,46 @@ class MalSync(
         return found
     }
 
+    /**
+     * M8 §2.5 (opcional, apagado de serie): busca en segundo plano dónde leer UNA obra «Sin fuente» vinculada a
+     * MyAnimeList: la que más tiempo lleva sin mirarse, y cada una como mucho una vez por semana. Con su ficha de
+     * MyAnimeList ya guardada (no se consulta MyAnimeList) y tus proveedores, en tu orden (MangaDex no es obligatorio).
+     * Lo encontrado, ya comprobado, se propone en su ficha y en un aviso; nunca se vincula solo. Si hay otra
+     * sincronización en marcha, espera a la siguiente vuelta. Devuelve si encontró algo nuevo.
+     */
+    suspend fun suggestSourceForOne(now: Long = System.currentTimeMillis()): Boolean {
+        if (!lock.tryLock()) return false
+        try {
+            val checks = db.sourceCheckDao().all().associateBy { it.workId }
+            val links = dao.all().filter { it.malId > 0 }.associateBy { it.mangaId }
+            val work = db.libraryDao().getAll()
+                .filter { it.sourceId == null && it.mangaId in links && (checks[it.mangaId]?.checkedAt ?: 0L) < now - WEEK_MS }
+                .minByOrNull { checks[it.mangaId]?.checkedAt ?: 0L } ?: return false
+            val meta = db.malMetaDao().get(links.getValue(work.mangaId).malId) ?: return false
+            val entry = MalEntry(
+                id = meta.malId, title = meta.title, altTitles = meta.altTitleList, coverUrl = meta.picture,
+                numChapters = meta.numChapters, mediaType = meta.mediaType, authors = meta.authorList,
+            )
+            if (entry.isNovel) return false
+            val previous = checks[work.mangaId]?.suggestion?.id
+            val search = runCatching {
+                locate(entry, SourcePool(providers.extensionSources()), "1 de 1", priorityOf(), allowMangaDex = true, progress = repository.readUpTo(work.mangaId))
+            }.getOrElse { if (it is CancellationException) throw it else null }
+            val hit = search?.hit
+            if (hit == null) {
+                record(work.mangaId, SearchOutcome.NOT_FOUND, search?.tried ?: 0)
+                return false
+            }
+            record(work.mangaId, SearchOutcome.SUGGESTED, search.tried, hit)
+            if (hit.manga.id == previous) return false
+            val name = repository.sourceLabel(hit.manga.id) ?: "otra fuente"
+            repository.notices.add(listOf(com.mangamanhwa.app.data.notices.NoticeCenter.sourceFound(work.mangaId, work.title, name, hit.manga.id, now)))
+            return true
+        } finally {
+            lock.unlock()
+        }
+    }
+
     /** Apunta el resultado de buscar fuente para la obra (lo que se ve en su ficha). */
     private suspend fun record(workId: String, outcome: String, tried: Int, hit: Hit? = null) {
         val dao = db.sourceCheckDao()
@@ -1765,6 +1805,9 @@ class MalSync(
     companion object Merge {
         /** Marca, en la lista de no importadas, las novelas. */
         const val NOVEL_SUFFIX = " (novela)"
+
+        /** M8 §2.5: cada obra «Sin fuente» se vuelve a buscar sola como mucho una vez por semana. */
+        private const val WEEK_MS = 7 * 24 * 3_600_000L
 
         private const val KEY_LAST_SYNC = "last_sync"
         private const val KEY_AUTO = "auto_sync"

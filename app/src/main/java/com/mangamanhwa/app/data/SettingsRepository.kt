@@ -84,6 +84,8 @@ data class Settings(
     val downloadNotices: DownloadNotices = DownloadNotices(),
     /** Calendario y avisos (M1.1): qué obras se siguen y cada cuánto se mira el día previsto. */
     val tracking: com.mangamanhwa.app.data.calendar.TrackingPrefs = com.mangamanhwa.app.data.calendar.TrackingPrefs(),
+    /** M8: avisos (tipos, entrega, horas de silencio, recordatorios y conservación del historial). */
+    val notices: com.mangamanhwa.app.data.notices.NoticePrefs = com.mangamanhwa.app.data.notices.NoticePrefs(),
     /** Preferencias generales del lector de M2 (doble página, orientación, ajuste, brillo, pantalla completa). */
     val reader: ReaderPrefs = ReaderPrefs(),
 )
@@ -308,6 +310,17 @@ class SettingsRepository(private val context: Context) {
         val downloadNotifyErrors = booleanPreferencesKey("download_notify_errors")
         val downloadNotifySound = booleanPreferencesKey("download_notify_sound")
         val calendarPaused = booleanPreferencesKey("calendar_include_paused")
+        // M8 (texto: las copias de seguridad guardan texto y sí/no). Los capítulos nuevos siguen en notify_new_chapters.
+        fun noticeKind(kind: com.mangamanhwa.app.data.notices.NoticeKind) = booleanPreferencesKey("notice_kind_${kind.name.lowercase()}")
+        val noticeMode = stringPreferencesKey("notice_mode")
+        val noticeDigest = stringPreferencesKey("notice_digest_minute")
+        val noticeQuiet = booleanPreferencesKey("notice_quiet")
+        val noticeQuietStart = stringPreferencesKey("notice_quiet_start")
+        val noticeQuietEnd = stringPreferencesKey("notice_quiet_end")
+        val noticeReminderFrequency = stringPreferencesKey("notice_reminder_frequency")
+        val noticeReminderMinute = stringPreferencesKey("notice_reminder_minute")
+        val noticeRetention = stringPreferencesKey("notice_retention_days")
+        val noticeTrackUnsourced = booleanPreferencesKey("notice_track_unsourced")
         val calendarPlanned = booleanPreferencesKey("calendar_include_planned")
         val calendarAltSources = booleanPreferencesKey("calendar_alt_sources")
         val calendarEstimated = booleanPreferencesKey("calendar_show_estimated")
@@ -404,7 +417,47 @@ class SettingsRepository(private val context: Context) {
                 ?.takeIf { it in com.mangamanhwa.app.data.calendar.TrackingPrefs.EXPECTED_DAY_OPTIONS } ?: 3,
         ),
         reader = ReaderPrefs.resolve(readerGeneral()),
+        notices = noticePrefs(),
     )
+
+    private fun Preferences.noticePrefs(): com.mangamanhwa.app.data.notices.NoticePrefs {
+        val defaults = com.mangamanhwa.app.data.notices.NoticePrefs()
+        fun minute(key: Preferences.Key<String>, default: Int) = this[key]?.toIntOrNull()?.takeIf { it in 0 until 24 * 60 } ?: default
+        val kinds = com.mangamanhwa.app.data.notices.NoticeKind.entries.filterTo(LinkedHashSet()) { kind ->
+            if (kind == com.mangamanhwa.app.data.notices.NoticeKind.CHAPTERS) this[Keys.notifyNewChapters] ?: true
+            else this[Keys.noticeKind(kind)] ?: kind.defaultOn
+        }
+        return defaults.copy(
+            kinds = kinds,
+            mode = com.mangamanhwa.app.data.notices.DeliveryMode.from(this[Keys.noticeMode]),
+            digestMinute = minute(Keys.noticeDigest, defaults.digestMinute),
+            quiet = this[Keys.noticeQuiet] ?: false,
+            quietStart = minute(Keys.noticeQuietStart, defaults.quietStart),
+            quietEnd = minute(Keys.noticeQuietEnd, defaults.quietEnd),
+            reminderFrequency = com.mangamanhwa.app.data.notices.ReminderFrequency.from(this[Keys.noticeReminderFrequency]),
+            reminderMinute = minute(Keys.noticeReminderMinute, defaults.reminderMinute),
+            retentionDays = this[Keys.noticeRetention]?.toIntOrNull()
+                ?.takeIf { it in com.mangamanhwa.app.data.notices.NoticePrefs.RETENTION_OPTIONS } ?: defaults.retentionDays,
+            trackUnsourced = this[Keys.noticeTrackUnsourced] ?: false,
+        )
+    }
+
+    suspend fun setNoticeKind(kind: com.mangamanhwa.app.data.notices.NoticeKind, enabled: Boolean) = edit {
+        if (kind == com.mangamanhwa.app.data.notices.NoticeKind.CHAPTERS) it[Keys.notifyNewChapters] = enabled else it[Keys.noticeKind(kind)] = enabled
+    }
+    suspend fun setNoticeMode(mode: com.mangamanhwa.app.data.notices.DeliveryMode) = edit { it[Keys.noticeMode] = mode.name }
+    suspend fun setNoticeDigestMinute(minute: Int) = edit { it[Keys.noticeDigest] = minute.toString() }
+    suspend fun setNoticeQuiet(enabled: Boolean) = edit { it[Keys.noticeQuiet] = enabled }
+    suspend fun setNoticeQuietHours(start: Int, end: Int) = edit {
+        it[Keys.noticeQuietStart] = start.toString()
+        it[Keys.noticeQuietEnd] = end.toString()
+    }
+    suspend fun setNoticeReminders(frequency: com.mangamanhwa.app.data.notices.ReminderFrequency, minute: Int) = edit {
+        it[Keys.noticeReminderFrequency] = frequency.name
+        it[Keys.noticeReminderMinute] = minute.toString()
+    }
+    suspend fun setNoticeRetention(days: Int) = edit { it[Keys.noticeRetention] = days.toString() }
+    suspend fun setNoticeTrackUnsourced(enabled: Boolean) = edit { it[Keys.noticeTrackUnsourced] = enabled }
 
     /** Las preferencias generales del lector, como texto (las que el usuario eligió). */
     private fun Preferences.readerGeneral(): Map<ReaderOption, String> =

@@ -1017,6 +1017,22 @@ class DetailViewModel(
         }
     }
 
+    /** M8: fecha de regreso anunciada, puesta a mano (null = quitarla). */
+    fun setReturnDate(date: java.time.LocalDate?) {
+        viewModelScope.launch {
+            val workId = repository.works.workIdOf(mangaId) ?: return@launch
+            repository.tracking.setReturnDate(workId, date)
+        }
+    }
+
+    /** M8 §2.7: excepción de avisos y silencio de la obra (null = como el resto / sin silenciar). */
+    fun setWorkNotices(mode: com.mangamanhwa.app.data.notices.WorkNoticeMode?, mutedUntil: Long?) {
+        viewModelScope.launch {
+            val workId = repository.works.workIdOf(mangaId) ?: return@launch
+            repository.tracking.setNoticePrefs(workId, mode, mutedUntil)
+        }
+    }
+
     /** Diagnóstico de publicaciones de la obra (solo lee lo guardado). */
     fun diagnosePublication(notificationsPermitted: Boolean) {
         viewModelScope.launch {
