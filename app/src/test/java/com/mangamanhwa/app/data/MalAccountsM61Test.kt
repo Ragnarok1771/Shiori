@@ -231,6 +231,10 @@ class MalAccountsM61Test : MalTestBase() {
         }
         sync.syncAll()
         assertTrue("se envió el número anterior: $served", served.none { "/9680/" in it && it.startsWith("PATCH") })
+        // M7.1 §4: lo vinculado después de pedir la sincronización espera a la siguiente (no se envía en esta).
+        assertEquals(0, writes("llaveA", 9681))
+        sync.syncAll()
+        assertTrue(served.none { "/9680/" in it && it.startsWith("PATCH") })
         assertEquals(1, writes("llaveA", 9681))
     }
 }
