@@ -1,36 +1,39 @@
 <div align="center">
 
-<img src="docs/img/logo.png" width="132" alt="Icono de Shiori">
+<img src="docs/img/banner.png" width="100%" alt="Shiori: tu próxima historia comienza aquí. Lector y biblioteca de manga, manhwa y manhua para Android">
 
-# Shiori
-
-### Tu próxima historia comienza aquí
-
-Lector y biblioteca de manga, manhwa y manhua para Android
-
+<a href="https://github.com/Ragnarok1771/Shiori/releases/latest"><img src="https://img.shields.io/github/v/release/Ragnarok1771/Shiori?style=flat-square&label=versi%C3%B3n%20estable&color=FF5C8A&cacheSeconds=1800" alt="Versión estable"></a>
 <img src="https://img.shields.io/badge/Android-8.0%2B-1f1f26?style=flat-square&logo=android&logoColor=FF5C8A" alt="Android 8.0 o posterior">
 <img src="https://img.shields.io/badge/idioma-espa%C3%B1ol-1f1f26?style=flat-square" alt="En español">
-<img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-1f1f26?style=flat-square&logo=kotlin&logoColor=FF5C8A" alt="Kotlin y Jetpack Compose">
-<a href="https://github.com/Ragnarok1771/Shiori/releases/latest"><img src="https://img.shields.io/github/v/release/Ragnarok1771/Shiori?style=flat-square&label=versi%C3%B3n&color=FF5C8A&cacheSeconds=1800" alt="Última versión"></a>
+<img src="https://img.shields.io/badge/sin%20anuncios%20ni%20cuentas-1f1f26?style=flat-square" alt="Sin anuncios ni cuentas obligatorias">
 
-<br>
+<br><br>
 
-<a href="https://github.com/Ragnarok1771/Shiori/releases/latest"><img src="https://img.shields.io/badge/Descargar%20Shiori-%C3%BAltima%20versi%C3%B3n%20(.apk)-FF5C8A?style=for-the-badge&logo=android&logoColor=white" alt="Descargar Shiori (última versión, archivo .apk)"></a>
+<a href="https://github.com/Ragnarok1771/Shiori/releases/latest"><img src="https://img.shields.io/badge/Descargar%20Shiori-.apk%20para%20Android-FF5C8A?style=for-the-badge&logo=android&logoColor=white" height="44" alt="Descargar Shiori (archivo .apk para Android)"></a>
 
-**[Instalación](docs/usuario/instalacion.md)** · **[Tutoriales](docs/usuario/tutoriales.md)** · **[Novedades](docs/usuario/historial-de-versiones.md)**
+**[Instalar](#instalar)** · **[Primeros pasos](#primeros-pasos)** · **[Preguntas frecuentes](docs/usuario/preguntas-frecuentes.md)** · **[Novedades](docs/usuario/historial-de-versiones.md)**
 
 <br>
 
 <img src="docs/img/capturas/inicio.webp" width="160" alt="Inicio">
 <img src="docs/img/capturas/biblioteca.webp" width="160" alt="Biblioteca">
 <img src="docs/img/capturas/lector-menu.webp" width="160" alt="Lector vertical">
-<img src="docs/img/capturas/calendario.webp" width="160" alt="Calendario">
+<img src="docs/img/capturas/apariencia.webp" width="160" alt="Personalización">
 
 <sub>Capturas de la app real con obras ficticias de demostración.</sub>
 
 </div>
 
 ---
+
+## Qué es Shiori
+
+Shiori es una app para Android, en español, para **leer manga, manhwa y manhua y llevar tu biblioteca**:
+guarda tus obras con su estado, recuerda la página exacta en la que te quedaste, avisa de los capítulos
+nuevos y deja leer sin conexión. Es gratuita, no tiene anuncios y no exige ninguna cuenta.
+
+Lee desde MangaDex y desde las extensiones compatibles con Mihon que tú elijas añadir. Shiori no trae
+ni recomienda repositorios de extensiones: tú decides qué fuentes usar.
 
 ## Qué ofrece
 
@@ -164,16 +167,34 @@ Leer el capítulo 101 resuelve solo su aviso; el 102 sigue pendiente. Historial 
 </tr>
 </table>
 
-## Comienza a utilizar Shiori
+## Instalar
+
+1. Desde el teléfono, abre la [última versión](https://github.com/Ragnarok1771/Shiori/releases/latest) y
+   descarga el archivo **Shiori-v….apk** (en «Assets»).
+2. Ábrelo. Android pedirá permiso para instalar apps desde el navegador o el gestor de archivos: es el
+   permiso normal para instalar fuera de Google Play.
+3. Abre Shiori. Necesita **Android 8.0 o posterior**.
+
+Paso a paso, con lo que puede decir Play Protect: [Instalación](docs/usuario/instalacion.md).
+
+### Actualizar
+
+Shiori avisa sola cuando hay una versión nueva (o en **Ajustes › Actualizaciones › Buscar actualizaciones
+ahora**). Se descarga, comprueba que el archivo es el publicado y que la firma es la de siempre, y se
+instala encima **sin perder tu biblioteca, progreso ni ajustes**. En GitHub solo está publicada la última
+versión estable.
+
+## Primeros pasos
 
 | | Paso | Cómo |
 |:---:|---|---|
-| **1** | **Descarga e instala la aplicación** | Descarga el `.apk` de la [última versión](https://github.com/Ragnarok1771/Shiori/releases/latest) y ábrelo. [Instalación paso a paso](docs/usuario/instalacion.md) |
-| **2** | **Configura fuentes y extensiones** | MangaDex funciona desde el principio. Para otras webs, añade el repositorio que conozcas con el botón **+** de Inicio. [Extensiones y repositorios](docs/usuario/extensiones-y-repositorios.md) |
-| **3** | **Busca y añade obras** | En **Explorar**, abre una obra y elige su estado (Leyendo, Plan para leer…) para guardarla en la Biblioteca. |
-| **4** | **Comienza a leer** | Pulsa **Empezar a leer** o **Continuar** en la ficha. Shiori recuerda la página y avisa de los capítulos nuevos. |
+| **1** | **Elige tus fuentes** | MangaDex funciona desde el principio. Para otras webs, añade a mano el repositorio de extensiones que conozcas con el botón **+** de Inicio. [Extensiones y repositorios](docs/usuario/extensiones-y-repositorios.md) |
+| **2** | **Busca y añade obras** | En **Explorar**, abre una obra y elige su estado (Leyendo, Plan para leer…) para guardarla en la Biblioteca. |
+| **3** | **Lee** | Pulsa **Empezar a leer** o **Continuar** en la ficha. Shiori recuerda la página y avisa de los capítulos nuevos. |
+| **4** | **Opcional** | Conecta MyAnimeList, activa descargas automáticas o cambia el aspecto en **Ajustes › Apariencia**. |
 
-¿Dudas? El **centro de tutoriales** está dentro de la app: el birrete 🎓 de Inicio o **Ajustes › Tutoriales y ayuda**. También puedes leer el [manual de usuario](docs/usuario/tutoriales.md).
+¿Dudas? El **centro de tutoriales** está dentro de la app y funciona sin conexión: el birrete 🎓 de Inicio
+o **Ajustes › Tutoriales y ayuda**. También puedes leerlo aquí: [tutoriales](docs/usuario/tutoriales.md).
 
 ## Galería
 
@@ -223,11 +244,18 @@ Leer el capítulo 101 resuelve solo su aviso; el 102 sigue pendiente. Historial 
 
 <sub>Panel de MyAnimeList · Obras pendientes · Revisión de vinculaciones (por grupos) · Gestionar una vinculación · Comprobar las vinculadas</sub>
 
+<img src="docs/img/capturas/calendario.webp" width="160" alt="Calendario">
+<img src="docs/img/capturas/avisos.webp" width="160" alt="Historial de avisos">
+<img src="docs/img/capturas/apariencia.webp" width="160" alt="Personalización con vista previa">
+<img src="docs/img/capturas/historial.webp" width="160" alt="Historial de lectura">
+
+<sub>Calendario · Historial de avisos · Personalización · Historial de lectura</sub>
+
 </div>
 
-## Documentación
+## Más información
 
-| Para usar Shiori | |
+| | |
 |---|---|
 | [Instalación](docs/usuario/instalacion.md) | Instalar, actualizar y primera configuración |
 | [Tutoriales](docs/usuario/tutoriales.md) | Todos los temas del centro de tutoriales |
@@ -237,14 +265,23 @@ Leer el capítulo 101 resuelve solo su aviso; el 102 sigue pendiente. Historial 
 | [Privacidad y seguridad](docs/usuario/privacidad-y-seguridad.md) | Qué datos se guardan y dónde |
 | [Historial de versiones](docs/usuario/historial-de-versiones.md) | Novedades de cada versión |
 | [Limitaciones](docs/usuario/limitaciones.md) | Lo que aún no hace o no puede hacer |
-| [Hoja de ruta](docs/usuario/hoja-de-ruta.md) | Lo que viene después |
+| [Hoja de ruta](docs/usuario/hoja-de-ruta.md) | Lo que puede venir después |
 | [Todas las funciones](docs/usuario/funciones.md) | Lista detallada |
 
-Los informes técnicos, auditorías y la planificación interna están en [docs](docs/README.md). Para compilar: [docs/desarrollo.md](docs/desarrollo.md).
+Para compilar la app desde el código: [docs/desarrollo.md](docs/desarrollo.md).
 
-## Créditos
+## Privacidad
+
+Todo se guarda en tu teléfono: biblioteca, progreso, estadísticas, valoraciones y ajustes. Shiori no
+tiene servidores propios, ni analítica, ni anuncios. Solo se conecta a las fuentes que usas, a
+MangaUpdates y MyAnimeList para datos públicos, a tu cuenta de MyAnimeList si la conectas y a GitHub
+para buscar actualizaciones. Las copias
+de seguridad nunca incluyen la sesión. [Privacidad y seguridad](docs/usuario/privacidad-y-seguridad.md)
+
+## Licencias y créditos
 
 Contenido de [MangaDex](https://mangadex.org) (API pública); las traducciones son de los grupos que
-aparecen en cada capítulo. Datos de publicación de [MangaUpdates](https://www.mangaupdates.com). La API
-para extensiones (`eu.kanade.tachiyomi.*`, extensions-lib 1.6) está adaptada de
-[Mihon](https://github.com/mihonapp/mihon) bajo licencia Apache 2.0. App personal, sin fines comerciales.
+aparecen en cada capítulo. Datos de publicación de [MangaUpdates](https://www.mangaupdates.com) y
+[MyAnimeList](https://myanimelist.net). La API para extensiones (`eu.kanade.tachiyomi.*`, extensions-lib 1.6)
+está adaptada de [Mihon](https://github.com/mihonapp/mihon) bajo licencia Apache 2.0. Shiori no está
+afiliada a ninguno de estos servicios. App personal, sin fines comerciales.

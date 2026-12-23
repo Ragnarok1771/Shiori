@@ -302,6 +302,32 @@ class TutorialsTest {
         assertEquals(expected, listed.take(expected.size))
     }
 
+    /**
+     * M10: lo que un tutorial cita entre «comillas» (botones, opciones, mensajes) existe tal cual en la app,
+     * o es el título de otro tema. Las citas con cifras de ejemplo o fragmentos de un texto montado van en la
+     * lista de abajo; cualquier otra que no se encuentre es un nombre desfasado.
+     */
+    @Test fun t14_quotedLabelsExistInTheApp() {
+        val root = listOf(File("src/main/java"), File("app/src/main/java")).first { it.exists() }
+        val sources = root.walkTopDown().filter { it.extension == "kt" }.toList()
+        val tutorials = sources.first { it.name == "Tutorials.kt" }.readText()
+        val code = sources.filter { it.name != "Tutorials.kt" }.joinToString("\n") { it.readText() }
+        val titles = Tutorials.topics.map { it.title }.toSet() + Tutorials.categories.map { it.title }
+        val examples = setOf(
+            "+5", "+5 (+100 %)", "+∞ %", "Also known as", "Añadir (N)", "Borrador: falta Arte", "Buscar coincidencias (N)",
+            "Comprobar vinculaciones (N)", "Desactivar también la descarga automática de N obras", "El Invocador Sin Rival",
+            "Escrita el…", "Hay 5 capítulos nuevos disponibles", "Llevas 2 capítulos de 5; queda hoy", "MyAnimeList: …",
+            "N de M obras", "N por leer", "NUEVO · N", "Nombres:", "Pendientes: 102", "Reanudar (faltan N)",
+            "Sin datos guardados de…: no se compara", "Tu nota en MyAnimeList: 7/10", "Títulos alternativos:", "Ver la ficha de «…",
+            "Vincular automáticamente (N)", "borrado por ti", "desde una copia", "editada el…", "en N fuentes",
+            "enviar lo pendiente al volver la conexión", "lun 14 dic: 3 capítulos · 25 min", "menos de 5",
+            "por confirmar · Revisar", "y N capítulos más", "▸ Más detalles", "▸ Sincronización y diagnóstico",
+        )
+        val missing = Regex("«([^»]{2,60})»").findAll(tutorials).map { it.groupValues[1] }.toSortedSet()
+            .filter { it !in code && it !in titles && it !in examples }
+        assertEquals("Citas de los tutoriales que no están en la app", emptyList<String>(), missing)
+    }
+
     private fun luminance(c: Int): Double {
         val r = (c shr 16 and 0xff) / 255.0
         val g = (c shr 8 and 0xff) / 255.0

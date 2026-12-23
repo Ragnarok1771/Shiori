@@ -56,6 +56,20 @@ object PublicationNotifier {
 
     /** Una pasada de reparto a la vez; borrar avisos también lo toma (no sale un aviso recién borrado). */
     internal val lock = Mutex()
+
+    /**
+     * Muestra un aviso en Android. M9.1 §2.2: las pruebas lo sustituyen para simular que Android lo rechaza (permiso
+     * retirado a mitad del envío), algo que el entorno de pruebas no hace por sí solo.
+     */
+    @Volatile internal var show: (Context, Int, android.app.Notification) -> Unit = ::notifyIfAllowed
+
+    /** Sin el permiso, Android 13+ descarta el aviso sin decir nada: se trata como un rechazo, para que no conste como avisado. */
+    private fun notifyIfAllowed(context: Context, id: Int, notification: android.app.Notification) {
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            throw SecurityException("Sin permiso de notificaciones")
+        }
+        NotificationManagerCompat.from(context).notify(id, notification)
+    }
     private const val CENTER_REQUEST = 0x5A1D
 
     /** Número del aviso de una obra: estable, distinto del resumen y de otros avisos de la app. */
@@ -192,7 +206,7 @@ object PublicationNotifier {
     }
 
     /** Los eventos de capítulos de un aviso (su id es «obra|clave»: no hace falta consultarlos para cambiarles el estado). */
-    private fun eventIds(n: NoticeEntity): List<String> = n.workId?.let { w -> n.chapterKeys.map { "$w|$it" } }.orEmpty()
+    private fun eventIds(n: NoticeEntity): List<String> = NoticeCenter.eventIds(n)
 
     /**
      * Un aviso de capítulos solo conserva los que aún no has visto (abrir la ficha no los quita; leerlos sí). Si ya no
@@ -229,20 +243,33 @@ object PublicationNotifier {
      * Los muestra en Android y apunta cómo salieron. Devuelve los que salieron. M8.1 §1.9: cada canal (capítulos, cambios
      * de publicación, objetivos) tiene su grupo y su resumen, con su título: lo de un canal que silenciaste en Android no
      * aparece en el resumen de otro. [summaryOnly] (modo agrupado o lo que esperaba): un solo aviso por canal con todo.
+     * M9.1 §2.2: cada aviso apunta lo que de verdad pasó: si Android rechaza su aviso (o el resumen que lo lleva, en el
+     * modo agrupado) o su categoría está desactivada en Android, queda como no avisado con el motivo, nunca como avisado.
      */
     private suspend fun post(context: Context, log: PublicationLog, notices: List<NoticeEntity>, summaryOnly: Boolean, now: Long): List<NoticeEntity> {
         if (notices.isEmpty()) return emptyList()
         val dao = log.database.noticeDao()
         ensureChannels(context)
-        val compat = NotificationManagerCompat.from(context)
         val out = ArrayList<NoticeEntity>()
+        // Dos avisos de la misma obra en una pasada (los que faltaban y los nuevos) comparten su aviso de Android: el
+        // segundo dice también los capítulos del primero (aún no constan como avisados hasta el final).
+        val onAndroid = HashMap<String, Set<String>>()
+        suspend fun notPosted(list: List<NoticeEntity>, reason: String) {
+            dao.setDelivery(list.map { it.id }, Delivery.NOT_POSTED.name, null, reason)
+            log.markSkippedIds(list.filter { it.hasChapters }.flatMap(::eventIds), reason)
+        }
         for ((channel, ofChannel) in notices.groupBy { channelOf(it.kindOf ?: NoticeKind.CHAPTERS) }) {
+            // Android no muestra nada de una categoría desactivada (y no avisa del rechazo): no consta como avisado.
+            channelBlocked(context, channel)?.let { notPosted(ofChannel, it); continue }
             val lines = ArrayList<String>()
+            val shown = ArrayList<NoticeEntity>()
             for (n in ofChannel) {
                 val kind = n.kindOf ?: NoticeKind.CHAPTERS
+                val own = if (n.hasChapters && n.workId != null) onAndroid[n.workId].orEmpty() + eventIds(n) else emptySet()
                 val body = if (n.hasChapters && n.workId != null && !summaryOnly) {
-                    // El aviso de Android de una obra dice todos sus capítulos aún sin ver (no solo los de esta vez).
-                    log.unseen(n.workId).takeIf { it.isNotEmpty() }?.let(::text) ?: n.body
+                    // El aviso de Android de una obra dice sus capítulos ya avisados sin ver y los de este aviso; nunca los
+                    // que esperan por otro aviso (horas de silencio, resumen diario).
+                    log.shownWith(n.workId, own).takeIf { it.isNotEmpty() }?.let(::text) ?: n.body
                 } else {
                     n.body
                 }
@@ -258,33 +285,25 @@ object PublicationNotifier {
                         .setAutoCancel(true)
                     if (n.hasChapters) builder.addAction(0, "Leer", openIntent(context, n.id, read = true))
                     try {
-                        compat.notify(androidIdOf(n), builder.build())
+                        show(context, androidIdOf(n), builder.build())
                     } catch (_: SecurityException) {
-                        dao.setDelivery(listOf(n.id), Delivery.NOT_POSTED.name, null, PublicationLog.NOTE_SECURITY)
-                        if (n.hasChapters) log.markSkippedIds(eventIds(n), PublicationLog.NOTE_SECURITY)
+                        notPosted(listOf(n), PublicationLog.NOTE_SECURITY)
                         continue
                     }
+                    n.workId?.takeIf { n.hasChapters }?.let { onAndroid[it] = own }
                 }
                 lines += "${n.title}: $body"
-                out += n
+                shown += n
             }
             if (lines.isEmpty()) continue
-            val title = if (summaryOnly) "${titleOf(channel)} (${lines.size})" else titleOf(channel)
-            val summary = NotificationCompat.Builder(context, channel)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(title)
-                .setContentText(lines.joinToString(" · "))
-                .setStyle(NotificationCompat.InboxStyle().also { style -> lines.take(6).forEach(style::addLine) })
-                .setGroup(groupOf(channel))
-                .setGroupSummary(true)
-                .setContentIntent(centerIntent(context))
-                .setAutoCancel(true)
-                .build()
             try {
-                compat.notify(summaryIdOf(channel), summary)
+                show(context, summaryIdOf(channel), summary(context, channel, lines, counted = summaryOnly))
             } catch (_: SecurityException) {
-                // Se retiró el permiso entretanto: lo de cada aviso ya quedó apuntado.
+                // En el modo agrupado el resumen es el único aviso: si no sale, ninguno de los suyos salió. Si no, cada aviso
+                // ya salió por separado (Android los agrupa igual).
+                if (summaryOnly) { notPosted(shown, PublicationLog.NOTE_SECURITY); continue }
             }
+            out += shown
         }
         if (out.isNotEmpty()) {
             out.map { it.id }.chunked(500).forEach { dao.setDelivery(it, Delivery.POSTED.name, now, null) }
@@ -293,12 +312,29 @@ object PublicationNotifier {
         return out
     }
 
+    /** El resumen de un canal con [lines] («obra: texto»); [counted]: con cuántos lleva en el título (modo agrupado). */
+    private fun summary(context: Context, channel: String, lines: List<String>, counted: Boolean): android.app.Notification =
+        NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(if (counted) "${titleOf(channel)} (${lines.size})" else titleOf(channel))
+            .setContentText(lines.joinToString(" · "))
+            .setStyle(NotificationCompat.InboxStyle().also { style -> lines.take(6).forEach(style::addLine) })
+            .setGroup(groupOf(channel))
+            .setGroupSummary(true)
+            .setContentIntent(centerIntent(context))
+            .setAutoCancel(true)
+            .build()
+
     /** Crea los canales (si ya existen, Android conserva lo que elegiste en ellos). */
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Capítulos nuevos", NotificationManager.IMPORTANCE_DEFAULT))
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_NEWS, "Cambios de publicación y fuentes", NotificationManager.IMPORTANCE_DEFAULT))
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_GOALS, "Recordatorios de objetivos", NotificationManager.IMPORTANCE_LOW))
+        // Solo los que faltan: los que ya existen son de quien los configuró en Android.
+        fun create(id: String, name: String, importance: Int) {
+            if (manager.getNotificationChannel(id) == null) manager.createNotificationChannel(NotificationChannel(id, name, importance))
+        }
+        create(CHANNEL_ID, "Capítulos nuevos", NotificationManager.IMPORTANCE_DEFAULT)
+        create(CHANNEL_NEWS, "Cambios de publicación y fuentes", NotificationManager.IMPORTANCE_DEFAULT)
+        create(CHANNEL_GOALS, "Recordatorios de objetivos", NotificationManager.IMPORTANCE_LOW)
     }
 
     /** Número de Android de un aviso de prueba (nunca el de un aviso real). */
@@ -313,7 +349,6 @@ object PublicationNotifier {
     fun postTest(context: Context, notices: List<NoticeEntity>, grouped: Boolean): Boolean {
         if (notices.isEmpty()) return false
         ensureChannels(context)
-        val compat = NotificationManagerCompat.from(context)
         val channel = channelOf(notices.first().kindOf ?: NoticeKind.CHAPTERS)
         return try {
             if (!grouped) {
@@ -327,11 +362,12 @@ object PublicationNotifier {
                         .setContentIntent(openIntent(context, n.id, read = false))
                         .setAutoCancel(true)
                     if (n.hasChapters) builder.addAction(0, "Leer", openIntent(context, n.id, read = true))
-                    compat.notify(testIdOf(n.id), builder.build())
+                    show(context, testIdOf(n.id), builder.build())
                 }
             } else {
                 val lines = notices.map { "${it.title}: ${it.body}" }
-                compat.notify(
+                show(
+                    context,
                     TEST_SUMMARY_ID,
                     NotificationCompat.Builder(context, channel)
                         .setSmallIcon(R.drawable.ic_notification)
@@ -411,27 +447,77 @@ object PublicationNotifier {
     }
 
     /**
-     * M8.1 §1.1: leíste un capítulo de [workId]. Si su aviso de Android sigue a la vista, dice solo los capítulos avisados
-     * que aún no has leído, o se quita si ya no queda ninguno (no vuelve a mostrar uno que hubieras descartado). El
-     * resumen del grupo se quita cuando ya no queda nada avisado sin leer.
+     * M8.1 §1.1: leíste un capítulo de [workId] (o M9.1: se borró su aviso). Si su aviso de Android sigue a la vista, dice
+     * solo los capítulos avisados que aún no has leído, o se quita si ya no queda ninguno (no vuelve a mostrar uno que
+     * hubieras descartado). Los resúmenes a la vista dicen solo lo que sigue sin leer, o se quitan.
      */
-    suspend fun refresh(context: Context, log: PublicationLog, workId: String) {
+    suspend fun refresh(context: Context, log: PublicationLog, workId: String, summaries: Boolean = true) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val active = runCatching { manager.activeNotifications.toList() }.getOrDefault(emptyList())
         val shown = active.firstOrNull { it.id == idFor(workId) }
         if (shown != null) {
             val left = log.unseen(workId)
             // Sin capítulos por leer, o sin un aviso de capítulos sin leer al que lleve (se borró), se quita.
-            if (left.isEmpty() || log.database.noticeDao().unreadChapterNotices(workId).isEmpty()) cancel(context, workId)
+            val target = log.database.noticeDao().chapterNotices(workId).filter { it.readAt == null }.maxByOrNull { it.createdAt }
+            if (left.isEmpty() || target == null) cancel(context, workId)
             else {
                 val body = text(left)
+                // Tocarlo y «Leer» llevan al aviso que queda (el que apuntaba pudo borrarse).
                 val updated = NotificationCompat.Builder(context, shown.notification).setContentText(body)
-                    .setStyle(NotificationCompat.BigTextStyle().bigText(body)).setOnlyAlertOnce(true).build()
-                try { NotificationManagerCompat.from(context).notify(idFor(workId), updated) } catch (_: SecurityException) {}
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(body)).setOnlyAlertOnce(true)
+                    .setContentIntent(openIntent(context, target.id, read = false))
+                    .clearActions().addAction(0, "Leer", openIntent(context, target.id, read = true)).build()
+                try { show(context, idFor(workId), updated) } catch (_: SecurityException) {}
             }
         }
-        if (active.any { it.id == SUMMARY_ID } && log.database.noticeDao().unreadPostedChapters() == 0) {
-            runCatching { NotificationManagerCompat.from(context).cancel(SUMMARY_ID) }
+        // M9.1 §2.3: el aviso de prueba de esta obra a la vista dice lo que queda por abrir, o se quita.
+        val activeIds = active.map { it.id }.toSet()
+        for (n in log.database.noticeDao().unreadTests(workId).filter { testIdOf(it.id) in activeIds } +
+            log.database.noticeDao().chapterTestsRead(workId).filter { testIdOf(it.id) in activeIds }) {
+            val left = com.mangamanhwa.app.data.notices.NoticeCenter(log.database).pendingKeys(listOf(n))[n.id].orEmpty()
+            if (n.readAt != null || left.isEmpty()) runCatching { NotificationManagerCompat.from(context).cancel(testIdOf(n.id)) }
+            else if (left != n.chapterKeys) {
+                val body = "Queda el capítulo ${left.joinToString(", ")}. Es una prueba: ábrelo y el aviso se quita."
+                val shownTest = active.first { it.id == testIdOf(n.id) }
+                val updated = NotificationCompat.Builder(context, shownTest.notification).setContentText(body)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(body)).setOnlyAlertOnce(true).build()
+                try { show(context, testIdOf(n.id), updated) } catch (_: SecurityException) {}
+            }
+        }
+        if (summaries) refreshSummaries(context, log, activeIds)
+    }
+
+    /**
+     * M9.1 §2.1: tras borrar avisos del historial, lo que se ve en Android: el aviso de cada obra dice lo que queda o se
+     * quita, los demás avisos borrados se quitan y los resúmenes se rehacen sin ellos. Los demás avisos no se tocan.
+     */
+    suspend fun afterDelete(context: Context, log: PublicationLog, gone: List<NoticeEntity>) {
+        val (tests, real) = gone.partition { it.id.startsWith(com.mangamanhwa.app.data.notices.NoticeTest.PREFIX) }
+        if (tests.isNotEmpty()) cancelTest(context, tests.map { it.id })
+        // Una prueba programada borrada antes de su hora: su trabajo ya no tiene nada que mostrar.
+        if (tests.any { it.delivery == com.mangamanhwa.app.data.notices.Delivery.WAITING.name }) {
+            com.mangamanhwa.app.data.notices.NoticeTest.cancelIfNoneWaiting(context, log.database.noticeDao())
+        }
+        val compat = NotificationManagerCompat.from(context)
+        real.filter { !it.hasChapters || it.workId == null }.forEach { runCatching { compat.cancel(androidIdOf(it)) } }
+        real.filter { it.hasChapters }.mapNotNull { it.workId }.distinct().forEach { refresh(context, log, it, summaries = false) }
+        // Un solo resumen al final: Android descarta las actualizaciones muy seguidas de un mismo aviso.
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        refreshSummaries(context, log, runCatching { manager.activeNotifications.map { it.id }.toSet() }.getOrDefault(emptySet()))
+    }
+
+    /** Rehace los resúmenes a la vista ([active]: los números que hay en Android) con lo que sigue sin leer, o los quita. */
+    private suspend fun refreshSummaries(context: Context, log: PublicationLog, active: Set<Int>) {
+        val channels = listOf(CHANNEL_ID, CHANNEL_NEWS, CHANNEL_GOALS).filter { summaryIdOf(it) in active }
+        if (channels.isEmpty()) return
+        val open = log.database.noticeDao().unreadPosted().groupBy { channelOf(it.kindOf ?: NoticeKind.CHAPTERS) }
+        for (channel in channels) {
+            val lines = open[channel].orEmpty().map { "${it.title}: ${it.body}" }
+            if (lines.isEmpty()) runCatching { NotificationManagerCompat.from(context).cancel(summaryIdOf(channel)) }
+            else {
+                val updated = NotificationCompat.Builder(context, summary(context, channel, lines, counted = lines.size > 1)).setOnlyAlertOnce(true).build()
+                try { show(context, summaryIdOf(channel), updated) } catch (_: SecurityException) {}
+            }
         }
     }
 }

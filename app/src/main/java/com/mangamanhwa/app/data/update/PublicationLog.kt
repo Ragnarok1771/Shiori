@@ -103,8 +103,22 @@ class PublicationLog(private val db: AppDatabase) {
     /** Pendientes de avisar, por obra (las más antiguas primero). */
     suspend fun pending(): Map<String, List<PublicationEventEntity>> = dao.inState(PENDING).groupBy { it.workId }
 
-    /** Los avisados o pendientes de una obra que el usuario aún no ha visto (lo que dice su aviso). */
-    suspend fun unseen(workId: String): List<PublicationEventEntity> = dao.ofWork(workId, listOf(PENDING, QUEUED, DELIVERED))
+    /**
+     * Los capítulos de una obra que ya se avisaron en Android y aún no has visto (lo que dice su aviso de Android). M9.1:
+     * no incluye los que esperan (horas de silencio o resumen diario) ni los pendientes: esos salen en su momento.
+     */
+    suspend fun unseen(workId: String): List<PublicationEventEntity> = dao.ofWork(workId, listOf(DELIVERED))
+
+    /**
+     * M9.1: lo que dice el aviso de Android de una obra al mostrar los capítulos [own] («obra|clave»): los ya avisados sin
+     * ver más esos, en orden. Nunca los que esperan por otro aviso (no salen antes de tiempo).
+     */
+    suspend fun shownWith(workId: String, own: Collection<String>): List<PublicationEventEntity> =
+        dao.ofWork(workId, listOf(PENDING, QUEUED, DELIVERED)).filter { it.state == DELIVERED || it.id in own }
+
+    /** M9.1 §2.1: su aviso se borró sin leerlos (ver [PublicationEventDao.dismiss]). */
+    suspend fun dismissIds(ids: Collection<String>, note: String = NOTE_DELETED): Int =
+        ids.distinct().chunked(500).sumOf { dao.dismiss(it, note) }
 
     suspend fun markDelivered(events: List<PublicationEventEntity>, at: Long = System.currentTimeMillis()) {
         markDeliveredIds(events.map { it.id }, at)
@@ -221,8 +235,10 @@ class PublicationLog(private val db: AppDatabase) {
         const val NOTE_DISABLED = "Avisos de capítulos nuevos desactivados en Ajustes"
         const val NOTE_NO_PERMISSION = "Android no da permiso para avisar (o el canal está desactivado)"
         const val NOTE_READING = "Ya lo leíste (en el lector o marcado como leído)"
-        /** M8.1 §1.4: se borró del historial su aviso antes de que saliera. */
-        const val NOTE_DELETED = "Borraste su aviso del historial antes de que saliera"
+        /** M8.1 §1.4 y M9.1 §2.1: se borró del historial su aviso (antes o después de salir), sin leerlo. */
+        const val NOTE_DELETED = "Borraste su aviso del historial (no cuenta como leído)"
+        /** M9.1 §2.1: avisado, pero su aviso ya no está en el historial (borrado en una versión anterior u olvidado). */
+        const val NOTE_ORPHAN = "Su aviso ya no está en el historial (no cuenta como leído)"
         const val NOTE_RESTORED = "Restaurado de una copia (no se avisa de lo antiguo)"
         const val NOTE_SECURITY = "Android rechazó el aviso"
 

@@ -180,7 +180,7 @@ fun UpdateDialog(viewModel: UpdateViewModel, context: Context) {
 
     AlertDialog(
         onDismissRequest = { if (!busy) viewModel.later() },
-        title = { Text(if (state.installing) "Instalando ${update.tag}…" else "Nueva versión disponible") },
+        title = { Text(if (state.installing) "Instalando ${update.title}…" else "Nueva versión disponible") },
         text = {
             if (state.installing) {
                 Column {
@@ -212,7 +212,7 @@ fun UpdateDialog(viewModel: UpdateViewModel, context: Context) {
                 return@AlertDialog
             }
             Column {
-                Text("Versión ${update.tag} (tienes ${BuildConfig.VERSION_NAME}).")
+                Text("Versión ${update.title} (tienes ${BuildConfig.VERSION_NAME}).")
                 if (update.notes.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
                     Text(

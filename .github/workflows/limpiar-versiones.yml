@@ -1,9 +1,14 @@
 name: Limpiar versiones
 
-# Solo a mano (Actions → Limpiar versiones → Run workflow). Mientras duren las pruebas de migración,
-# "Compilar APK" ya no borra versiones al publicar.
+# Solo a mano (Actions → Limpiar versiones → Run workflow), después de comprobar la versión nueva.
+# Deja pública solo la última versión; las demás pasan a borrador (no se borra nada).
 on:
   workflow_dispatch:
+    inputs:
+      simular:
+        description: "Solo decir qué haría"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -13,7 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - name: Borrar versiones antiguas
+      - name: Pasar a borrador las versiones antiguas
         env:
           GH_TOKEN: ${{ github.token }}
+          SIMULAR: ${{ inputs.simular && '1' || '0' }}
         run: .github/scripts/limpiar-versiones.sh

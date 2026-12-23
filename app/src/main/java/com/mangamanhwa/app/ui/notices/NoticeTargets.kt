@@ -37,13 +37,18 @@ object NoticeTargets {
             return Target.Unavailable("«${notice.title}» ya no está en tu biblioteca. Puedes buscarla de nuevo en Explorar.")
         }
         if (!read || !notice.hasChapters) return Target.Detail(workId)
-        // M8.1 §1.11: un aviso de prueba abre el último capítulo que abriste de la obra (no se cambia nada de él).
+        val pending = repository.notices.pendingKeys(listOf(notice))[notice.id].orEmpty()
+        // M8.1 §1.11 y M9.1 §2.3: un aviso de prueba abre el primero de sus capítulos que aún no has vuelto a abrir (son
+        // capítulos que ya abriste: no se cambia nada de ellos), o el último que abriste.
         if (test) {
-            return repository.lastOpened(workId)?.let { Target.Reader(it.first, it.second) }
+            if (pending.isEmpty() && notice.chapterKeys.size > 1) return Target.Detail(workId, "Ya abriste los dos capítulos de esta prueba: se abre la ficha.")
+            return (pending.firstOrNull()?.let { repository.openedChapter(workId, it) } ?: repository.lastOpened(workId))?.let { Target.Reader(it.first, it.second) }
                 ?: Target.Detail(workId, "Para probar «Leer» abre antes algún capítulo de esta obra: se abre la ficha.")
         }
-        val pending = repository.notices.pendingKeys(listOf(notice))[notice.id].orEmpty()
-        val keys = if (fromHistory) pending else repository.publications.unseen(workId).map { it.chapterKey }.ifEmpty { pending }
+        // Desde Android, lo que dice su aviso: los ya avisados sin ver y los de este aviso (M9.1: nunca los de un aviso borrado
+        // ni los que esperan por otro aviso).
+        val keys = if (fromHistory) pending
+        else repository.publications.shownWith(workId, com.mangamanhwa.app.data.notices.NoticeCenter.eventIds(notice).toHashSet()).map { it.chapterKey }.ifEmpty { pending }
         if (keys.isEmpty()) return Target.Detail(workId, "Ya leíste los capítulos de este aviso: se abre la ficha.")
         for (key in keys) {
             val chapter = runCatching { repository.noticeChapter(workId, key) }.getOrNull() ?: continue

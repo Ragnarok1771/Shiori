@@ -35,7 +35,7 @@ data class Classified(val chapter: Chapter, val kind: ChapterKind, val sure: Boo
 
 /**
  * Clasifica capítulos solo con lo que dice la fuente (número, título, idioma, grupo, páginas): no se
- * descargan imágenes. Reglas (documentadas en docs/capitulos.md):
+ * descargan imágenes. Reglas:
  *
  * 0. Marca de novela en el título ("[Novela] Capítulo 142", "Capítulo 142 (LN)", "Novela ligera: …",
  *    "Web novel 12") → capítulo de novela (texto): no cuenta como capítulo del cómic.

@@ -173,12 +173,18 @@ private fun NoticeTestSection(prefs: NoticePrefs) {
     )
     ActionRow("Aviso individual de prueba", "Un capítulo: tócalo para abrir la ficha o pulsa «Leer»") { send(com.mangamanhwa.app.data.notices.NoticeTest.What.SINGLE) }
     ActionRow("Aviso agrupado de prueba", "Dos avisos en uno: abre el historial") { send(com.mangamanhwa.app.data.notices.NoticeTest.What.GROUPED) }
+    ActionRow(
+        "Aviso de prueba con dos capítulos",
+        "Una obra con dos capítulos (dos que ya abriste): abre uno y el aviso dice cuál queda; abre el otro y se da por leído",
+    ) { send(com.mangamanhwa.app.data.notices.NoticeTest.What.TWO_CHAPTERS) }
     ActionRow("Recordatorio de objetivo de prueba", "Abre Biblioteca › Resumen › Objetivos") { send(com.mangamanhwa.app.data.notices.NoticeTest.What.GOAL) }
-    ActionRow("Aviso de prueba dentro de 1 minuto", "Para probarlo con Shiori cerrada o en segundo plano (Android puede retrasarlo)") {
-        com.mangamanhwa.app.data.notices.NoticeTest.sendLater(context, com.mangamanhwa.app.data.notices.NoticeTest.What.SINGLE)
-        message = "Programado: en un minuto, más o menos, llegará un aviso de prueba. Puedes cerrar Shiori."
+    ActionRow(
+        "Aviso de prueba dentro de 1 minuto",
+        "Queda «en espera» en el historial: pruébalo con Shiori cerrada, o bórralo antes para ver que no llega (como un aviso retenido por las horas de silencio)",
+    ) {
+        scope.launch { message = com.mangamanhwa.app.data.notices.NoticeTest.schedule(context, repository) }
     }
-    ActionRow("Borrar avisos de prueba", "Del historial y de Android") {
+    ActionRow("Borrar avisos de prueba", "Del historial y de Android, también la prueba programada que aún no ha llegado") {
         scope.launch {
             val n = com.mangamanhwa.app.data.notices.NoticeTest.clear(context, repository)
             message = if (n == 0) "No hay avisos de prueba." else "Borrados $n avisos de prueba."

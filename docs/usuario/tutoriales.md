@@ -154,7 +154,7 @@ Cada tema explica, con los nombres que se ven en pantalla, cómo hacer algo que 
 17. **Borrar todas las descargas de Shiori** — Liberar todo el espacio
 18. **Descarga frente a precarga** — Permanente o temporal
 
-**Borrar descargas y descarga automática (cierre de M1.2).** Borrar un capítulo de una obra con descarga
+**Borrar descargas y descarga automática.** Borrar un capítulo de una obra con descarga
 automática lo deja como «borrado por ti»: no se vuelve a bajar solo y la obra sigue activada. Al borrar
 **todo** lo de una obra (papelera en Descargas, o menú de descargas de la ficha) la confirmación ofrece
 **«Desactivar también la descarga automática»**, marcada de serie; desmarcada, sigue activada y solo se
@@ -167,7 +167,7 @@ modalidad elegida ahí vale solo para esa obra. **Borrar todas las descargas** d
 descarga automática se ven afectadas y ofrece desactivarlas (marcado de serie); las demás no cambian.
 Nada de esto toca el progreso, los capítulos leídos, el historial ni la Biblioteca.
 
-**Avisos de las descargas (M1.2).** Mientras se descarga, un único aviso silencioso dice la obra
+**Avisos de las descargas.** Mientras se descarga, un único aviso silencioso dice la obra
 (o cuántas obras), «37 de 200 capítulos · 18,5 %» (capítulos terminados del total pedido, no megas), una
 barra y el capítulo en curso, con **Pausar** (o **Reanudar**) y **Cancelar**. Al terminar se quita y llega
 un resumen: completa, o con cuántos capítulos fallaron. En **Descargas › Avisos de las descargas** se
@@ -178,7 +178,7 @@ toda la cola (también tras reiniciar) sin tocar lo terminado ni la descarga aut
 **Cancelar** quita lo pendiente de esa descarga, conserva lo ya descargado y la descarga automática no lo
 vuelve a bajar hasta que lo pidas.
 
-**Errores y reintentos (M2).** Un capítulo solo cuenta como descargado si llegaron **todas** sus imágenes;
+**Errores y reintentos.** Un capítulo solo cuenta como descargado si llegaron **todas** sus imágenes;
 si falta alguna queda «con error», no se guarda incompleto y la cola sigue con los demás. El aviso de error
 dice la obra, el capítulo y el motivo (por ejemplo: «6 imágenes no están disponibles en la fuente
 (páginas 25, 26, 27, 29, 30 y 32 de 48; HTTP 404)»); con varios fallos, un solo aviso con una lista breve.

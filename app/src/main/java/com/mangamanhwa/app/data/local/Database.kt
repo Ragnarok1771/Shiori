@@ -150,6 +150,14 @@ interface HistoryDao {
     @Query("SELECT * FROM history WHERE mangaId = :mangaId ORDER BY readAt DESC LIMIT 1")
     suspend fun latestOf(mangaId: String): HistoryEntity?
 
+    /** M9.1 §2.3: los últimos capítulos abiertos de una obra (para los avisos de prueba). */
+    @Query("SELECT * FROM history WHERE mangaId = :mangaId ORDER BY readAt DESC LIMIT :limit")
+    suspend fun recentOf(mangaId: String, limit: Int): List<HistoryEntity>
+
+    /** M9.1 §2.3: los capítulos de una obra abiertos en el lector desde [since]. */
+    @Query("SELECT * FROM history WHERE mangaId = :mangaId AND readAt >= :since")
+    suspend fun openedSince(mangaId: String, since: Long): List<HistoryEntity>
+
     @Query("SELECT COUNT(*) FROM history WHERE mangaId = :mangaId")
     suspend fun countForManga(mangaId: String): Int
 

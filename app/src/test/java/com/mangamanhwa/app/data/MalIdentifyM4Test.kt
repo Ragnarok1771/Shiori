@@ -54,7 +54,7 @@ import java.util.Collections
  * M4 (complementos de MyAnimeList): identificación automática con todos los títulos (pruebas c01–c20) y la revisión
  * manual y global de vinculaciones (r01–r12). MyAnimeList, MangaDex y las imágenes están simulados (sin red); la
  * base de datos es real (en memoria). Ninguna prueba usa títulos reales en el código de la app: el caso que lo
- * motivó (docs/m4-vinculacion-myanimelist.md) solo aparece aquí como datos de ejemplo.
+ * motivó solo aparece aquí como datos de ejemplo.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])

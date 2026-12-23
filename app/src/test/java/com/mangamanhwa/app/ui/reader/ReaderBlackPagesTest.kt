@@ -57,7 +57,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class ReaderBlackPagesTest {
     // API v2 de pruebas de Compose: las corrutinas vuelven siempre al hilo de la prueba. Con la v1, una
     // página que volvía de cargar en un hilo de fondo podía seguir allí y hacer el fotograma fuera del hilo
-    // principal (CalledFromWrongThreadException, M2 complemento §6; ver docs/m2-lector-avanzado.md §5).
+    // principal (CalledFromWrongThreadException, M2 complemento §6).
     @get:Rule val rule = createComposeRule()
     private val context = RuntimeEnvironment.getApplication()
 

@@ -11,7 +11,7 @@ import java.io.RandomAccessFile
 /**
  * Antes de que una versión nueva cambie la base de datos, se guarda una copia exacta del archivo en
  * la carpeta privada de la app (db-copias). La copia no se borra sola. Sirve para recuperar los datos
- * si una migración saliera mal (ver docs/auditoria-v1.0.37.md, «Recuperación»).
+ * si una migración saliera mal.
  *
  * M4.1 §11: la copia se hace al abrir la base de datos por primera vez ([OpenHelperFactory]), que Room hace
  * siempre fuera del hilo principal y justo antes de migrar; nada más la abre mientras tanto. Su resultado

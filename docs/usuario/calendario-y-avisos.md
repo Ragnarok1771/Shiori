@@ -12,7 +12,7 @@ MangaDex o de una extensión.
 El Calendario sigue las obras de tu biblioteca que estás **Leyendo** (y, si lo activas en Ajustes,
 las de **Plan para leer** y las pausadas) cuya obra **sigue publicándose, está en hiatus o entre
 temporadas**. En la pestaña **Otros** están las que se siguen pero no tienen día, cada situación en su
-grupo (desde M8):
+grupo:
 
 | Grupo | Qué significa |
 |---|---|
@@ -28,7 +28,7 @@ grupo (desde M8):
 Las obras que no se siguen (Completado, Abandonado…) no aparecen en el Calendario; siguen en tu Biblioteca
 como siempre.
 
-### Obras terminadas o canceladas (complemento C9 de M4)
+### Obras terminadas o canceladas
 
 Cuando el fin de la obra original está **confirmado** (por una corrección tuya, MyAnimeList,
 MangaUpdates u otro catálogo con la identidad confirmada, o MangaDex), la obra sale del Calendario
@@ -49,10 +49,10 @@ conocido y sin ritmo de capítulos, catálogos que se contradicen, o «terminada
 Se siguen comprobando y no se mezclan con las activas. Una obra sin estado conocido pero con un
 ritmo real de capítulos se queda en su día (el Calendario muestra cuándo llegan los capítulos).
 
-### Corrección M4.1
+### Cuándo cuenta una obra como terminada y cuándo se mantiene su ritmo
 
 - Una obra solo cuenta como **terminada o cancelada** si lo dice MyAnimeList (vinculada y
-  confirmada), MangaUpdates, MangaDex o tú (AniList quedó descartado en M6 y no se consulta). Si solo lo dice la fuente de lectura, queda en
+  confirmada), MangaUpdates, MangaDex o tú (AniList no se consulta). Si solo lo dice la fuente de lectura, queda en
   «Estado por confirmar».
 - Un ritmo ya comprobado (días fijos o mensual, con confianza media o alta) se mantiene aunque una
   revisión traiga menos datos (un fallo temporal, una respuesta incompleta). Deja de valer si pasa
@@ -60,7 +60,7 @@ ritmo real de capítulos se queda en su día (el Calendario muestra cuándo lleg
 - Si el ritmo cambia a otro distinto, la sección de publicación de la ficha (y su diagnóstico) lo
   indica con «Cambio de programación».
 
-### Corrección M4.2
+### Ritmos fiables y obras sin día fijo
 
 - Un **ritmo fiable y vivo** (programado por ti, o de confianza alta con el último capítulo dentro de tres
   periodos) conserva su día aunque el estado esté por confirmar (catálogos en desacuerdo o «terminada» solo
@@ -72,7 +72,7 @@ ritmo real de capítulos se queda en su día (el Calendario muestra cuándo lleg
 - Al vincular una obra con MyAnimeList, su estado cambia al momento en etiquetas, filtros, colecciones
   inteligentes, ficha y Calendario.
 
-### Corrección M4.3
+### Historiales cortos y capítulos sin número
 
 - «Sin día fijo» (irregular) solo se dice cuando el historial lo es de verdad. Con 2 o 3 publicaciones la obra
   queda «Sin datos suficientes», a la espera de más.
@@ -137,8 +137,10 @@ muestra la portada, el tipo, la fecha y la hora, los capítulos, la fuente, si e
 **observado** o **estimado**, y, si Android no lo mostró, por qué (sin permiso, horas de silencio, obra
 silenciada, tipo desactivado…). Se puede filtrar (Sin leer, Todos o por tipo), marcar como leído o sin
 leer, marcar todos y borrar. Tocar un aviso lleva a la ficha, al capítulo («Leer»), a Biblioteca ›
-Resumen (recordatorios) o, si ya no existe, explica qué pasó y ofrece una alternativa. Borrar solo lo quita
-del historial: no cambia tu progreso ni hace que vuelva a avisar. Se conserva 30, 90 (de serie), 180 o 365
+Resumen (recordatorios) o, si ya no existe, explica qué pasó y ofrece una alternativa. Borrar un aviso es
+definitivo: se quita del historial y de la barra de Android (un aviso agrupado se rehace con las demás obras),
+y sus capítulos no vuelven a salir en el siguiente aviso de la obra ni en «Leer». Borrar no es leer: no marca
+ningún capítulo como leído ni cambia tu progreso, tus estadísticas o MyAnimeList. Se conserva 30, 90 (de serie), 180 o 365
 días, y como mucho 5.000 avisos (la lista se carga por partes, así que los contadores y «Marcar todos»
 abarcan el historial entero, no solo lo que se ve). Borrar un aviso que esperaba a salir (horas de silencio o
 resumen diario) también cancela su envío.
@@ -147,14 +149,18 @@ resumen diario) también cancela su envío.
 
 «Leer» abre el primer capítulo pendiente disponible en tu fuente elegida (nunca la cambia). Si un aviso de
 traducción completada no tiene capítulos, solo abre la ficha. Cada tipo tiene su canal en Android y, si lo
-silencias allí, los avisos agrupados de ese canal tampoco salen.
+silencias allí, los avisos agrupados de ese canal tampoco salen. Si Android rechaza un aviso (categoría apagada,
+permiso retirado), el historial dice exactamente cuál no salió; los demás quedan como mostrados.
 
 ### Probar notificaciones
 
 En Ajustes › Calendario y avisos › Probar notificaciones puedes mandar un aviso de prueba individual, uno
-agrupado, un recordatorio de objetivo o uno dentro de un minuto (para probarlo con Shiori cerrada). Son avisos
+agrupado, uno de una obra con dos capítulos, un recordatorio de objetivo o uno dentro de un minuto. El de dos
+capítulos usa dos que ya abriste: al abrir uno, el aviso dice cuál queda; al abrir el otro, se da por leído. El de
+un minuto queda «en espera» en el historial: cierra Shiori para verlo llegar con la app cerrada, o bórralo antes
+para comprobar que ya no llega. «Borrar avisos de prueba» también cancela la prueba programada. Son avisos
 de ejemplo: no consultan ningún servicio, no tocan MyAnimeList, descargas, estadísticas ni el historial normal,
-no piden permisos y se quitan con «Borrar avisos de prueba». Siguen las mismas reglas que un aviso real: si
+no piden permisos. Siguen las mismas reglas que un aviso real: si
 no saldría (permiso de Android, tipo desactivado, obra silenciada, categoría apagada en Android, horas de silencio
 o resumen diario), no se muestra y se explica por qué.
 

@@ -131,6 +131,10 @@ class AppContainer(context: Context) {
         // Capítulos nuevos detectados por cualquier vía: se avisan; al leer uno, su aviso de Android dice lo que queda.
         repository.onPublications = { LibraryUpdateWorker.deliver(context) }
         repository.onSeen = { workId -> com.mangamanhwa.app.data.update.PublicationNotifier.refresh(context, repository.publications, workId) }
+        // M9.1 §2.1: borrar avisos (historial, filtros, pruebas o una obra) quita o actualiza lo que se ve en Android.
+        com.mangamanhwa.app.data.notices.NoticeCenter.onDeleted = { gone ->
+            com.mangamanhwa.app.data.update.PublicationNotifier.afterDelete(context, repository.publications, gone)
+        }
     }
 }
 

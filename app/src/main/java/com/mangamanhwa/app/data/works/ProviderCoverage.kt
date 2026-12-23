@@ -172,7 +172,7 @@ data class ProviderCandidate(
 data class Recommendation(val best: String?, val complete: Boolean, val text: String, val confirmed: Boolean = true)
 
 /**
- * Qué fuente es mejor para leer una obra (reglas en docs/capitulos.md). En orden:
+ * Qué fuente es mejor para leer una obra. En orden:
  * 1. tener el capítulo que le toca al usuario ([next]);
  * 2. ser la misma edición;
  * 3. más capítulos distintos de la historia (no entradas: avisos, repetidos y traducciones no suman);

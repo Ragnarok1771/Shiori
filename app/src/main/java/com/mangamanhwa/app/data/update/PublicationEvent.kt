@@ -71,6 +71,14 @@ interface PublicationEventDao {
     )
     suspend fun markSeen(ids: List<String>, note: String?): Int
 
+    /**
+     * M9.1 §2.1: se borró del historial el aviso de estos capítulos sin leerlos. Dejan de estar «avisados sin ver» (no
+     * vuelven a salir en otro aviso ni en «Leer»), pero no cuentan como leídos: el progreso no cambia y, si luego los
+     * lees, pasan a vistos como cualquier otro.
+     */
+    @Query("UPDATE publication_events SET state = 'SKIPPED', note = :note WHERE id IN (:ids) AND state IN ('PENDING', 'QUEUED', 'DELIVERED')")
+    suspend fun dismiss(ids: List<String>, note: String): Int
+
     /** Solo cambia los que siguen en [from]: un capítulo leído mientras se repartía (SEEN) no vuelve atrás. */
     @Query("UPDATE publication_events SET state = :state, deliveredAt = :at, note = :note WHERE id IN (:ids) AND state IN (:from)")
     suspend fun setState(ids: List<String>, from: List<String>, state: String, at: Long?, note: String? = null)

@@ -41,6 +41,7 @@ class UpdateIntegrityTest {
         digest: String?,
         served: ByteArray = apkBytes,
         redirects: Map<String, String> = emptyMap(),
+        tag: String = "v1.0.99999",
     ) = UpdateChecker(
         OkHttpClient.Builder().addInterceptor { chain ->
             val url = chain.request().url.toString()
@@ -52,7 +53,7 @@ class UpdateIntegrityTest {
             if (!url.contains("/releases/latest")) apkRequests.incrementAndGet()
             val (type, body) = if (url.contains("/releases/latest")) {
                 val d = digest?.let { ""","digest":"$it"""" } ?: ""
-                "application/json" to """{"tag_name":"v1.0.99999","assets":[{"name":"Shiori-v1.0.99999.apk","size":${served.size},"browser_download_url":"$apkUrl"$d}]}""".toByteArray()
+                "application/json" to """{"tag_name":"$tag","assets":[{"name":"Shiori.apk","size":${served.size},"browser_download_url":"$apkUrl"$d}]}""".toByteArray()
             } else "application/vnd.android.package-archive" to served
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                 .body(body.toResponseBody(type.toMediaType())).build()
@@ -68,6 +69,21 @@ class UpdateIntegrityTest {
         assertNull(checker("https://github.test/Shiori.apk", null).check()!!.sha256)
         assertNull(UpdateChecker.sha256Of("md5:abc"))
         assertNull(UpdateChecker.sha256Of("sha256:corta"))
+    }
+
+    /**
+     * M11: la v1.1.0 se publica como `v1.1.0-build<número>`. El actualizador de la v1.0.231 (misma regla:
+     * último número de la etiqueta) ve un número mayor que 231 y avisa; con la etiqueta «v1.1.0» a secas
+     * habría leído 0 y nunca se habría enterado.
+     */
+    @Test fun theNewNumberingIsSeenByTheOldUpdater() = runBlocking {
+        assertEquals(231, UpdateChecker.versionCodeOf("v1.0.231"))
+        assertEquals(240, UpdateChecker.versionCodeOf("v1.1.0-build240"))
+        assertEquals("sin el número interno, la v1.0.231 leería 0", 0, UpdateChecker.versionCodeOf("v1.1.0"))
+        val update = checker("https://github.test/Shiori.apk", "sha256:$goodHash", tag = "v1.1.0-build240").check()!!
+        assertEquals(240, update.versionCode)
+        assertEquals("v1.1.0", update.title)
+        assertEquals("las versiones antiguas se siguen mostrando igual", "v1.0.231", UpdateChecker.titleOf("v1.0.231"))
     }
 
     @Test fun neverOverPlainHttp() = runBlocking {
