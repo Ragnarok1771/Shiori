@@ -38,11 +38,13 @@ data class WorkData(
     val collectionExclusions: Int = 0,
     /** M7: tiempo de lectura apuntado para esta obra (baja también del total de esos días al borrarla). */
     val readingMillis: Long = 0,
+    /** M8.1: sus avisos en el historial de avisos (campana del Calendario). */
+    val notices: Int = 0,
 ) {
     /** Hay algo tuyo de esta obra además de estar en la Biblioteca. */
     val hasPersonalData: Boolean
         get() = progress > 0 || history > 0 || reads > 0 || rating || review || bookmarks > 0 || notes > 0 ||
-            downloads > 0 || queued > 0 || autoDownload || collections > 0 || collectionExclusions > 0 || readingMillis > 0
+            downloads > 0 || queued > 0 || autoDownload || collections > 0 || collectionExclusions > 0 || readingMillis > 0 || notices > 0
 
     /** Las líneas de lo que tienes de la obra («12 capítulos con progreso (10 terminados)»…), sin las vacías. */
     fun personalLines(): List<String> = listOfNotNull(
@@ -66,6 +68,7 @@ data class WorkData(
         collectionExclusions.takeIf { it > 0 }?.let {
             if (it == 1) "Su exclusión de 1 colección inteligente" else "Sus exclusiones de $it colecciones inteligentes"
         },
+        notices.takeIf { it > 0 }?.let { if (it == 1) "1 aviso del historial de avisos" else "$it avisos del historial de avisos" },
     )
 }
 
@@ -94,6 +97,8 @@ class WorkRemoval(
     private val db: AppDatabase,
     private val downloads: DownloadManager?,
     private val mal: MalSync?,
+    /** Tras borrar sus avisos, actualiza o quita el aviso de Android de la obra. */
+    private val onSeen: (suspend (String) -> Unit)? = null,
 ) {
     suspend fun data(workId: String): WorkData {
         val entry = db.libraryDao().get(workId)
@@ -120,6 +125,7 @@ class WorkRemoval(
             mal = runCatching { mal?.removableLink(workId) }.getOrNull(),
             collections = runCatching { db.collectionDao().countManualOf(workId) }.getOrDefault(0),
             collectionExclusions = runCatching { db.collectionDao().countExclusionsOf(workId) }.getOrDefault(0),
+            notices = db.noticeDao().idsOf(workId).size,
         )
     }
 
@@ -169,7 +175,7 @@ class WorkRemoval(
     /**
      * Borra de este móvil todos tus datos de la obra: la sale de la Biblioteca, y se borran su progreso, sus
      * capítulos leídos (también en las estadísticas), su historial, tu valoración, tu reseña, sus marcadores y
-     * notas, sus descargas (archivos incluidos), su descarga automática y su lugar en tus colecciones (M4). Se conservan su identidad y sus
+     * notas, sus descargas (archivos incluidos), su descarga automática, su lugar en tus colecciones (M4) y sus avisos (M8.1). Se conservan su identidad y sus
      * referencias (para reconocerla si vuelve) y el vínculo con MyAnimeList, sin enviar nada. M7: también sus
      * relecturas, el origen de sus capítulos y su tiempo por obra; el total de cada día baja en ese tiempo (el anterior a
      * M7 no se guardaba por obra y no cambia). Solo esta obra.
@@ -201,6 +207,9 @@ class WorkRemoval(
             db.collectionDao().forgetExclusions(workId)
         }
         mal?.forgetPendingAdd(workId)
+        // M8.1 §1.13: también sus avisos (los que esperaban salir no salen después) y su aviso de Android.
+        com.mangamanhwa.app.data.notices.NoticeCenter(db).delete(db.noticeDao().idsOf(workId))
+        runCatching { onSeen?.invoke(workId) }
     }
 }
 

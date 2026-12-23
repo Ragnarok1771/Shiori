@@ -84,6 +84,9 @@ internal fun StatsTab(
     onOpenManga: (String) -> Unit = {},
 ) {
     val section by viewModel.statsSection.collectAsStateWithLifecycle()
+    // M8.1 §1.6: un aviso de objetivo abre esta sección (Objetivos la señala y la quita).
+    val goal by LibraryTabs.goal.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(goal) { if (goal != null) viewModel.setStatsSection(StatsSection.GOALS) }
     Column(Modifier.fillMaxSize()) {
         androidx.compose.material3.SingleChoiceSegmentedButtonRow(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
@@ -271,7 +274,7 @@ private fun SummarySection(
                 )
                 Spacer(Modifier.height(6.dp))
                 val max = maxOf(o.reader, o.manual, o.mal, o.restore, o.unknown)
-                BarRow("En el lector", o.reader, max, MaterialTheme.colorScheme.primary)
+                BarRow("En el lector", o.reader, max, com.mangamanhwa.app.ui.theme.categoryColor(com.mangamanhwa.app.ui.theme.ThemeColor.CHARTS))
                 BarRow("A mano", o.manual, max, MaterialTheme.colorScheme.tertiary)
                 BarRow("MyAnimeList", o.mal, max, MaterialTheme.colorScheme.secondary)
                 BarRow("Copia restaurada", o.restore, max, MaterialTheme.colorScheme.secondary)
@@ -320,7 +323,7 @@ private fun SummarySection(
             Card("Tus notas · ${plural(a.ratedSample, "obra valorada", "obras valoradas")}") {
                 val max = a.ratingDistribution.maxOf { it.second }
                 a.ratingDistribution.reversed().forEach { (n, count) ->
-                    BarRow("$n", count, max, MaterialTheme.colorScheme.primary)
+                    BarRow("$n", count, max, com.mangamanhwa.app.ui.theme.categoryColor(com.mangamanhwa.app.ui.theme.ThemeColor.CHARTS))
                 }
                 Text(
                     "Con la valoración principal de cada obra (la parte entera: 7,5 cuenta en el 7). Las sin valorar no aparecen.",
@@ -340,7 +343,7 @@ private fun SummarySection(
             } else {
                 val max = summary.topGenres.maxOf { it.second }
                 summary.topGenres.forEach { (genre, count) ->
-                    BarRow(genre, count, max, MaterialTheme.colorScheme.primary) { onShowGroup(LibraryGroup.Genre(genre)) }
+                    BarRow(genre, count, max, com.mangamanhwa.app.ui.theme.categoryColor(com.mangamanhwa.app.ui.theme.ThemeColor.CHARTS)) { onShowGroup(LibraryGroup.Genre(genre)) }
                 }
             }
         }
@@ -441,7 +444,7 @@ internal fun ActivityHeatmap(index: com.mangamanhwa.app.data.stats.ActivityIndex
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val empty = MaterialTheme.colorScheme.surfaceContainerHighest
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = com.mangamanhwa.app.ui.theme.categoryColor(com.mangamanhwa.app.ui.theme.ThemeColor.CHARTS)
     val outline = MaterialTheme.colorScheme.onSurface
     val levels = listOf(empty, accent.copy(alpha = 0.3f), accent.copy(alpha = 0.5f), accent.copy(alpha = 0.75f), accent)
 

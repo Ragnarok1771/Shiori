@@ -221,9 +221,18 @@ implementa hasta que lo autorice el usuario.** Este documento no sustituye al do
     individuales, agrupados o resumen diario; horas de silencio que cruzan la medianoche; excepciones y silencio por
     obra; búsqueda opcional de fuente para obras sin fuente (solo propone); recordatorios de objetivos desactivados de
     serie; accesos desde cada aviso. Base de datos v30 (una tabla y cinco columnas nuevas, sin perder datos). Sin
-    permisos nuevos ni tareas nuevas por obra. Tutoriales (159 temas). Ver `docs/m8-especificacion.md`,
+    permisos nuevos ni tareas nuevas por obra. Tutoriales (161 temas). Ver `docs/m8-especificacion.md`,
     `docs/m8-rendimiento.md` y `docs/m8-informe-plugins.md`.
-    - **Pendiente de verificar en el teléfono:** todo M8. M9 sigue sin autorizar.
+    - **Pendiente de verificar en el teléfono:** todo M8.
+24. **M8.1: corrección de M8** (en la misma publicación que M9): avisos por capítulo (leer el 101 resuelve solo el 101),
+    historial completo sin el tope de 500, borrar un aviso en espera no deja envíos pendientes (con reparación de los
+    restos de la v1.0.229), toque de aviso fiable con la app cerrada, «Leer» en el historial, acceso a Objetivos,
+    traducción completada sin capítulos, un resumen por canal y «Probar notificaciones». Tutoriales (161 temas).
+25. **M9: personalización** (último gran bloque funcional): centro en Ajustes › Apariencia con vista previa, temas,
+    colores por categoría con aviso de contraste, tarjetas por pantalla, Inicio, Calendario, fichas, animaciones,
+    tamaño del texto y perfiles de apariencia. Sin migración (solo ajustes), en las copias. Ver
+    `docs/m9-especificacion.md` y `docs/m9-rendimiento.md`.
+    - **Pendiente de verificar en el teléfono:** M8.1 y M9. M10 y M11 quedan pendientes de revisión y autorización.
 
 ### Comprobaciones pendientes de la etapa C (no se borran)
 
@@ -428,7 +437,7 @@ Limitaciones que quedan: ver `docs/auditoria-v1.0.62.md`.
 
 ### Personalización
 
-- Personalización de la apariencia y de las pantallas (además de las cuadrículas y vistas de arriba).
+- Personalización de la apariencia y de las pantallas: **hecha en M9** (ver el punto 25 de «Siguiente paso»).
 
 ### Lectura
 

@@ -118,6 +118,7 @@ internal fun NoticeSettings(settings: Settings, repo: SettingsRepository) {
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
     )
     NoticeExceptions()
+    NoticeTestSection(n)
     timeFor?.let { which ->
         val initial = when (which) {
             "digest" -> n.digestMinute
@@ -144,6 +145,51 @@ internal fun NoticeSettings(settings: Settings, repo: SettingsRepository) {
                 }) { Text("Aceptar") }
             },
             dismissButton = { TextButton(onClick = { timeFor = null }) { Text("Cancelar") } },
+        )
+    }
+}
+
+/**
+ * M8.1 §1.11: «Probar notificaciones». Avisos marcados como prueba, con una obra y un capítulo que ya lees (no se cambia
+ * nada), para ver cómo llegan, abrir la ficha o el lector desde ellos y verlos en el historial. Se borran con un botón.
+ */
+@Composable
+private fun NoticeTestSection(prefs: NoticePrefs) {
+    val context = LocalContext.current
+    val repository = context.appContainer.repository
+    val scope = rememberCoroutineScope()
+    var message by remember { mutableStateOf<String?>(null) }
+    fun send(what: com.mangamanhwa.app.data.notices.NoticeTest.What) = scope.launch {
+        message = com.mangamanhwa.app.data.notices.NoticeTest.send(context, repository, prefs, what)
+    }
+    Section("Probar notificaciones")
+    Text(
+        "Para comprobar los avisos sin esperar a un capítulo de verdad. Usan la última obra que leíste (si no, una de tu " +
+            "Biblioteca) y se marcan como [Prueba]: no cambian tu progreso, tus estadísticas, tus descargas ni la programación, " +
+            "no consultan internet y no envían nada a MyAnimeList. Respetan tus ajustes: si un aviso real no saldría, se explica por qué.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
+    ActionRow("Aviso individual de prueba", "Un capítulo: tócalo para abrir la ficha o pulsa «Leer»") { send(com.mangamanhwa.app.data.notices.NoticeTest.What.SINGLE) }
+    ActionRow("Aviso agrupado de prueba", "Dos avisos en uno: abre el historial") { send(com.mangamanhwa.app.data.notices.NoticeTest.What.GROUPED) }
+    ActionRow("Recordatorio de objetivo de prueba", "Abre Biblioteca › Resumen › Objetivos") { send(com.mangamanhwa.app.data.notices.NoticeTest.What.GOAL) }
+    ActionRow("Aviso de prueba dentro de 1 minuto", "Para probarlo con Shiori cerrada o en segundo plano (Android puede retrasarlo)") {
+        com.mangamanhwa.app.data.notices.NoticeTest.sendLater(context, com.mangamanhwa.app.data.notices.NoticeTest.What.SINGLE)
+        message = "Programado: en un minuto, más o menos, llegará un aviso de prueba. Puedes cerrar Shiori."
+    }
+    ActionRow("Borrar avisos de prueba", "Del historial y de Android") {
+        scope.launch {
+            val n = com.mangamanhwa.app.data.notices.NoticeTest.clear(context, repository)
+            message = if (n == 0) "No hay avisos de prueba." else "Borrados $n avisos de prueba."
+        }
+    }
+    message?.let {
+        AlertDialog(
+            onDismissRequest = { message = null },
+            title = { Text("Probar notificaciones") },
+            text = { Text(it) },
+            confirmButton = { TextButton(onClick = { message = null }) { Text("Aceptar") } },
         )
     }
 }

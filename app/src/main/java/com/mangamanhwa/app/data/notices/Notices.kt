@@ -93,15 +93,61 @@ data class NoticeEntity(
 ) {
     val kindOf: NoticeKind? get() = NoticeKind.from(kind)
     val chapterKeys: List<String> get() = chapters?.split(',')?.filter { it.isNotBlank() }.orEmpty()
+
+    /**
+     * M8.1 §1.8: avisa de capítulos concretos (se pueden leer y se resuelven al leerlos). «Traducción completada» es de
+     * tipo traducción pero no lleva capítulos: abre la ficha, no tiene «Leer» y nunca queda obsoleto por lo leído.
+     */
+    val hasChapters: Boolean get() = kindOf?.chapters == true && chapterKeys.isNotEmpty()
 }
+
+/** Avisos de capítulos que aún no han salido (sus capítulos esperan en el registro de publicaciones). */
+private const val UNSENT_CHAPTERS = "delivery IN ('NEW','WAITING') AND kind IN ('CHAPTERS','TRANSLATION') AND chapters IS NOT NULL"
 
 @Dao
 interface NoticeDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(items: List<NoticeEntity>): List<Long>
 
-    @Query("SELECT * FROM notices ORDER BY createdAt DESC LIMIT :limit")
-    fun observe(limit: Int = 500): Flow<List<NoticeEntity>>
+    /**
+     * M8.1 §1.3: una página del historial con los filtros aplicados en la base de datos ([kind] null = todos; [unread] =
+     * solo sin leer): el filtro mira todo el historial, no solo lo cargado. [limit] crece al bajar por la lista.
+     */
+    @Query("SELECT * FROM notices WHERE (:kind IS NULL OR kind = :kind) AND (:unread = 0 OR readAt IS NULL) ORDER BY createdAt DESC LIMIT :limit")
+    fun observePage(kind: String?, unread: Boolean, limit: Int): Flow<List<NoticeEntity>>
+
+    /** Cuántos avisos cumplen los filtros (todo el historial). */
+    @Query("SELECT COUNT(*) FROM notices WHERE (:kind IS NULL OR kind = :kind) AND (:unread = 0 OR readAt IS NULL)")
+    fun observeCount(kind: String?, unread: Boolean): Flow<Int>
+
+    /** Los tipos que hay en el historial (para los filtros). */
+    @Query("SELECT DISTINCT kind FROM notices")
+    fun observeKinds(): Flow<List<String>>
+
+    /** Los avisos de capítulos que aún no han salido (nuevos o en espera) entre los que cumplen los filtros. */
+    @Query(
+        "SELECT * FROM notices WHERE (:kind IS NULL OR kind = :kind) AND (:unread = 0 OR readAt IS NULL) " +
+            "AND kind IN ('CHAPTERS','TRANSLATION') AND delivery IN ('NEW','WAITING')",
+    )
+    suspend fun unsentChaptersWhere(kind: String?, unread: Boolean): List<NoticeEntity>
+
+    @Query("SELECT * FROM notices WHERE id IN (:ids) AND kind IN ('CHAPTERS','TRANSLATION') AND delivery IN ('NEW','WAITING')")
+    suspend fun unsentChaptersIn(ids: List<String>): List<NoticeEntity>
+
+    @Query("DELETE FROM notices WHERE (:kind IS NULL OR kind = :kind) AND (:unread = 0 OR readAt IS NULL)")
+    suspend fun deleteWhere(kind: String?, unread: Boolean): Int
+
+    /** M8.1 §1.13: los avisos de una obra (para «Borrar todos tus datos de una obra»). */
+    @Query("SELECT id FROM notices WHERE workId = :workId")
+    suspend fun idsOf(workId: String): List<String>
+
+    /** M8.1 §1.11: los avisos de prueba. */
+    @Query("SELECT id FROM notices WHERE id LIKE 'TEST|%'")
+    suspend fun testIds(): List<String>
+
+    /** Los que aún no han salido (para la reparación de capítulos en espera sin aviso). */
+    @Query("SELECT * FROM notices WHERE delivery IN ('NEW','WAITING')")
+    suspend fun unsent(): List<NoticeEntity>
 
     @Query("SELECT COUNT(*) FROM notices WHERE readAt IS NULL")
     fun observeUnread(): Flow<Int>
@@ -114,6 +160,10 @@ interface NoticeDao {
 
     @Query("SELECT * FROM notices WHERE delivery = 'NEW' ORDER BY createdAt")
     suspend fun fresh(): List<NoticeEntity>
+
+    /** M8.1: avisos de capítulos que salieron en Android y siguen sin leer. */
+    @Query("SELECT COUNT(*) FROM notices WHERE delivery = 'POSTED' AND readAt IS NULL AND kind IN ('CHAPTERS','TRANSLATION') AND chapters IS NOT NULL AND id NOT LIKE 'TEST|%'")
+    suspend fun unreadPostedChapters(): Int
 
     @Query("SELECT COUNT(*) FROM notices WHERE delivery = 'WAITING'")
     suspend fun waitingCount(): Int
@@ -136,17 +186,19 @@ interface NoticeDao {
     @Query("UPDATE notices SET chapters = :chapters, body = :body WHERE id = :id")
     suspend fun setChapters(id: String, chapters: String, body: String)
 
-    @Query("UPDATE notices SET readAt = :at WHERE workId = :workId AND kind IN ('CHAPTERS','TRANSLATION') AND readAt IS NULL")
-    suspend fun markChaptersRead(workId: String, at: Long)
+    /** M8.1: los avisos de capítulos (con capítulos) de la obra aún sin leer. */
+    @Query("SELECT * FROM notices WHERE workId = :workId AND kind IN ('CHAPTERS','TRANSLATION') AND chapters IS NOT NULL AND readAt IS NULL")
+    suspend fun unreadChapterNotices(workId: String): List<NoticeEntity>
 
     @Query("DELETE FROM notices WHERE id IN (:ids)")
     suspend fun delete(ids: List<String>)
 
-    @Query("DELETE FROM notices WHERE createdAt < :before")
+    /** Los de capítulos que aún no han salido (nuevos o en espera) no se olvidan: si no, sus capítulos se quedarían esperando. */
+    @Query("DELETE FROM notices WHERE createdAt < :before AND NOT ($UNSENT_CHAPTERS)")
     suspend fun pruneBefore(before: Long): Int
 
-    /** Deja como mucho [keep] avisos (los más recientes). */
-    @Query("DELETE FROM notices WHERE id NOT IN (SELECT id FROM notices ORDER BY createdAt DESC LIMIT :keep)")
+    /** Deja como mucho [keep] avisos (los más recientes), sin quitar los de capítulos que aún no han salido. */
+    @Query("DELETE FROM notices WHERE NOT ($UNSENT_CHAPTERS) AND id NOT IN (SELECT id FROM notices ORDER BY createdAt DESC LIMIT :keep)")
     suspend fun keepNewest(keep: Int): Int
 }
 

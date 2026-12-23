@@ -57,10 +57,24 @@ object NavGuard {
     const val POP_ENTER_MS = 110
     const val POP_EXIT_MS = 90
 
-    val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = { fadeIn(tween(ENTER_MS)) }
-    val exit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = { fadeOut(tween(EXIT_MS)) }
-    val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = { fadeIn(tween(POP_ENTER_MS)) }
-    val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = { fadeOut(tween(POP_EXIT_MS)) }
+    /** M9: animaciones elegidas en Apariencia (se leen en cada navegación). El lector no las usa. */
+    @Volatile var motion: com.mangamanhwa.app.data.Motion = com.mangamanhwa.app.data.Motion.NORMAL
+    @Volatile var fichaTransition: com.mangamanhwa.app.data.FichaTransition = com.mangamanhwa.app.data.FichaTransition.SLIDE
+
+    /** La duración según [motion]: reducidas, a la mitad; sin decorativas, nada. */
+    fun ms(normal: Int): Int = when (motion) {
+        com.mangamanhwa.app.data.Motion.NORMAL -> normal
+        com.mangamanhwa.app.data.Motion.REDUCED -> normal / 2
+        com.mangamanhwa.app.data.Motion.NONE -> 0
+    }
+
+    private fun fadeInFor(normal: Int) = if (ms(normal) == 0) EnterTransition.None else fadeIn(tween(ms(normal)))
+    private fun fadeOutFor(normal: Int) = if (ms(normal) == 0) ExitTransition.None else fadeOut(tween(ms(normal)))
+
+    val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = { fadeInFor(ENTER_MS) }
+    val exit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = { fadeOutFor(EXIT_MS) }
+    val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = { fadeInFor(POP_ENTER_MS) }
+    val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = { fadeOutFor(POP_EXIT_MS) }
 
     /**
      * El gesto de «atrás» de Android 14+ (atrás predictivo, activo por defecto con Android 16 y la versión
@@ -95,10 +109,19 @@ object NavGuard {
         private fun AnimatedContentTransitionScope<NavBackStackEntry>.closing() =
             isSheet(initialState.destination) && isOrigin(targetState.destination)
 
+        /** M9: la transición de la ficha elegida (de serie, la subida de siempre). */
+        private fun sheet(): com.mangamanhwa.app.data.FichaTransition =
+            if (ms(SHEET_OPEN_MS) == 0) com.mangamanhwa.app.data.FichaTransition.NONE else fichaTransition
+
         val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
             if (opening()) {
-                slideInVertically(tween(SHEET_OPEN_MS, easing = LinearOutSlowInEasing)) { it } +
-                    fadeIn(tween(SHEET_OPEN_MS), initialAlpha = SHEET_ALPHA)
+                when (sheet()) {
+                    com.mangamanhwa.app.data.FichaTransition.SLIDE ->
+                        slideInVertically(tween(ms(SHEET_OPEN_MS), easing = LinearOutSlowInEasing)) { it } +
+                            fadeIn(tween(ms(SHEET_OPEN_MS)), initialAlpha = SHEET_ALPHA)
+                    com.mangamanhwa.app.data.FichaTransition.FADE -> fadeIn(tween(ms(SHEET_OPEN_MS)))
+                    com.mangamanhwa.app.data.FichaTransition.NONE -> EnterTransition.None
+                }
             } else NavGuard.enter(this)
         }
         val exit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
@@ -109,8 +132,13 @@ object NavGuard {
         }
         val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
             if (closing()) {
-                slideOutVertically(tween(SHEET_CLOSE_MS, easing = FastOutLinearInEasing)) { it } +
-                    fadeOut(tween(SHEET_CLOSE_MS), targetAlpha = SHEET_ALPHA)
+                when (sheet()) {
+                    com.mangamanhwa.app.data.FichaTransition.SLIDE ->
+                        slideOutVertically(tween(ms(SHEET_CLOSE_MS), easing = FastOutLinearInEasing)) { it } +
+                            fadeOut(tween(ms(SHEET_CLOSE_MS)), targetAlpha = SHEET_ALPHA)
+                    com.mangamanhwa.app.data.FichaTransition.FADE -> fadeOut(tween(ms(SHEET_CLOSE_MS)))
+                    com.mangamanhwa.app.data.FichaTransition.NONE -> ExitTransition.None
+                }
             } else NavGuard.popExit(this)
         }
         val predictivePopEnter: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> EnterTransition = { popEnter() }

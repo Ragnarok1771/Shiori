@@ -40,12 +40,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import coil3.compose.AsyncImage
 import com.mangamanhwa.app.data.ReadingStatus
 
 /** Portada con el título superpuesto, como en las apps de manga habituales. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun MangaCoverCard(
     title: String,
@@ -68,20 +71,33 @@ fun MangaCoverCard(
     coverLoading: Boolean = false,
     /** M5 §4.4: vista de lista (portada pequeña y, al lado, título y datos) en vez de la tarjeta de cuadrícula. */
     list: Boolean = false,
+    /** M9: lo que se ve de la tarjeta y cómo (Ajustes › Apariencia). Null: como siempre. */
+    style: com.mangamanhwa.app.data.CardStyle? = null,
 ) {
+    val look = style ?: com.mangamanhwa.app.data.CardStyle.HOME
+    val badge = badge.takeIf { look.format }
+    val highlight = highlight.takeIf { look.news }
+    val caption = caption.takeIf { look.progress || look.source }
+    val titleStyle = when (look.titleSize) {
+        -1 -> MaterialTheme.typography.labelMedium
+        1 -> MaterialTheme.typography.titleSmall
+        else -> MaterialTheme.typography.labelLarge
+    }
+    val fit = if (look.fitCover) ContentScale.Fit else ContentScale.Crop
     if (list) {
         androidx.compose.foundation.layout.Row(
             modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.width(56.dp).aspectRatio(0.7f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                CoverImage(title, coverUrl, onCoverError, obscured, coverLoading)
+            Box(Modifier.width(56.dp).aspectRatio(0.7f).clip(RoundedCornerShape((look.corner - 2).coerceAtLeast(0).dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                CoverImage(title, coverUrl, onCoverError, obscured, coverLoading, fit)
             }
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                // En lista el título se ve siempre: sin él la fila no diría qué obra es.
+                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = look.titleLines, overflow = TextOverflow.Ellipsis)
                 if (badge != null || highlight != null) {
                     androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 3.dp)) {
-                        if (badge != null) Pill(badge, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
+                        if (badge != null) Pill(badge, com.mangamanhwa.app.ui.theme.categoryColor(com.mangamanhwa.app.ui.theme.ThemeColor.TAGS), com.mangamanhwa.app.ui.theme.contentOn(com.mangamanhwa.app.ui.theme.categoryColor(com.mangamanhwa.app.ui.theme.ThemeColor.TAGS)))
                         if (highlight != null) Pill(highlight, NewBadgeColor, com.mangamanhwa.app.ui.theme.contentOn(NewBadgeColor), bold = true)
                     }
                 }
@@ -92,16 +108,26 @@ fun MangaCoverCard(
         }
         return
     }
+    val pills: @Composable () -> Unit = {
+        if (badge != null) {
+            Pill(badge, com.mangamanhwa.app.ui.theme.categoryColor(com.mangamanhwa.app.ui.theme.ThemeColor.TAGS), com.mangamanhwa.app.ui.theme.contentOn(com.mangamanhwa.app.ui.theme.categoryColor(com.mangamanhwa.app.ui.theme.ThemeColor.TAGS)))
+        }
+        if (highlight != null) {
+            Pill(highlight, NewBadgeColor, com.mangamanhwa.app.ui.theme.contentOn(NewBadgeColor), bold = true)
+        }
+    }
     Column(modifier = modifier.clickable(onClick = onClick)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.7f)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .clip(RoundedCornerShape(look.corner.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                // M9: sin el título a la vista, TalkBack sigue diciendo qué obra es.
+                .then(if (look.title) Modifier else Modifier.semantics { contentDescription = title }),
         ) {
-            CoverImage(title, coverUrl, onCoverError, obscured, coverLoading)
-            Box(
+            CoverImage(title, coverUrl, onCoverError, obscured, coverLoading, fit)
+            if (look.labelsOnCover && look.title) Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
@@ -111,30 +137,45 @@ fun MangaCoverCard(
                         ),
                     ),
             )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(8.dp),
-            )
+            if (look.labelsOnCover && look.title) {
+                Text(
+                    text = title,
+                    style = titleStyle,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = look.titleLines,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(8.dp),
+                )
+            }
             // Etiquetas apiladas en la esquina: nunca se tapan entre sí.
-            Column(
+            if (look.labelsOnCover) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp),
+                ) { pills() }
+            }
+        }
+        if (!look.labelsOnCover) {
+            // M9: etiquetas y título debajo, con la portada limpia (en una fila que salta de línea: nunca se tapan).
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(6.dp),
-            ) {
-                if (badge != null) {
-                    Pill(badge, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
-                }
-                if (highlight != null) {
-                    Pill(highlight, NewBadgeColor, com.mangamanhwa.app.ui.theme.contentOn(NewBadgeColor), bold = true)
-                }
+                modifier = Modifier.padding(top = 4.dp),
+            ) { pills() }
+            if (look.title) {
+                Text(
+                    title,
+                    style = titleStyle,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = look.titleLines,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 3.dp, start = 2.dp),
+                )
             }
         }
         if (caption != null) {
@@ -159,6 +200,7 @@ private fun androidx.compose.foundation.layout.BoxScope.CoverImage(
     onCoverError: (() -> Unit)?,
     obscured: Boolean,
     coverLoading: Boolean,
+    fit: ContentScale = ContentScale.Crop,
 ) {
     var failed by remember(coverUrl) { mutableStateOf(false) }
     if (coverUrl == null && coverLoading) {
@@ -180,7 +222,7 @@ private fun androidx.compose.foundation.layout.BoxScope.CoverImage(
         AsyncImage(
             model = coverUrl,
             contentDescription = title,
-            contentScale = ContentScale.Crop,
+            contentScale = fit,
             onError = {
                 failed = true
                 onCoverError?.invoke()

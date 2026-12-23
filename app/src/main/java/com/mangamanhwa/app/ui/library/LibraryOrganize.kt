@@ -37,6 +37,8 @@ data class LibraryItem(
     val sourceChapters: SourceChapters? = null,
     /** M4: autores y artistas de la obra (vacío = no hay datos de autor guardados, que no es «otro autor»). */
     val credits: List<com.mangamanhwa.app.data.people.WorkCredit> = emptyList(),
+    /** M9: nombre de la fuente de lectura (para la tarjeta, si se elige verla). */
+    val sourceName: String? = null,
 ) {
     /** La nota de la obra (la de la valoración principal); null = sin valorar (que no es 0). */
     val score: Double? get() = rating?.effective

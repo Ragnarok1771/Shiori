@@ -13,7 +13,7 @@ import com.mangamanhwa.app.data.works.NarrativeKey
  * - detectado y pendiente de avisar ([PENDING]);
  * - avisado ([DELIVERED]);
  * - visto ([SEEN]): se abrió la ficha después de avisar (se quita el aviso) o se abrió ese capítulo en el
- *   lector antes de avisar ([note] = «Lo estabas leyendo»);
+ *   lector antes de avisar ([note] = «Ya lo leíste»);
  * - no avisado ([SKIPPED], con el motivo en [note]): avisos desactivados, sin permiso, obra no seguida
  *   en el Calendario o restaurado de una copia.
  * Abrir la ficha NO quita lo pendiente (M1.1 §22: no se pierden avisos por abrir una ficha).
@@ -134,8 +134,17 @@ class PublicationLog(private val db: AppDatabase) {
      * El usuario abrió en el lector el capítulo [number] de [workId]: su aviso ya sobra (se apunta por qué).
      * Los demás capítulos de la obra se siguen avisando aunque el lector esté abierto. Devuelve si cambió algo.
      */
-    suspend fun markRead(workId: String, number: Double): Boolean =
-        dao.setStateForNumber(workId, number, listOf(PENDING, QUEUED, DELIVERED), SEEN, NOTE_READING) > 0
+    suspend fun markRead(workId: String, number: Double): Boolean = markReadKey(workId, keyOf(number))
+
+    /**
+     * M8.1 §1.1–1.2: se leyó el capítulo de la historia [key] (`NarrativeKey`) de [workId]: solo su aviso queda
+     * resuelto (los demás capítulos de la obra siguen pendientes). Devuelve si cambió algo.
+     */
+    suspend fun markReadKey(workId: String, key: String): Boolean = markReadKeys(workId, listOf(key))
+
+    /** Como [markReadKey], con varios capítulos de una vez (marcados como leídos a mano). */
+    suspend fun markReadKeys(workId: String, keys: Collection<String>): Boolean =
+        keys.distinct().map { "$workId|$it" }.chunked(500).sumOf { dao.markSeen(it, NOTE_READING) } > 0
 
     /** Lo que se sabe de los últimos avisos de una obra (para el diagnóstico). */
     suspend fun latestOf(workId: String, limit: Int = 5): List<PublicationEventEntity> = dao.latestOf(workId, limit)
@@ -160,8 +169,11 @@ class PublicationLog(private val db: AppDatabase) {
 
     suspend fun recent(limit: Int = 50): List<PublicationEventEntity> = dao.recent(limit)
 
-    /** Los resueltos de hace más de 60 días se olvidan (los pendientes nunca). */
-    suspend fun prune(now: Long = System.currentTimeMillis()) = dao.pruneResolved(now - 60L * 24 * 3600_000)
+    /**
+     * Los resueltos antiguos se olvidan (los pendientes nunca). M8.1: se guardan más que el historial de avisos más largo
+     * (365 días), para saber qué capítulos de un aviso siguen sin leer mientras ese aviso exista.
+     */
+    suspend fun prune(now: Long = System.currentTimeMillis()) = dao.pruneResolved(now - KEEP_DAYS * 24 * 3600_000)
 
     companion object {
         const val PENDING = "PENDING"
@@ -174,6 +186,15 @@ class PublicationLog(private val db: AppDatabase) {
 
         /** M8: capítulo intermedio que faltaba (no posterior al último conocido). */
         const val KIND_GAP = "GAP"
+
+        /** Días que se guardan los capítulos ya resueltos (más que la conservación máxima del historial de avisos). */
+        const val KEEP_DAYS = 400L
+
+        /**
+         * La clave de un número leído cuando no se tiene la lista de capítulos: un entero es él mismo; un decimal, el
+         * suyo (como apunta [record] los que no clasifica).
+         */
+        fun keyOf(number: Double): String = if (number % 1.0 == 0.0) number.toLong().toString() else number.toString()
 
         /** Como mucho, cuántos huecos se apuntan (más suele ser numeración por tomos: no se compara). */
         const val MAX_GAPS = 300
@@ -199,7 +220,9 @@ class PublicationLog(private val db: AppDatabase) {
 
         const val NOTE_DISABLED = "Avisos de capítulos nuevos desactivados en Ajustes"
         const val NOTE_NO_PERMISSION = "Android no da permiso para avisar (o el canal está desactivado)"
-        const val NOTE_READING = "Lo estabas leyendo: el aviso sobraba"
+        const val NOTE_READING = "Ya lo leíste (en el lector o marcado como leído)"
+        /** M8.1 §1.4: se borró del historial su aviso antes de que saliera. */
+        const val NOTE_DELETED = "Borraste su aviso del historial antes de que saliera"
         const val NOTE_RESTORED = "Restaurado de una copia (no se avisa de lo antiguo)"
         const val NOTE_SECURITY = "Android rechazó el aviso"
 

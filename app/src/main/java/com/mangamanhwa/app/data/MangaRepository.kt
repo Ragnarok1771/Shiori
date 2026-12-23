@@ -154,7 +154,7 @@ class MangaRepository(
     val reviews = com.mangamanhwa.app.data.reviews.ReviewStore(db)
 
     /** Quitar obras de Shiori, de MyAnimeList o borrar sus datos (M3 §21). */
-    fun removal(mal: com.mangamanhwa.app.data.mal.MalSync?) = com.mangamanhwa.app.data.works.WorkRemoval(db, downloads, mal)
+    fun removal(mal: com.mangamanhwa.app.data.mal.MalSync?) = com.mangamanhwa.app.data.works.WorkRemoval(db, downloads, mal, onSeen)
 
     /** Formato de cada obra que no depende de la fuente (correcciones manuales y el guardado en su identidad). */
     val formats = FormatStore(db, works)
@@ -172,7 +172,7 @@ class MangaRepository(
     @Volatile var onPublications: (suspend () -> Unit)? = null
 
     /** Se llama cuando el usuario ve la ficha de una obra con avisos (la app los quita). */
-    @Volatile var onSeen: ((String) -> Unit)? = null
+    @Volatile var onSeen: (suspend (String) -> Unit)? = null
 
     /**
      * La revisión de capítulos de una obra de la biblioteca trajo su lista (de su fuente activa): la
@@ -2021,17 +2021,34 @@ class MangaRepository(
     }
 
     /**
-     * M8 §2.11: el capítulo de un aviso, en la fuente activa de la obra (con la lista en memoria o la guardada en el
-     * móvil; sin red). null = ya no está (o aún no hay lista): entonces se abre la ficha.
+     * M8 §2.11: el capítulo de un aviso, en la fuente activa de la obra (la que elegiste: no se cambia), con la lista en
+     * memoria o la guardada en el móvil; si no hay ninguna (M8.1: p. ej. la app estaba cerrada), se pide a la fuente.
+     * null = ya no está (o no se pudo cargar): entonces se abre la ficha.
      */
     suspend fun noticeChapter(workId: String, key: String): Pair<String, String>? {
         val ref = readingRef(workId) ?: return null
         val list = chapterCache[ref] ?: chapterLists?.let { store ->
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.load(ref)?.chapters }
-        } ?: return null
+        } ?: runCatching { chapters(ref) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return null
         val keys = com.mangamanhwa.app.data.works.NarrativeKey.keys(list)
         return list.firstOrNull { keys[it.id] == key }?.let { ref to it.id }
     }
+
+    /**
+     * M8.1 §1.11: obras para los avisos de prueba: las últimas que has abierto (con el capítulo, que no se cambia) o, si
+     * aún no has leído nada, las primeras de la Biblioteca. (obra, título, clave del capítulo).
+     */
+    suspend fun testSubjects(): List<Triple<String, String, String?>> {
+        val read = db.historyDao().latestInLibrary(20).distinctBy { it.mangaId }.take(2)
+            .map { h -> Triple(h.mangaId, h.title, h.chapterNumber?.toDoubleOrNull()?.let(com.mangamanhwa.app.data.update.PublicationLog::keyOf)) }
+        if (read.size >= 2) return read
+        val rest = db.libraryDao().getAll().filter { e -> read.none { it.first == e.mangaId } }.take(2 - read.size).map { Triple(it.mangaId, it.title, null) }
+        return read + rest
+    }
+
+    /** M8.1 §1.11: el último capítulo que abriste de la obra (fuente y capítulo), para «Leer» en un aviso de prueba. */
+    suspend fun lastOpened(workId: String): Pair<String, String>? =
+        db.historyDao().latestOf(workId)?.let { h -> (h.sourceId ?: readingRef(workId) ?: return null) to h.chapterId }
 
     /** El historial de avisos (M8). */
     val notices by lazy { com.mangamanhwa.app.data.notices.NoticeCenter(db) }
@@ -2290,6 +2307,25 @@ class MangaRepository(
      */
     private val progressLock = kotlinx.coroutines.sync.Mutex()
 
+    /** La clave narrativa de cada capítulo leído (M8.1 §1.2), calculada con la lista de su fuente una sola vez. */
+    private val narrativeKeys = boundedCache<String, String>(500)
+
+    /**
+     * M8.1 §1.2: el capítulo de la historia de [chapter] (`NarrativeKey`, la misma clave con que se apuntó su aviso): las
+     * partes 140.1 y 140.2 sin un 140 entero son el 140; un 140.5 suelto es otro capítulo. Sin la lista de su fuente, el
+     * número tal cual (sin guardarlo, por si la lista llega después).
+     */
+    private suspend fun narrativeKeyOf(chapter: Chapter): String? {
+        narrativeKeys[chapter.id]?.let { return it }
+        val number = chapter.numberValue ?: return null
+        val list = chapterCache[chapter.mangaId]
+            ?: chapterLists?.let { store -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.load(chapter.mangaId)?.chapters } }
+        if (list == null || list.none { it.id == chapter.id }) return com.mangamanhwa.app.data.update.PublicationLog.keyOf(number)
+        val key = com.mangamanhwa.app.data.works.NarrativeKey.keys(list)[chapter.id] ?: number.toString()
+        narrativeKeys[chapter.id] = key
+        return key
+    }
+
     private suspend fun saveProgressNow(
         chapter: Chapter,
         page: Int,
@@ -2309,16 +2345,15 @@ class MangaRepository(
         // Un aviso, anuncio, reseña o publicidad se puede abrir y su posición se guarda, pero no cuenta
         // como capítulo leído (ni en las estadísticas ni en "hasta dónde vas"). Lo guardado antes no se toca.
         val notStory = com.mangamanhwa.app.data.works.ChapterClassifier.isExcluded(chapter)
-        // Abrir en el lector un capítulo del que aún no se había visto el aviso: ese aviso ya sobra (M1.1 §22).
-        // Los de otros capítulos de la obra se siguen avisando aunque se esté leyendo.
-        if (previous == null && !notStory) {
-            chapter.numberValue?.let { number ->
-                if (runCatching { publications.markRead(workId, number) }.getOrDefault(false) &&
-                    runCatching { publications.unseen(workId).isEmpty() }.getOrDefault(false)
-                ) {
-                    // M8: leído todo lo avisado de la obra: fuera su aviso de Android y, en el historial, marcado como leído.
-                    runCatching { notices.markChaptersRead(workId) }
-                    onSeen?.invoke(workId)
+        // Abrir en el lector un capítulo con aviso: ese capítulo (y solo ese) queda resuelto (M1.1 §22, M8.1 §1.1). En
+        // cada guardado, no solo el primero: un capítulo con progreso de antes también resuelve el aviso que le llegue
+        // después. Es una sola actualización por clave primaria.
+        if (!notStory) {
+            narrativeKeyOf(chapter)?.let { key ->
+                if (runCatching { publications.markReadKey(workId, key) }.getOrDefault(false)) {
+                    // Los avisos con todos sus capítulos leídos pasan a leídos; el de Android dice lo que queda o se quita.
+                    runCatching { notices.resolveChapters(workId, now) }
+                    runCatching { onSeen?.invoke(workId) }
                 }
             }
         }
@@ -2426,6 +2461,15 @@ class MangaRepository(
             }
         }
         val inLibrary = workIds.values.distinct().filter { db.libraryDao().get(it) != null }
+        // M8.1 §1.1: lo que das por leído ya no está pendiente en sus avisos (solo esos capítulos).
+        if (read) for (workId in inLibrary) {
+            val keys = chapters.filter { workIds[it.mangaId] == workId && !com.mangamanhwa.app.data.works.ChapterClassifier.isExcluded(it) }
+                .mapNotNull { narrativeKeyOf(it) }
+            if (keys.isNotEmpty() && runCatching { publications.markReadKeys(workId, keys) }.getOrDefault(false)) {
+                runCatching { notices.resolveChapters(workId) }
+                runCatching { onSeen?.invoke(workId) }
+            }
+        }
         if (notify && read && inLibrary.isNotEmpty()) onLibraryChanged?.invoke(inLibrary)
     }
 }

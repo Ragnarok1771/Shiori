@@ -61,8 +61,15 @@ interface PublicationEventDao {
     @Query("UPDATE publication_events SET state = :state WHERE workId = :workId AND state IN (:from)")
     suspend fun setStateForWork(workId: String, from: List<String>, state: String): Int
 
-    @Query("UPDATE publication_events SET state = :state, note = :note WHERE workId = :workId AND chapterNumber = :number AND state IN (:from)")
-    suspend fun setStateForNumber(workId: String, number: Double, from: List<String>, state: String, note: String?): Int
+    /**
+     * M8.1 §1.1: los capítulos [ids] («obra|clave») se leyeron. Pasa a visto desde cualquier estado sin leer, también si
+     * no llegó a avisarse (sin permiso, silenciado o solo en el historial): en ese caso conserva por qué no se avisó.
+     */
+    @Query(
+        "UPDATE publication_events SET state = 'SEEN', note = CASE WHEN state = 'SKIPPED' THEN note ELSE :note END " +
+            "WHERE id IN (:ids) AND state IN ('PENDING', 'QUEUED', 'DELIVERED', 'SKIPPED')",
+    )
+    suspend fun markSeen(ids: List<String>, note: String?): Int
 
     /** Solo cambia los que siguen en [from]: un capítulo leído mientras se repartía (SEEN) no vuelve atrás. */
     @Query("UPDATE publication_events SET state = :state, deliveredAt = :at, note = :note WHERE id IN (:ids) AND state IN (:from)")

@@ -119,6 +119,8 @@ private val TABS = listOf(
 object LibraryTabs {
     const val SUMMARY = 4
     val request = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
+    /** M8.1 §1.6: abrir Resumen › Objetivos y señalar ese objetivo ("" = solo la sección). */
+    val goal = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }
 
 /** Etiqueta de prueba de cada pestaña de la Biblioteca. */
@@ -244,8 +246,8 @@ private fun LibraryTab(
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(layout.columns),
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (selecting) 96.dp else 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(com.mangamanhwa.app.ui.theme.LocalAppearance.current.library.spacing.dp),
+                    verticalArrangement = Arrangement.spacedBy(com.mangamanhwa.app.ui.theme.LocalAppearance.current.library.spacing.dp),
                     modifier = Modifier.fillMaxSize().testTag(LIBRARY_GRID_TAG),
                 ) {
                     // M7 §3: abierta desde el Resumen con un grupo; volver deja los filtros como estaban.
@@ -361,6 +363,7 @@ private fun LibraryTab(
                                     },
                                     onStatusChange = { viewModel.setStatus(id, it) },
                                     onCoverError = viewModel::reportCoverError,
+                                    style = com.mangamanhwa.app.ui.theme.LocalAppearance.current.library,
                                 )
                             }
                         }
@@ -679,10 +682,13 @@ internal fun LibraryCard(
     coverHeight: androidx.compose.ui.unit.Dp? = null,
     /** M4 §5: la portada no cargó (obra, dirección, error): Shiori comprueba si de verdad no sirve y busca otra. */
     onCoverError: (String, String, Throwable?) -> Unit = { _, _, _ -> },
+    /** M9: lo que se ve de la tarjeta (Ajustes › Apariencia › Biblioteca). */
+    style: com.mangamanhwa.app.data.CardStyle = com.mangamanhwa.app.data.CardStyle.LIBRARY,
 ) {
     val entry = item.entry
+    val format = format.takeIf { style.format }
     if (layout.isList) {
-        LibraryListRow(item, format, order, selected, onClick, onLongClick, onContinue, onStatusChange, onCoverError)
+        LibraryListRow(item, format, order, selected, onClick, onLongClick, onContinue, onStatusChange, onCoverError, style)
         return
     }
     // Con 3 o 4 columnas no cabe el desplegable de estado: el estado se ve en el título de la sección.
@@ -692,27 +698,31 @@ internal fun LibraryCard(
             Modifier
                 .fillMaxWidth()
                 .then(if (coverHeight != null) Modifier.height(coverHeight) else Modifier.aspectRatio(COVER_RATIO))
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .clip(RoundedCornerShape(style.corner.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                // M9: sin el título a la vista, TalkBack sigue diciendo qué obra es.
+                .then(if (style.title) Modifier else Modifier.semantics { contentDescription = entry.title }),
         ) {
-            LibraryCover(entry.mangaId, entry.coverUrl, entry.title, onCoverError)
+            LibraryCover(entry.mangaId, entry.coverUrl, entry.title, onCoverError, style.fitCover)
             val pills = PillSize.forColumns(layout.columns)
-            Column(
-                verticalArrangement = Arrangement.spacedBy(pills.gap),
-                // Hasta el borde derecho como mucho: ninguna etiqueta se sale de la portada (pero cada una
-                // mide lo que su texto: el ancho disponible es solo el máximo).
-                modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().padding(pills.inset),
-            ) {
-                CardPills(format, newLabelCount(entry), item.withoutSource, PillSize.forColumns(layout.columns))
-            }
-            // M3 §10: abajo, lo que queda por leer y si se puede leer sin conexión.
-            // En una fila que pasa a la siguiente si no cabe (con 4 columnas no se corta nada).
-            androidx.compose.foundation.layout.FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(pills.gap),
-                verticalArrangement = Arrangement.spacedBy(pills.gap),
-                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(pills.inset),
-            ) {
-                CardFacts(item, pills)
+            if (style.labelsOnCover) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(pills.gap),
+                    // Hasta el borde derecho como mucho: ninguna etiqueta se sale de la portada (pero cada una
+                    // mide lo que su texto: el ancho disponible es solo el máximo).
+                    modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().padding(pills.inset),
+                ) {
+                    CardPills(format, newLabelCount(entry).takeIf { style.news } ?: 0, item.withoutSource, pills)
+                }
+                // M3 §10: abajo, lo que queda por leer y si se puede leer sin conexión.
+                // En una fila que pasa a la siguiente si no cabe (con 4 columnas no se corta nada).
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(pills.gap),
+                    verticalArrangement = Arrangement.spacedBy(pills.gap),
+                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(pills.inset),
+                ) {
+                    CardFacts(item, pills, style = style)
+                }
             }
             if (selected != null) {
                 Box(
@@ -732,22 +742,46 @@ internal fun LibraryCard(
                 )
             }
         }
+        if (!style.labelsOnCover) {
+            // M9: las etiquetas debajo de la portada (limpia), en filas que saltan de línea: nunca se tapan.
+            val pills = PillSize.forColumns(layout.columns)
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(pills.gap),
+                verticalArrangement = Arrangement.spacedBy(pills.gap),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            ) {
+                CardPills(format, newLabelCount(entry).takeIf { style.news } ?: 0, item.withoutSource, pills)
+                CardFacts(item, pills, style = style)
+            }
+        }
         // Todas las tarjetas tienen la misma estructura: el título ocupa siempre dos líneas y el progreso
         // siempre las mismas (aunque el texto sea corto o llegue más tarde), así los botones y los
         // selectores de estado quedan a la misma altura en cada fila, con cualquier tamaño de letra.
-        FixedLinesText(
-            entry.title,
-            style = if (layout.columns >= 4) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall,
-            lines = TITLE_LINES,
-            modifier = Modifier.padding(top = 6.dp),
-        )
-        FixedLinesText(
-            // M4: si la obra sale por su autor (y no por el título), se dice quién coincide.
-            item.progressText,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            lines = if (compact) 2 else 1,
-        )
+        if (style.title) {
+            FixedLinesText(
+                entry.title,
+                style = titleStyle(layout.columns, style.titleSize),
+                lines = style.titleLines,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        if (style.progress) {
+            FixedLinesText(
+                // M4: si la obra sale por su autor (y no por el título), se dice quién coincide.
+                item.progressText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lines = if (compact) 2 else 1,
+            )
+        }
+        if (style.source) {
+            FixedLinesText(
+                item.sourceName ?: "Sin fuente",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lines = 1,
+            )
+        }
         if (selected == null) {
             Text(
                 // Con 4 columnas, sin la flecha y un punto más pequeño: así "Continuar" cabe entero.
@@ -766,9 +800,17 @@ internal fun LibraryCard(
                     .clickable(onClick = onContinue)
                     .padding(vertical = 6.dp),
             )
-            if (!compact) Box(Modifier.testTag(CARD_STATUS_TAG)) { StatusDropdown(item.status, order, onStatusChange) }
+            if (!compact && style.personalStatus) Box(Modifier.testTag(CARD_STATUS_TAG)) { StatusDropdown(item.status, order, onStatusChange) }
         }
     }
+}
+
+/** M9: tamaño del título de la tarjeta (el de siempre según columnas, un paso más pequeño o más grande). */
+@Composable
+private fun titleStyle(columns: Int, size: Int): androidx.compose.ui.text.TextStyle {
+    val steps = listOf(MaterialTheme.typography.labelMedium, MaterialTheme.typography.labelLarge, MaterialTheme.typography.titleSmall, MaterialTheme.typography.titleMedium)
+    val base = if (columns >= 4) 1 else 2
+    return steps[(base + size).coerceIn(0, steps.lastIndex)]
 }
 
 /**
@@ -832,6 +874,7 @@ private fun LibraryListRow(
     onContinue: () -> Unit,
     onStatusChange: (ReadingStatus) -> Unit,
     onCoverError: (String, String, Throwable?) -> Unit,
+    style: com.mangamanhwa.app.data.CardStyle,
 ) {
     val entry = item.entry
     Row(
@@ -847,10 +890,10 @@ private fun LibraryListRow(
             Modifier
                 .width(72.dp)
                 .aspectRatio(0.7f)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape((style.corner - 4).coerceAtLeast(0).dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
-            LibraryCover(entry.mangaId, entry.coverUrl, entry.title, onCoverError)
+            LibraryCover(entry.mangaId, entry.coverUrl, entry.title, onCoverError, style.fitCover)
             if (selected != null) {
                 Icon(
                     if (selected) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
@@ -864,21 +907,23 @@ private fun LibraryListRow(
             }
         }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(entry.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // En lista el título se ve siempre: sin él la fila no diría qué obra es.
+            Text(entry.title, style = titleStyle(2, style.titleSize), maxLines = style.titleLines, overflow = TextOverflow.Ellipsis)
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.padding(vertical = 4.dp),
             ) {
-                format?.let { Pill(it, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) }
-                newBadgeText(newLabelCount(entry))?.let { Pill(it, NewBadgeColor, com.mangamanhwa.app.ui.theme.contentOn(NewBadgeColor)) }
+                format?.let { Pill(it, com.mangamanhwa.app.ui.theme.categoryColor(com.mangamanhwa.app.ui.theme.ThemeColor.TAGS), com.mangamanhwa.app.ui.theme.contentOn(com.mangamanhwa.app.ui.theme.categoryColor(com.mangamanhwa.app.ui.theme.ThemeColor.TAGS))) }
+                newBadgeText(newLabelCount(entry))?.takeIf { style.news }?.let { Pill(it, NewBadgeColor, com.mangamanhwa.app.ui.theme.contentOn(NewBadgeColor)) }
                 if (item.withoutSource) {
                     Pill("SIN FUENTE", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
                 }
-                CardFacts(item, PillSize.REGULAR, list = true)
+                CardFacts(item, PillSize.REGULAR, list = true, style = style)
             }
-            Text(item.progressText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            if (style.progress) Text(item.progressText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            if (style.source) Text(item.sourceName ?: "Sin fuente", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             if (selected == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -895,7 +940,7 @@ private fun LibraryListRow(
                             .padding(vertical = 6.dp, horizontal = 2.dp),
                     )
                     Spacer(Modifier.weight(1f))
-                    StatusDropdown(item.status, order, onStatusChange)
+                    if (style.personalStatus) StatusDropdown(item.status, order, onStatusChange)
                 }
             }
         }
@@ -1074,7 +1119,7 @@ internal object PillText {
 /** Etiquetas de formato, capítulos nuevos y "sin fuente" de una tarjeta de la cuadrícula. */
 @Composable
 private fun CardPills(format: String?, newCount: Int, withoutSource: Boolean, size: PillSize) {
-    format?.let { Pill(it, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, size) }
+    format?.let { Pill(it, com.mangamanhwa.app.ui.theme.categoryColor(com.mangamanhwa.app.ui.theme.ThemeColor.TAGS), com.mangamanhwa.app.ui.theme.contentOn(com.mangamanhwa.app.ui.theme.categoryColor(com.mangamanhwa.app.ui.theme.ThemeColor.TAGS)), size) }
     PillText.new(newCount, size)?.let { Pill(it, NewBadgeColor, com.mangamanhwa.app.ui.theme.contentOn(NewBadgeColor), size) }
     if (withoutSource) {
         val background = MaterialTheme.colorScheme.errorContainer
@@ -1104,23 +1149,30 @@ private fun IconPill(
  * descargados para leer sin conexión. En la cuadrícula, la descarga es un icono; en la lista, texto.
  */
 @Composable
-private fun CardFacts(item: LibraryItem, size: PillSize, list: Boolean = false) {
+private fun CardFacts(
+    item: LibraryItem,
+    size: PillSize,
+    list: Boolean = false,
+    style: com.mangamanhwa.app.data.CardStyle = com.mangamanhwa.app.data.CardStyle.LIBRARY,
+) {
     val background = MaterialTheme.colorScheme.inverseSurface
     val content = MaterialTheme.colorScheme.inverseOnSurface
     // M4 §10–11: el estado de publicación original (el mismo dato que el filtro «Estado de publicación»).
-    PubPill(item.pub, size)
+    if (style.pubStatus) PubPill(item.pub, size)
+    // M9: lo leído según tu lista de MyAnimeList (solo si la tarjeta lo muestra y hay dato).
+    if (style.mal && item.malRead > 0) Pill("MAL ${item.malRead}", background, content, size)
     // M3 §15: la valoración propia (la principal); sin valorar no se pone nada (no es un 0).
-    item.score?.let { score ->
+    item.score?.takeIf { style.rating }?.let { score ->
         Box(Modifier.testTag(CARD_RATING_TAG)) {
             Pill("★ ${com.mangamanhwa.app.data.ratings.formatScore(score)}", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, size)
         }
     }
-    item.pendingCount.text?.let { text ->
+    item.pendingCount.text?.takeIf { style.pending }?.let { text ->
         val spoken = if (item.pendingCount.kind == CountKind.ESTIMATED) "Unos ${item.pending} capítulos por leer (estimado por la numeración)" else "${item.pending} capítulos por leer"
         Box(Modifier.testTag(CARD_PENDING_TAG).semantics { contentDescription = spoken }) { Pill(text, background, content, size) }
     }
     val offline = item.offlineChapters
-    if (offline > 0) {
+    if (offline > 0 && style.downloads) {
         val text = if (offline == 1) "1 capítulo descargado" else "$offline capítulos descargados"
         if (list) {
             Box(Modifier.testTag(CARD_OFFLINE_TAG)) { Pill(if (offline == 1) "1 descargado" else "$offline descargados", background, content, size) }
@@ -1136,7 +1188,7 @@ private fun CardFacts(item: LibraryItem, size: PillSize, list: Boolean = false) 
  * Shiori compruebe si de verdad no sirve y busque otra: nunca se reintenta en bucle.
  */
 @Composable
-internal fun LibraryCover(workId: String, url: String?, title: String, onError: (String, String, Throwable?) -> Unit) {
+internal fun LibraryCover(workId: String, url: String?, title: String, onError: (String, String, Throwable?) -> Unit, fit: Boolean = false) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Icon(
             Icons.AutoMirrored.Outlined.MenuBook,
@@ -1148,7 +1200,7 @@ internal fun LibraryCover(workId: String, url: String?, title: String, onError: 
             AsyncImage(
                 model = url,
                 contentDescription = title,
-                contentScale = ContentScale.Crop,
+                contentScale = if (fit) ContentScale.Fit else ContentScale.Crop,
                 onError = { state -> onError(workId, url, state.result.throwable) },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -1210,7 +1262,6 @@ internal fun libraryCoverHeight(width: androidx.compose.ui.unit.Dp, columns: Int
 }
 
 /** Líneas que ocupa siempre el título en las tarjetas (aunque sea corto). */
-private const val TITLE_LINES = 2
 
 /** Para las pruebas de alineación de las tarjetas. */
 internal const val CARD_ACTION_TAG = "card-action"

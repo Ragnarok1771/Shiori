@@ -128,9 +128,9 @@ class AppContainer(context: Context) {
         repository.onIdentityHint = { id -> sync.identifySoon(id) }
         // Metadatos de MyAnimeList por número conocido: con la cuenta o, sin ella, con el Client ID.
         repository.malMeta.fetcher = { id -> mal.metadata(id) }
-        // Capítulos nuevos detectados por cualquier vía: se avisan; vistos en la ficha, se quita su aviso.
+        // Capítulos nuevos detectados por cualquier vía: se avisan; al leer uno, su aviso de Android dice lo que queda.
         repository.onPublications = { LibraryUpdateWorker.deliver(context) }
-        repository.onSeen = { workId -> com.mangamanhwa.app.data.update.PublicationNotifier.cancel(context, workId) }
+        repository.onSeen = { workId -> com.mangamanhwa.app.data.update.PublicationNotifier.refresh(context, repository.publications, workId) }
     }
 }
 

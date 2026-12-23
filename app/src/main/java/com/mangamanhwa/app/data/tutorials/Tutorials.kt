@@ -625,8 +625,11 @@ object Tutorials {
             image("quitar-obra", "Quitar una obra: lo que se conserva (obra de ejemplo).")
             image("quitar-parcial", "MyAnimeList falló: qué se hizo y cómo reintentarlo (ejemplo).")
         }
-        topic("borrar-datos", "Borrar todos tus datos de una obra", "Solo si lo pides, con doble confirmación") {
-            p("Quitar una obra no borra tus datos. Para borrarlos de verdad, al quitarla de Shiori marca «Borrar también todos mis datos de esta obra». Sale la lista de lo que se borrará: progreso, historial, capítulos leídos de tus estadísticas, valoración, reseña, marcadores, notas, descargas y su descarga automática.")
+        topic(
+            "borrar-datos", "Borrar todos tus datos de una obra", "Solo si lo pides, con doble confirmación",
+            revision = 2, changes = "También borra sus avisos del historial y quita su aviso de Android.",
+        ) {
+            p("Quitar una obra no borra tus datos. Para borrarlos de verdad, al quitarla de Shiori marca «Borrar también todos mis datos de esta obra». Sale la lista de lo que se borrará: progreso, historial, capítulos leídos de tus estadísticas, valoración, reseña, marcadores, notas, descargas, su descarga automática y sus avisos del historial (también los que esperaban salir).")
             p("Pulsa «Continuar» y confirma otra vez con «Borrar todo». Solo afecta a esa obra. Se conservan su identidad y su vínculo con MyAnimeList (sin enviar nada) por si vuelves a ella. Si la vuelves a añadir, empieza limpia: no reaparece nada de lo borrado, tampoco los capítulos que MyAnimeList ya tenía como leídos; lo que leas allí después sí se trae.")
             warn("No se puede deshacer, salvo restaurando una copia de seguridad anterior.")
             image("quitar-borrar", "Borrar todos los datos de una obra: la lista antes de confirmar (ejemplo).")
@@ -1247,23 +1250,29 @@ object Tutorials {
         }
         topic(
             "nuevo", "Etiqueta Nuevo", "Hasta la medianoche",
-            revision = 2,
-            changes = "Abrir la ficha ya no quita el aviso de un capítulo; leerlo sí.",
+            revision = 3,
+            changes = "Cada capítulo cuenta por separado: leer el 101 no quita el aviso del 102.",
         ) {
             p("Cuando se detectan capítulos nuevos, la obra lleva «NUEVO · N» hasta la medianoche de tu zona horaria, aunque la abras o la leas.")
-            p("Se avisa una vez por obra y capítulo, venga de donde venga la detección (la revisión, la ficha, otra fuente vinculada o al volver la conexión). Abrir la ficha no quita el aviso; leer el capítulo sí, y si lo lees antes de que salga el aviso, ya no sale.")
+            p("Se avisa una vez por obra y capítulo, venga de donde venga la detección (la revisión, la ficha, otra fuente vinculada o al volver la conexión). Abrir la ficha no quita el aviso; leer el capítulo sí (en el lector o marcándolo como leído), y si lo lees antes de que salga el aviso, ya no sale.")
+            p("Cada capítulo va por separado: si hay aviso del 101 y del 102 y lees el 101, el del 102 sigue pendiente y el aviso de Android pasa a decir solo el 102. Las partes de un capítulo partido (140.1 y 140.2) son un solo capítulo; un 140.5 suelto es otro. Da igual la fuente o la traducción con la que lo leas.")
         }
-        topic("avisos-centro", "Historial de avisos", "La campana del Calendario") {
+        topic(
+            "avisos-centro", "Historial de avisos", "La campana del Calendario",
+            revision = 2, changes = "«Leer» y capítulos pendientes en cada aviso; el historial ya no se corta en 500.",
+        ) {
             p("La campana de arriba en el Calendario abre el historial de avisos, con un número si hay avisos sin leer. Ahí queda todo lo que Shiori detectó, aunque Android no lo mostrara (permiso retirado, horas de silencio, obra silenciada…): cada aviso dice por qué.")
             steps(
-                "Cada aviso lleva la portada, el tipo, la fecha y la hora, los capítulos, la fuente y si es un dato confirmado, observado o estimado.",
-                "Las fichas de arriba filtran: Sin leer, Todos o un tipo.",
-                "Tocar un aviso lo abre (la ficha, el capítulo con «Leer», o Biblioteca › Resumen en los recordatorios) y lo marca como leído.",
+                "Cada aviso lleva la portada, el tipo, la fecha y la hora, los capítulos, la fuente y si es un dato confirmado, observado o estimado. Los de capítulos dicen cuáles te quedan por leer («Pendientes: 102»).",
+                "Las fichas de arriba filtran: Sin leer (con cuántos hay), Todos o un tipo. Los filtros y los números cuentan todo el historial, por largo que sea; al bajar se cargan más.",
+                "Tocar un aviso abre la ficha. En los de capítulos, «Leer» abre el primer capítulo pendiente que esté en tu fuente (sin cambiarla); si no está, abre la ficha y lo explica. Los recordatorios abren Biblioteca › Resumen › Objetivos con el objetivo señalado.",
+                "Un aviso de capítulos pasa a leído cuando lees todos sus capítulos, no al abrirlo. Los demás avisos se marcan como leídos al abrirlos.",
                 "El botón de opciones (⋮) de cada aviso lo marca como leído o sin leer, o lo borra.",
-                "Arriba a la derecha: el botón de marcar todos como leídos y «Borrar», que quita los avisos que se ven con el filtro elegido (pide confirmación).",
+                "Arriba a la derecha: el botón de marcar todos como leídos y «Borrar», que quita los avisos del filtro elegido (también los que aún no se ven al bajar; dice cuántos y pide confirmación).",
             )
-            p("Borrar un aviso solo lo quita del historial: no cambia tu progreso ni hace que vuelva a salir. Si la obra ya no está en tu Biblioteca, el aviso lo explica y te deja buscarla en Explorar.")
+            p("Borrar un aviso solo lo quita del historial: no cambia tu progreso. Si aún esperaba para salir (horas de silencio, resumen diario), ya no sale. Si la obra ya no está en tu Biblioteca, el aviso lo explica y te deja buscarla en Explorar.")
             image("avisos", "Historial de avisos con obras de ejemplo.")
+            image("avisos-pendientes", "Un aviso con capítulos pendientes y el botón «Leer» (ejemplo).")
             go(CALENDAR)
         }
         topic("avisos-tipos", "Tipos de aviso", "Qué avisa y con qué evidencia") {
@@ -1302,9 +1311,25 @@ object Tutorials {
             p("Si encuentra una comprobada (mismo título, autores y país), la propone en la ficha y, si activas «Nuevas fuentes encontradas», avisa. Nunca cambia la fuente sola ni vincula una coincidencia dudosa.")
             go(SETTINGS_CALENDAR)
         }
-        topic("recordatorios", "Recordatorios de objetivos", "Opcionales y sin presión") {
+        topic(
+            "avisos-prueba", "Probar notificaciones", "Ver cómo llegan sin esperar un capítulo",
+        ) {
+            p("En Ajustes › Calendario y avisos › Probar notificaciones puedes mandar avisos de prueba: uno individual, uno agrupado, un recordatorio de objetivo o uno dentro de un minuto (para probarlo con Shiori cerrada; Android puede retrasarlo un poco).")
+            steps(
+                "Usan la última obra que leíste (si no has leído nada, una de tu Biblioteca) y llevan «[Prueba]» delante.",
+                "Toca el aviso para abrir la ficha, o «Leer» para abrir el último capítulo que abriste de esa obra. El recordatorio abre Biblioteca › Resumen › Objetivos.",
+                "También quedan en el historial de avisos (campana del Calendario), marcados como prueba.",
+                "«Borrar avisos de prueba» los quita del historial y de Android. Los avisos de verdad no se tocan.",
+            )
+            p("No cambian tu progreso, tus estadísticas, tus descargas ni la programación de las obras, no consultan internet, no envían nada a MyAnimeList y no piden permisos. Respetan tus ajustes: si un aviso real no saldría (permiso de Android, tipo desactivado, obra silenciada, categoría apagada en Android, horas de silencio o resumen diario), no se muestra y se explica por qué.")
+            go(SETTINGS_CALENDAR)
+        }
+        topic(
+            "recordatorios", "Recordatorios de objetivos", "Opcionales y sin presión",
+            revision = 2, changes = "Al tocarlo se abre Objetivos con el objetivo señalado.",
+        ) {
             p("Están desactivados de serie. Si activas «Recordatorios de objetivos» en Tipos de aviso, eliges cada día o cada semana (los lunes) y la hora. Solo recuerdan objetivos activos que aún no has cumplido en su periodo, con un texto neutro: «Llevas 2 capítulos de 5; queda hoy».")
-            p("Nunca para objetivos en pausa, finalizados, cumplidos o borrados, y no salen en las horas de silencio.")
+            p("Nunca para objetivos en pausa, finalizados, cumplidos o borrados, y no salen en las horas de silencio. Al tocar uno se abre Biblioteca › Resumen › Objetivos con ese objetivo señalado; si lo borraste, se explica.")
             go(SETTINGS_CALENDAR)
         }
         topic("diagnostico", "Diagnóstico de publicaciones", "Por qué una obra sale (o no) en un día") {
@@ -1372,13 +1397,38 @@ object Tutorials {
     }
 
     private fun customize() = category("personalizacion", "Personalización", "Colores, vista y consumo", TutorialIcon.CUSTOMIZE) {
-        topic("tema", "Tema claro y oscuro", "Temas listos") {
-            p("En Ajustes › Apariencia elige un tema: Shiori (oscuro con detalles rosas, el de serie), AMOLED, Océano, Bosque, Atardecer, Lavanda o Claro.")
-            p("Todo Shiori, también estos tutoriales, usa el tema que elijas.")
+        topic(
+            "tema", "Tema claro y oscuro", "Temas listos",
+            revision = 2,
+            changes = "Más temas, seguir el modo claro u oscuro del móvil y aviso de contraste.",
+        ) {
+            p("En Ajustes › Apariencia › Temas y colores elige un tema: Shiori clásico (oscuro con detalles rosas, el de serie), Claro, Oscuro, AMOLED, Sakura, Océano, Bosque, Lavanda, Ámbar, Escala de grises o Atardecer.")
+            p("«Seguir el modo claro u oscuro del móvil» usa tu tema cuando el móvil está en modo oscuro y el tema claro que elijas cuando está en modo claro. Está apagado de serie.")
+            p("Todo Shiori, también estos tutoriales, usa el tema que elijas. Arriba ves una vista previa con una obra de ejemplo (no es ninguna tuya).")
             go(SETTINGS_APPEARANCE)
         }
-        topic("colores", "Colores disponibles", "La rueda de color") {
-            p("Con la rueda de color cambias el color principal, el secundario, el fondo, la etiqueta «NUEVO» y el color de cada estado de lectura. «Restablecer todos los colores» vuelve a los de Shiori.")
+        topic(
+            "colores", "Colores disponibles", "La rueda de color",
+            revision = 2,
+            changes = "Colores de superficies, textos, iconos y seleccionados; corrección automática del contraste y colores para daltonismo.",
+        ) {
+            p("Con la rueda de color cambias el color principal, el secundario, el fondo, las superficies, los textos, los iconos, lo seleccionado, la etiqueta «NUEVO» y el color de cada estado de lectura. Los que dicen «Automático» salen del tema.")
+            p("Si una combinación se lee mal, aparece un aviso con «Corregir automáticamente». Después puedes volver a tus colores con «Volver a los colores de antes de corregir».")
+            p("«Colores para daltonismo» pone en los estados de lectura colores que se distinguen también sin ver bien el rojo y el verde. «Restablecer todos los colores» vuelve a los de Shiori.")
+        }
+        topic("personalizar", "Personalizar Shiori", "Tarjetas, Inicio, fichas, animaciones y perfiles") {
+            p("En Ajustes › Apariencia cambias solo el aspecto: nada de esto toca tu biblioteca, tu progreso, tus descargas ni tus avisos. Después de actualizar, Shiori se ve igual que antes hasta que cambies algo.")
+            steps(
+                "Tarjetas y portadas: qué datos enseña cada tarjeta (título, estados, valoración, pendientes, descargas, nuevos, progreso, fuente, formato, MyAnimeList), esquinas, separación, título y dónde van las etiquetas. Biblioteca, Inicio y Explorar tienen cada una las suyas.",
+                "Inicio: qué secciones se ven, cuántas obras, tamaño de portada y fila o cuadrícula. «Inicio mínimo» deja solo Continuar leyendo y Tu lista.",
+                "Calendario: compacto o detallado, información secundaria y colores de cada categoría (solo cambian cómo se ve).",
+                "Fichas: el orden de las secciones, cuáles empiezan plegadas y cuáles se ocultan. En la ficha, «Ver secciones ocultas» las enseña.",
+                "Navegación y animaciones: normales, reducidas o sin animaciones decorativas; cómo se abre la ficha; y el tamaño del texto dentro de Shiori, que se suma al de Android.",
+            )
+            image("apariencia", "Ajustes › Apariencia con su vista previa (datos de ejemplo).")
+            p("En Perfiles de apariencia guardas el aspecto actual con un nombre para volver a él, lo duplicas, lo cambias o lo compartes como archivo. Un perfil solo lleva preferencias visuales: nunca cuentas, obras, historial ni valoraciones.")
+            p("Cada sección tiene su «Restablecer», y «Restablecer toda la apariencia» (con confirmación) vuelve a la de serie sin borrar tus perfiles. La apariencia va en las copias de seguridad.")
+            go(SETTINGS_APPEARANCE)
         }
         topic("cuadriculas", "Cuadrículas", "Biblioteca, Explorar y Descargas", revision = 3, changes = "Explorar tiene su propia visualización (Descubrir se ha retirado).") {
             p("La Biblioteca, Explorar y Descargas tienen cada una su visualización: cuadrícula de 2, 3 o 4 columnas, o lista.")
